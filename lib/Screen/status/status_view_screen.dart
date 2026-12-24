@@ -12,6 +12,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:cuqter/Screen/profile/userprofile.dart';
 import 'package:video_player/video_player.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 
 class StatusViewScreen extends StatefulWidget {
   final List<Status>? statuses;
@@ -241,11 +242,11 @@ class _StatusViewScreenState extends State<StatusViewScreen>
     }
 
     // Show quick feedback
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Reply sent'),
-        duration: Duration(seconds: 1),
-      ),
+    showCustomSnackBar(
+      context,
+      'Reply sent',
+      type: SnackBarType.info,
+      duration: const Duration(seconds: 1),
     );
     _resumeStatus();
   }

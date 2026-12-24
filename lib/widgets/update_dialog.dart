@@ -2,6 +2,7 @@ import 'package:cuqter/services/update_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 
 /// Shows the update dialog.
 /// Call [UpdateDialog.show] after your update check returns a non-null [UpdateInfo].
@@ -40,12 +41,10 @@ class UpdateDialog extends StatelessWidget {
       }
     }
     if (!launched && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not open: $url'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Colors.red.shade700,
-        ),
+      showCustomSnackBar(
+        context,
+        'Could not open: $url',
+        type: SnackBarType.error,
       );
     }
   }

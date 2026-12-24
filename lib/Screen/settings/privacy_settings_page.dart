@@ -286,11 +286,13 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                   ),
                   const Divider(height: 1, indent: 56),
                   StreamBuilder<QuerySnapshot>(
-                    stream: _firestore
-                        .collection('users')
-                        .doc(currentUserId)
-                        .collection('blocked_users')
-                        .snapshots(),
+                    stream: currentUserId != null
+                        ? _firestore
+                            .collection('users')
+                            .doc(currentUserId)
+                            .collection('blocked_users')
+                            .snapshots()
+                        : null,
                     builder: (context, snapshot) {
                       final blockedCount = snapshot.data?.docs.length ?? 0;
                       return _buildOptionTile(

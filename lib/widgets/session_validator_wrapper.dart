@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cuqter/Account/login.dart';
 import 'package:cuqter/main.dart';
 import 'package:cuqter/services/session_service.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -62,14 +63,11 @@ class _SessionValidatorWrapperState extends State<SessionValidatorWrapper> {
 
               final navContext = navigatorKey.currentContext;
               if (navContext != null && navContext.mounted) {
-                ScaffoldMessenger.of(navContext).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'You have been logged out remotely from this device.',
-                    ),
-                    backgroundColor: Colors.redAccent,
-                    duration: Duration(seconds: 4),
-                  ),
+                showCustomSnackBar(
+                  navContext,
+                  'You have been logged out remotely from this device.',
+                  type: SnackBarType.error,
+                  duration: const Duration(seconds: 4),
                 );
               }
             }

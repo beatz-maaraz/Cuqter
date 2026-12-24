@@ -140,7 +140,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.baseScreen : const Color(0xFFF3F4F6),
+        color: isDark ? AppColors.darkBackground : AppColors.lightBackground,
         borderRadius: BorderRadius.circular(28),
         border: Border.all(
           color: isDark

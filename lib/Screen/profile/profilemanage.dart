@@ -238,11 +238,13 @@ class _ProfileManageState extends State<ProfileManage> {
                 const SizedBox(height: 8),
                 _buildCardGroup([
                   StreamBuilder<QuerySnapshot>(
-                    stream: _firestore
-                        .collection('users')
-                        .doc(currentUserId)
-                        .collection('blocked_users')
-                        .snapshots(),
+                    stream: currentUserId != null
+                        ? _firestore
+                            .collection('users')
+                            .doc(currentUserId)
+                            .collection('blocked_users')
+                            .snapshots()
+                        : null,
                     builder: (context, snapshot) {
                       final blockedCount = snapshot.data?.docs.length ?? 0;
                       return _buildOptionTile(

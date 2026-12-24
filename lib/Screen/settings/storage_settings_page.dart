@@ -5,6 +5,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/services/local_storage_service.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 
 class StorageDetails {
   final int size;
@@ -189,16 +190,20 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Temporary cache cleared successfully')),
+        showCustomSnackBar(
+          context,
+          'Temporary cache cleared successfully',
+          type: SnackBarType.success,
         );
       }
     } catch (e) {
       debugPrint('Error clearing cache: $e');
       if (mounted) {
-        ScaffoldMessenger.of(
+        showCustomSnackBar(
           context,
-        ).showSnackBar(SnackBar(content: Text('Failed to clear cache: $e')));
+          'Failed to clear cache: $e',
+          type: SnackBarType.error,
+        );
       }
     }
 
@@ -320,8 +325,10 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
         }
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('All local downloaded media deleted')),
+          showCustomSnackBar(
+            context,
+            'All local downloaded media deleted',
+            type: SnackBarType.info,
           );
         }
       } catch (e) {

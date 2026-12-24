@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
+import 'package:cuqter/utils/custom_snackbar.dart';
 
 class NetworkUsagePage extends StatefulWidget {
   const NetworkUsagePage({super.key});
@@ -97,11 +98,10 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
       });
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Statistics reset successfully'),
-            behavior: SnackBarBehavior.floating,
-          ),
+        showCustomSnackBar(
+          context,
+          'Statistics reset successfully',
+          type: SnackBarType.success,
         );
       }
     } catch (_) {

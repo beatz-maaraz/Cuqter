@@ -101,11 +101,11 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
       setState(() {
         _appLockEnabled = value;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(value ? 'App Lock enabled' : 'App Lock disabled'),
-          duration: const Duration(seconds: 2),
-        ),
+      showCustomSnackBar(
+        context,
+        value ? 'App Lock enabled' : 'App Lock disabled',
+        type: SnackBarType.info,
+        duration: const Duration(seconds: 2),
       );
     }
   }
@@ -485,10 +485,10 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
   Future<void> _sendPasswordReset() async {
     final user = _auth.currentUser;
     if (user == null || user.email == null || user.email!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No email address associated with this account'),
-        ),
+      showCustomSnackBar(
+        context,
+        'No email address associated with this account',
+        type: SnackBarType.warning,
       );
       return;
     }
@@ -503,14 +503,12 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
       setState(() {
         _isSendingReset = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            res == 'success'
-                ? 'Password reset link sent to ${user.email}'
-                : res,
-          ),
-        ),
+      showCustomSnackBar(
+        context,
+        res == 'success'
+            ? 'Password reset link sent to ${user.email}'
+            : res,
+        type: res == 'success' ? SnackBarType.success : SnackBarType.error,
       );
     }
   }
@@ -526,14 +524,18 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
     try {
       await user.sendEmailVerification();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Verification email sent to ${user.email}')),
+        showCustomSnackBar(
+          context,
+          'Verification email sent to ${user.email}',
+          type: SnackBarType.success,
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to send verification email: $e')),
+        showCustomSnackBar(
+          context,
+          'Failed to send verification email: $e',
+          type: SnackBarType.error,
         );
       }
     } finally {
@@ -586,12 +588,10 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
                   }
                 } catch (e) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Error deleting account: $e. Re-authentication may be required.',
-                        ),
-                      ),
+                    showCustomSnackBar(
+                      context,
+                      'Error deleting account: $e. Re-authentication may be required.',
+                      type: SnackBarType.error,
                     );
                   }
                 }
@@ -823,8 +823,8 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
                   _buildInfoTile(
                     icon: huge.HugeIcons.strokeRoundedSecurityValidation,
                     title: 'Auth Provider',
-                    value: user?.providerData.isNotEmpty == true
-                        ? user!.providerData.map((p) => p.providerId).join(', ')
+                    value: (user != null && user.providerData.isNotEmpty)
+                        ? user.providerData.map((p) => p.providerId).join(', ')
                         : 'Firebase Auth',
                   ),
                 ]),

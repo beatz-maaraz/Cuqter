@@ -213,11 +213,13 @@ class _BlockedContactsPageState extends State<BlockedContactsPage> {
         centerTitle: true,
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: _firestore
-            .collection('users')
-            .doc(currentUserId)
-            .collection('blocked_users')
-            .snapshots(),
+        stream: currentUserId != null
+            ? _firestore
+                .collection('users')
+                .doc(currentUserId)
+                .collection('blocked_users')
+                .snapshots()
+            : null,
         builder: (context, blockedSnapshot) {
           if (blockedSnapshot.connectionState == ConnectionState.waiting &&
               !blockedSnapshot.hasData) {

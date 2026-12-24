@@ -115,9 +115,10 @@ class AboutPage extends StatelessWidget {
             FutureBuilder<PackageInfo>(
               future: PackageInfo.fromPlatform(),
               builder: (context, snapshot) {
-                final versionText = snapshot.hasData
-                    ? 'Version ${snapshot.data!.version} (${snapshot.data!.buildNumber})'
-                    : 'Version 1.4.21'; // Fallback
+                final versionText =
+                    (snapshot.hasData && snapshot.data != null)
+                        ? 'Version ${snapshot.data!.version} (${snapshot.data!.buildNumber})'
+                        : 'Version 1.4.21'; // Fallback
                 return Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,

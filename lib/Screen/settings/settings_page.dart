@@ -24,7 +24,12 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 class SettingsPage extends StatefulWidget {
   final bool isDialog;
-  const SettingsPage({super.key, this.isDialog = false});
+  final bool isDesktop;
+  const SettingsPage({
+    super.key,
+    this.isDialog = false,
+    this.isDesktop = false,
+  });
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -38,6 +43,7 @@ class _SettingsPageState extends State<SettingsPage> {
   String _bio = '';
   String? _cloudinaryPublicId;
   final bool _isLoading = false;
+  int _selectedSettingIndex = 4; // Default to Appearance
 
   @override
   void initState() {
@@ -156,150 +162,260 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Widget _buildDetailContent() {
+    switch (_selectedSettingIndex) {
+      case 0:
+        return const ProfileManage();
+      case 1:
+        return const NotificationSettingsPage();
+      case 2:
+        return const SecuritySettingsPage();
+      case 3:
+        return const ChatSettingsPage();
+      case 4:
+        return const AppearanceSettingsPage();
+      case 5:
+        return const StorageSettingsPage();
+      case 6:
+        return const NetworkUsagePage();
+      case 7:
+        return const AboutPage();
+      default:
+        return const AppearanceSettingsPage();
+    }
+  }
+
+  Widget _buildSettingsList(ColorScheme colorScheme, bool isDesktop) {
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      children: [
+        const SizedBox(height: 20),
+        _buildProfileHeader(colorScheme),
+        const SizedBox(height: 30),
+        _buildSectionLabel(context, 'ACCOUNT PREFERENCES'),
+        const SizedBox(height: 10),
+        _buildGroupedSection(
+          children: [
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedUser,
+              title: 'Profile Manage',
+              subtitle: 'Privacy, visibility & blocked contacts',
+              settingIndex: 0,
+              isDesktop: isDesktop,
+              onTap: () {
+                _pushSmoothRoute(
+                  const ProfileManage(),
+                ).then((_) => _loadUserData());
+              },
+            ),
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedNotification01,
+              title: 'Notifications',
+              subtitle: 'Tone and frequency control',
+              settingIndex: 1,
+              isDesktop: isDesktop,
+              onTap: () => _pushSmoothRoute(const NotificationSettingsPage()),
+            ),
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedSecurityValidation,
+              title: 'Security',
+              subtitle: 'Authentication and privacy',
+              settingIndex: 2,
+              isDesktop: isDesktop,
+              onTap: () => _pushSmoothRoute(const SecuritySettingsPage()),
+            ),
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedBubbleChat,
+              title: 'Chats',
+              subtitle: 'Wallpaper, preferences and history',
+              settingIndex: 3,
+              isDesktop: isDesktop,
+              onTap: () => _pushSmoothRoute(const ChatSettingsPage()),
+            ),
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedPaintBoard,
+              title: 'Appearance',
+              subtitle: 'Dark mode, custom colors, text size',
+              settingIndex: 4,
+              isDesktop: isDesktop,
+              onTap: () => _pushSmoothRoute(const AppearanceSettingsPage()),
+            ),
+          ],
+        ),
+        const SizedBox(height: 30),
+        _buildSectionLabel(context, 'STORAGE & DATA'),
+        const SizedBox(height: 10),
+        _buildGroupedSection(
+          children: [
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedHardDrive,
+              title: 'Storage & Data',
+              subtitle: 'Network usage, cache and downloads',
+              settingIndex: 5,
+              isDesktop: isDesktop,
+              onTap: () => _pushSmoothRoute(const StorageSettingsPage()),
+            ),
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedUpload01,
+              title: 'Network Usage',
+              subtitle: 'Detailed messaging and calling statistics',
+              settingIndex: 6,
+              isDesktop: isDesktop,
+              onTap: () => _pushSmoothRoute(const NetworkUsagePage()),
+            ),
+          ],
+        ),
+        const SizedBox(height: 30),
+        _buildSectionLabel(context, 'ABOUT'),
+        const SizedBox(height: 10),
+        _buildGroupedSection(
+          children: [
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedHelpCircle,
+              title: 'About Cuqter',
+              subtitle: 'Help, FAQ, and app details',
+              settingIndex: 7,
+              isDesktop: isDesktop,
+              onTap: () => _pushSmoothRoute(const AboutPage()),
+            ),
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedShare01,
+              title: 'Share Cuqter',
+              subtitle: 'Invite friends to chat on Cuqter',
+              onTap: () {
+                SharePlus.instance.share(
+                  ShareParams(
+                    text:
+                        'Hey! I am using Cuqter to chat and share media securely. Download it now to connect with me! https://cuqter.com',
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 40),
+        _buildSignOutButton(context, colorScheme),
+        const SizedBox(height: 20),
+        Center(
+          child: FutureBuilder<PackageInfo>(
+            future: PackageInfo.fromPlatform(),
+            builder: (context, snapshot) {
+              final version = (snapshot.hasData && snapshot.data != null)
+                  ? snapshot.data!.version
+                  : '1.4.21';
+              return Text(
+                'VERSION $version • CUQTER UI',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: colorScheme.onSurface.withValues(alpha: 0.4),
+                  letterSpacing: 1.2,
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    return Scaffold(
-      backgroundColor: colorScheme.surface,
-      appBar: AppBar(
-        title: Text(
-          'Settings',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
-          ),
-        ),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: widget.isDialog
-            ? IconButton(
-                icon: const Icon(Icons.close),
-                onPressed: () =>
-                    Navigator.of(context, rootNavigator: true).pop(),
-              )
-            : null,
-        iconTheme: IconThemeData(color: colorScheme.onSurface),
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                const SizedBox(height: 20),
-                _buildProfileHeader(colorScheme),
-                const SizedBox(height: 30),
-                _buildSectionLabel(context, 'ACCOUNT PREFERENCES'),
-                const SizedBox(height: 10),
-                _buildGroupedSection(
-                  children: [
-                    _buildSettingsTile(
-                      icon: huge.HugeIcons.strokeRoundedUser,
-                      title: 'Profile Manage',
-                      subtitle: 'Privacy, visibility & blocked contacts',
-                      onTap: () {
-                        _pushSmoothRoute(
-                          const ProfileManage(),
-                        ).then((_) => _loadUserData());
-                      },
-                    ),
-                    _buildSettingsTile(
-                      icon: huge.HugeIcons.strokeRoundedNotification01,
-                      title: 'Notifications',
-                      subtitle: 'Tone and frequency control',
-                      onTap: () => _pushSmoothRoute(const NotificationSettingsPage()),
-                    ),
-                    _buildSettingsTile(
-                      icon: huge.HugeIcons.strokeRoundedSecurityValidation,
-                      title: 'Security',
-                      subtitle: 'Authentication and privacy',
-                      onTap: () => _pushSmoothRoute(const SecuritySettingsPage()),
-                    ),
-                    _buildSettingsTile(
-                      icon: huge.HugeIcons.strokeRoundedBubbleChat,
-                      title: 'Chats',
-                      subtitle: 'Wallpaper, preferences and history',
-                      onTap: () => _pushSmoothRoute(const ChatSettingsPage()),
-                    ),
-                    _buildSettingsTile(
-                      icon: huge.HugeIcons.strokeRoundedPaintBoard,
-                      title: 'Appearance',
-                      subtitle: 'Dark mode, custom colors, text size',
-                      onTap: () => _pushSmoothRoute(const AppearanceSettingsPage()),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 30),
-                _buildSectionLabel(context, 'STORAGE & DATA'),
-                const SizedBox(height: 10),
-                _buildGroupedSection(
-                  children: [
-                    _buildSettingsTile(
-                      icon: huge.HugeIcons.strokeRoundedHardDrive,
-                      title: 'Storage & Data',
-                      subtitle: 'Network usage, cache and downloads',
-                      onTap: () => _pushSmoothRoute(const StorageSettingsPage()),
-                    ),
-                    _buildSettingsTile(
-                      icon: huge.HugeIcons.strokeRoundedUpload01,
-                      title: 'Network Usage',
-                      subtitle: 'Detailed messaging and calling statistics',
-                      onTap: () => _pushSmoothRoute(const NetworkUsagePage()),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 30),
-                _buildSectionLabel(context, 'ABOUT'),
-                const SizedBox(height: 10),
-                _buildGroupedSection(
-                  children: [
-                    _buildSettingsTile(
-                      icon: huge.HugeIcons.strokeRoundedHelpCircle,
-                      title: 'About Cuqter',
-                      subtitle: 'Help, FAQ, and app details',
-                      onTap: () => _pushSmoothRoute(const AboutPage()),
-                    ),
-                    _buildSettingsTile(
-                      icon: huge.HugeIcons.strokeRoundedShare01,
-                      title: 'Share Cuqter',
-                      subtitle: 'Invite friends to chat on Cuqter',
-                      onTap: () {
-                        SharePlus.instance.share(
-                          ShareParams(
-                            text:
-                                'Hey! I am using Cuqter to chat and share media securely. Download it now to connect with me! https://cuqter.com',
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktopMode = widget.isDesktop || constraints.maxWidth > 800;
+
+        if (isDesktopMode) {
+          return Scaffold(
+            backgroundColor: colorScheme.surfaceContainerLowest,
+            body: SafeArea(
+              child: Row(
+                children: [
+                  // Pane 1: Master List
+                  SizedBox(
+                    width: 360,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainer,
+                        border: Border(
+                          right: BorderSide(
+                            color: colorScheme.outlineVariant.withValues(
+                              alpha: 0.3,
+                            ),
+                            width: 1,
                           ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 40),
-                _buildSignOutButton(context, colorScheme),
-                const SizedBox(height: 20),
-                Center(
-                  child: FutureBuilder<PackageInfo>(
-                    future: PackageInfo.fromPlatform(),
-                    builder: (context, snapshot) {
-                      final version = snapshot.hasData
-                          ? snapshot.data!.version
-                          : '1.4.21';
-                      return Text(
-                        'VERSION $version • CUQTER UI',
-                        style: TextStyle(
-                          fontSize: 10,
-                          color: colorScheme.onSurface.withValues(alpha: 0.4),
-                          letterSpacing: 1.2,
                         ),
-                      );
-                    },
+                      ),
+                      child: Column(
+                        children: [
+                          AppBar(
+                            title: Text(
+                              'Settings',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                            centerTitle: false,
+                            backgroundColor: Colors.transparent,
+                            elevation: 0,
+                            automaticallyImplyLeading: !widget.isDesktop,
+                          ),
+                          Expanded(
+                            child: _isLoading
+                                ? const Center(
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : _buildSettingsList(colorScheme, true),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-              ],
+                  // Pane 2: Detail
+                  Expanded(
+                    child: Container(
+                      color: colorScheme.surfaceContainerLowest,
+                      child: _buildDetailContent(),
+                    ),
+                  ),
+                ],
+              ),
             ),
+          );
+        }
+
+        // Mobile layout
+        return Scaffold(
+          backgroundColor: colorScheme.surface,
+          appBar: AppBar(
+            title: Text(
+              'Settings',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface,
+              ),
+            ),
+            centerTitle: true,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            leading: widget.isDialog
+                ? IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () =>
+                        Navigator.of(context, rootNavigator: true).pop(),
+                  )
+                : null,
+            iconTheme: IconThemeData(color: colorScheme.onSurface),
+          ),
+          body: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _buildSettingsList(colorScheme, false),
+        );
+      },
     );
   }
 
@@ -740,40 +856,76 @@ class _SettingsPageState extends State<SettingsPage> {
     Widget? trailing,
     required VoidCallback onTap,
     Color? iconColor,
+    int? settingIndex,
+    bool isDesktop = false,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isSelected =
+        isDesktop && settingIndex != null && _selectedSettingIndex == settingIndex;
     final themeIconColor = iconColor ?? colorScheme.primary;
-    return ListTile(
-      onTap: onTap,
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: themeIconColor.withValues(alpha: 0.1),
-          shape: BoxShape.circle,
-        ),
-        child: huge.HugeIcon(icon: icon, size: 20, color: themeIconColor),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          color: colorScheme.onSurface,
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      decoration: BoxDecoration(
+        color: isSelected
+            ? colorScheme.primary.withValues(alpha: 0.12)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isSelected
+              ? colorScheme.primary.withValues(alpha: 0.4)
+              : Colors.transparent,
         ),
       ),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(
-          fontSize: 12,
-          color: colorScheme.onSurface.withValues(alpha: 0.6),
-        ),
-      ),
-      trailing:
-          trailing ??
-          huge.HugeIcon(
-            icon: huge.HugeIcons.strokeRoundedArrowRight01,
-            size: 20,
-            color: colorScheme.onSurface.withValues(alpha: 0.3),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        onTap: () {
+          if (isDesktop && settingIndex != null) {
+            setState(() {
+              _selectedSettingIndex = settingIndex;
+            });
+          } else {
+            onTap();
+          }
+        },
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? colorScheme.primary
+                : themeIconColor.withValues(alpha: 0.1),
+            shape: BoxShape.circle,
           ),
+          child: huge.HugeIcon(
+            icon: icon,
+            size: 20,
+            color: isSelected ? colorScheme.onPrimary : themeIconColor,
+          ),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+            color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 12,
+            color: colorScheme.onSurface.withValues(alpha: 0.6),
+          ),
+        ),
+        trailing:
+            trailing ??
+            huge.HugeIcon(
+              icon: huge.HugeIcons.strokeRoundedArrowRight01,
+              size: 20,
+              color: isSelected
+                  ? colorScheme.primary
+                  : colorScheme.onSurface.withValues(alpha: 0.3),
+            ),
+      ),
     );
   }
 

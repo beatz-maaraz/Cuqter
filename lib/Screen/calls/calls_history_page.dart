@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -137,10 +138,10 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       await batch.commit();
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Deleted ${_selectedDocIds.length} call log(s)'),
-        ),
+      showCustomSnackBar(
+        context,
+        'Deleted ${_selectedDocIds.length} call log(s)',
+        type: SnackBarType.info,
       );
 
       setState(() {
@@ -149,9 +150,11 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showCustomSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Error deleting logs: $e')));
+        'Error deleting logs: $e',
+        type: SnackBarType.error,
+      );
     }
   }
 
@@ -259,14 +262,18 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       await batch.commit();
 
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showCustomSnackBar(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Call history cleared')));
+        'Call history cleared',
+        type: SnackBarType.info,
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showCustomSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Error clearing history: $e')));
+        'Error clearing history: $e',
+        type: SnackBarType.error,
+      );
     }
   }
 

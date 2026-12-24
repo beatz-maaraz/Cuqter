@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cuqter/services/local_storage_service.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Screen/media/camera_screen.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 
 // Model for assets matching Figma prototype
 class AppAsset {
@@ -95,8 +96,6 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
 
   // Folder Selection State (WhatsApp style)
   String? _selectedSubFolder;
-
-  static const Color figmaBlue = Color(0xff0057FF);
 
   @override
   void initState() {
@@ -699,23 +698,19 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
           }
         } else {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Added new ${isVideoFile ? 'video' : 'image'} to local storage!',
-              ),
-              backgroundColor: figmaBlue,
-            ),
+          showCustomSnackBar(
+            context,
+            'Added new ${isVideoFile ? 'video' : 'image'} to local storage!',
+            type: SnackBarType.success,
           );
         }
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to save file: $e'),
-          backgroundColor: Colors.redAccent,
-        ),
+      showCustomSnackBar(
+        context,
+        'Failed to save file: $e',
+        type: SnackBarType.error,
       );
     } finally {
       setState(() {
@@ -1606,13 +1601,17 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
               });
               if (!mounted) return;
               Navigator.pop(context);
-              ScaffoldMessenger.of(
+              showCustomSnackBar(
                 context,
-              ).showSnackBar(const SnackBar(content: Text('Asset deleted')));
+                'Asset deleted',
+                type: SnackBarType.info,
+              );
             } catch (e) {
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Failed to delete asset: $e')),
+              showCustomSnackBar(
+                context,
+                'Failed to delete asset: $e',
+                type: SnackBarType.error,
               );
             }
           },
@@ -1677,19 +1676,20 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                   Navigator.pop(dialogContext);
                 }
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Selected assets deleted')),
+                showCustomSnackBar(
+                  context,
+                  'Selected assets deleted',
+                  type: SnackBarType.info,
                 );
               } catch (e) {
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Failed to delete files: $e'),
-                    backgroundColor: Colors.redAccent,
-                  ),
+                showCustomSnackBar(
+                  context,
+                  'Failed to delete files: $e',
+                  type: SnackBarType.error,
                 );
               }
             },

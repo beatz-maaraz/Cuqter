@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/Screen/profile/userprofile.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -414,26 +415,18 @@ class _SearchScreenState extends State<SearchScreen> {
                                                 });
 
                                             if (context.mounted) {
-                                              ScaffoldMessenger.of(
+                                              showCustomSnackBar(
                                                 context,
-                                              ).showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    'Friend request sent to $name!',
-                                                  ),
-                                                ),
+                                                'Friend request sent to $name!',
+                                                type: SnackBarType.success,
                                               );
                                             }
                                           } catch (e) {
                                             if (context.mounted) {
-                                              ScaffoldMessenger.of(
+                                              showCustomSnackBar(
                                                 context,
-                                              ).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text(
-                                                    'Failed to send request',
-                                                  ),
-                                                ),
+                                                'Failed to send request',
+                                                type: SnackBarType.error,
                                               );
                                             }
                                           }

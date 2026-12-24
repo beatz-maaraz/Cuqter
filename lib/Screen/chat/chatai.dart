@@ -216,6 +216,8 @@ class _AIChatScreenState extends State<AIChatScreen> {
           Expanded(
             child: TextField(
               controller: _controller,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.send,
               style: TextStyle(fontSize: 16, color: colorScheme.onSurface),
               decoration: InputDecoration(
                 hintText: "Ask any question...",
@@ -252,8 +254,8 @@ class _AIChatScreenState extends State<AIChatScreen> {
   }
 
   void _handleSend(ChatProvider provider) {
-    if (_controller.text.isNotEmpty) {
-      final text = _controller.text;
+    final text = _controller.text.trim();
+    if (text.isNotEmpty) {
       _controller.clear();
       provider.sendMessage(text);
       _scrollToBottom();

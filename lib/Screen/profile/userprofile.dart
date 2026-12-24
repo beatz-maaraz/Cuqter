@@ -4,6 +4,7 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 
 class UserProfilePage extends StatefulWidget {
   final String userId;
@@ -118,16 +119,18 @@ class _UserProfilePageState extends State<UserProfilePage> {
                             });
 
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('${widget.name} has been blocked'),
-                            ),
+                          showCustomSnackBar(
+                            context,
+                            '${widget.name} has been blocked',
+                            type: SnackBarType.info,
                           );
                         }
                       } catch (e) {
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Failed to block user: $e')),
+                          showCustomSnackBar(
+                            context,
+                            'Failed to block user: $e',
+                            type: SnackBarType.error,
                           );
                         }
                       }
@@ -584,12 +587,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                       .doc('friend_request_$requestId')
                                       .delete();
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Friend request cancelled',
-                                        ),
-                                      ),
+                                    showCustomSnackBar(
+                                      context,
+                                      'Friend request cancelled',
+                                      type: SnackBarType.info,
                                     );
                                   }
                                 } catch (e) {
@@ -597,12 +598,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                     _localIsRequested = true;
                                   });
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Failed to cancel request',
-                                        ),
-                                      ),
+                                    showCustomSnackBar(
+                                      context,
+                                      'Failed to cancel request',
+                                      type: SnackBarType.error,
                                     );
                                   }
                                 }
@@ -664,10 +663,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                       });
 
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Friend request sent!'),
-                                      ),
+                                    showCustomSnackBar(
+                                      context,
+                                      'Friend request sent!',
+                                      type: SnackBarType.success,
                                     );
                                   }
                                 } catch (e) {
@@ -675,10 +674,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                     _localIsRequested = false;
                                   });
                                   if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Failed to send request'),
-                                      ),
+                                    showCustomSnackBar(
+                                      context,
+                                      'Failed to send request',
+                                      type: SnackBarType.error,
                                     );
                                   }
                                 }
@@ -745,26 +744,18 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                           ]),
                                         });
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(
+                                      showCustomSnackBar(
                                         context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Removed from friend list',
-                                          ),
-                                        ),
+                                        'Removed from friend list',
+                                        type: SnackBarType.info,
                                       );
                                     }
                                   } catch (e) {
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(
+                                      showCustomSnackBar(
                                         context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Failed to remove friend',
-                                          ),
-                                        ),
+                                        'Failed to remove friend',
+                                        type: SnackBarType.error,
                                       );
                                     }
                                   }
@@ -797,14 +788,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                                 ]),
                                           });
                                       if (context.mounted) {
-                                        ScaffoldMessenger.of(
+                                        showCustomSnackBar(
                                           context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'Removed ${widget.name} from favorites',
-                                            ),
-                                          ),
+                                          'Removed ${widget.name} from favorites',
+                                          type: SnackBarType.info,
                                         );
                                       }
                                     } else {
@@ -818,27 +805,19 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                                 ]),
                                           });
                                       if (context.mounted) {
-                                        ScaffoldMessenger.of(
+                                        showCustomSnackBar(
                                           context,
-                                        ).showSnackBar(
-                                          SnackBar(
-                                            content: Text(
-                                              'Added ${widget.name} to favorites',
-                                            ),
-                                          ),
+                                          'Added ${widget.name} to favorites',
+                                          type: SnackBarType.success,
                                         );
                                       }
                                     }
                                   } catch (e) {
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(
+                                      showCustomSnackBar(
                                         context,
-                                      ).showSnackBar(
-                                        SnackBar(
-                                          content: Text(
-                                            'Failed to update favorites: $e',
-                                          ),
-                                        ),
+                                        'Failed to update favorites: $e',
+                                        type: SnackBarType.error,
                                       );
                                     }
                                   }

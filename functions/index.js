@@ -220,6 +220,11 @@ exports.sendChatNotification = functions.region('asia-south1').firestore
                     },
                 },
             },
+            webpush: {
+                headers: {
+                    Urgency: 'high',
+                },
+            },
             token: fcmToken,
         };
 

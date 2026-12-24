@@ -1,4 +1,5 @@
 import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -71,9 +72,11 @@ class _CallScreenState extends State<CallScreen> {
 
     signaling.onCallEnded = () async {
       if (!mounted || _isHangingUp || _isDisposed) return;
-      ScaffoldMessenger.of(
+      showCustomSnackBar(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Call ended')));
+        'Call ended',
+        type: SnackBarType.info,
+      );
       await _hangUp();
     };
 
@@ -124,8 +127,10 @@ class _CallScreenState extends State<CallScreen> {
         await signaling.initLocalStream(widget.isVideoCall);
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Camera/Microphone access denied')),
+          showCustomSnackBar(
+            context,
+            'Camera/Microphone access denied',
+            type: SnackBarType.error,
           );
           Navigator.pop(context);
         }
@@ -187,10 +192,10 @@ class _CallScreenState extends State<CallScreen> {
         // Start 35 second timer to end call if unanswered
         _ringTimer = Timer(const Duration(seconds: 35), () async {
           if (!_isConnected && mounted && !_isHangingUp && !_isDisposed) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Call ended: No answer (35s timeout)'),
-              ),
+            showCustomSnackBar(
+              context,
+              'Call ended: No answer (35s timeout)',
+              type: SnackBarType.warning,
             );
             await _hangUp();
           }
@@ -201,10 +206,10 @@ class _CallScreenState extends State<CallScreen> {
     } else {
       // Handle permissions not granted
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Camera and Microphone permissions are required'),
-          ),
+        showCustomSnackBar(
+          context,
+          'Camera and Microphone permissions are required',
+          type: SnackBarType.error,
         );
         Navigator.pop(context);
       }
@@ -572,12 +577,10 @@ class _CallScreenState extends State<CallScreen> {
                         size: 26,
                       ),
                       onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Add participant feature coming soon!',
-                            ),
-                          ),
+                        showCustomSnackBar(
+                          context,
+                          'Add participant feature coming soon!',
+                          type: SnackBarType.info,
                         );
                       },
                     ),
