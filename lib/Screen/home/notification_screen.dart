@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -209,13 +208,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         .toList();
 
                     return SingleChildScrollView(
-                      physics: kIsWeb
-                          ? const ClampingScrollPhysics(
-                              parent: RangeMaintainingScrollPhysics(),
-                            )
-                          : const BouncingScrollPhysics(
-                              parent: AlwaysScrollableScrollPhysics(),
-                            ),
+                      physics: const ClampingScrollPhysics(
+                        parent: RangeMaintainingScrollPhysics(),
+                      ),
                       padding: EdgeInsets.symmetric(
                         horizontal: context.dp(12),
                         vertical: context.dp(10),

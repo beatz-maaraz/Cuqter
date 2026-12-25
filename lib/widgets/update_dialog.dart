@@ -1,23 +1,34 @@
 import 'package:cuqter/services/update_service.dart';
 import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:cuqter/utils/custom_snackbar.dart';
 
-/// Shows the update dialog.
-/// Call [UpdateDialog.show] after your update check returns a non-null [UpdateInfo].
+/// Compact monochrome app update dialog.
+/// Call [UpdateDialog.show] after [UpdateService.checkForUpdate] returns [UpdateInfo].
 class UpdateDialog extends StatelessWidget {
   final UpdateInfo info;
 
+  static bool _isShowing = false;
+
   const UpdateDialog({super.key, required this.info});
 
-  static Future<void> show(BuildContext context, UpdateInfo info) {
-    return showDialog<void>(
-      context: context,
-      barrierDismissible: !info.forceUpdate,
-      barrierColor: Colors.black.withValues(alpha: 0.6),
-      builder: (_) => UpdateDialog(info: info),
-    );
+  static Future<void> show(BuildContext context, UpdateInfo info) async {
+    if (_isShowing || !context.mounted) return;
+    _isShowing = true;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    try {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: !info.forceUpdate,
+        barrierColor: AppColors.modalScrim(isDark),
+        builder: (_) => UpdateDialog(info: info),
+      );
+    } finally {
+      _isShowing = false;
+    }
   }
 
   Future<void> _openDownload(BuildContext context) async {
@@ -25,7 +36,18 @@ class UpdateDialog extends StatelessWidget {
     if (!url.startsWith('http://') && !url.startsWith('https://')) {
       url = 'https://$url';
     }
-    final uri = Uri.parse(url);
+    final uri = Uri.tryParse(url);
+    if (uri == null) {
+      if (context.mounted) {
+        showCustomSnackBar(
+          context,
+          'Invalid update URL',
+          type: SnackBarType.error,
+        );
+      }
+      return;
+    }
+
     bool launched = false;
     try {
       launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -33,7 +55,6 @@ class UpdateDialog extends StatelessWidget {
       launched = false;
     }
     if (!launched) {
-      // Fallback: try with platform default mode
       try {
         launched = await launchUrl(uri, mode: LaunchMode.platformDefault);
       } catch (_) {
@@ -51,19 +72,20 @@ class UpdateDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return PopScope(
       canPop: !info.forceUpdate,
       child: Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
+          padding: EdgeInsets.symmetric(
+            horizontal: context.dp(20),
+            vertical: context.dp(24),
+          ),
           child: Material(
             color: Colors.transparent,
             child: _DialogCard(
               info: info,
-              colorScheme: colorScheme,
               isDark: isDark,
               onDownload: (ctx) => _openDownload(ctx),
             ),
@@ -76,13 +98,11 @@ class UpdateDialog extends StatelessWidget {
 
 class _DialogCard extends StatefulWidget {
   final UpdateInfo info;
-  final ColorScheme colorScheme;
   final bool isDark;
   final void Function(BuildContext) onDownload;
 
   const _DialogCard({
     required this.info,
-    required this.colorScheme,
     required this.isDark,
     required this.onDownload,
   });
@@ -93,24 +113,21 @@ class _DialogCard extends StatefulWidget {
 
 class _DialogCardState extends State<_DialogCard>
     with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _scale;
-  late Animation<double> _fade;
-  late Animation<Offset> _slide;
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+  late final Animation<double> _fade;
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 400),
+      duration: const Duration(milliseconds: 220),
     );
-    _scale = CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut);
+    _scale = Tween<double>(begin: 0.95, end: 1.0).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
+    );
     _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    _slide = Tween<Offset>(
-      begin: const Offset(0, 0.08),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOut));
     _ctrl.forward();
   }
 
@@ -122,278 +139,232 @@ class _DialogCardState extends State<_DialogCard>
 
   @override
   Widget build(BuildContext context) {
-    final cs = widget.colorScheme;
     final isDark = widget.isDark;
     final info = widget.info;
+    final textMain = AppColors.textMain(isDark);
+    final textMuted = AppColors.textMuted(isDark);
+    final actionBg = textMain;
+    final actionFg = isDark
+        ? AppColors.darkBackground
+        : AppColors.lightBackground;
 
     return FadeTransition(
       opacity: _fade,
-      child: SlideTransition(
-        position: _slide,
-        child: ScaleTransition(
-          scale: _scale,
+      child: ScaleTransition(
+        scale: _scale,
+        child: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(
+            context,
+            maxWidth: 332,
+            maxHeightFraction: 0.78,
+          ),
           child: Container(
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1027) : Colors.white,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.18),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withValues(
-                    alpha: isDark ? 0.35 : 0.18,
-                  ),
-                  blurRadius: 40,
-                  spreadRadius: 0,
-                  offset: const Offset(0, 16),
-                ),
-              ],
+            decoration: AppColors.modalDecoration(
+              context,
+              borderRadius: context.dp(18),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // ── Header gradient banner ──────────────────────────────
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF7C3AED), Color(0xFFA855F7)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(28),
-                      topRight: Radius.circular(28),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.dp(14),
+                    vertical: context.dp(12),
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.elevatedSurface(isDark),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: AppColors.dividerColor(isDark),
+                      ),
                     ),
                   ),
-                  child: Column(
+                  child: Row(
                     children: [
-                      // Rocket / update icon with glow
                       Container(
-                        width: 64,
-                        height: 64,
+                        width: context.dp(34),
+                        height: context.dp(34),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
+                          color: actionBg,
                           shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.white.withValues(alpha: 0.25),
-                              blurRadius: 24,
-                              spreadRadius: 4,
+                        ),
+                        child: Icon(
+                          Icons.system_update_rounded,
+                          color: actionFg,
+                          size: context.dp(17),
+                        ),
+                      ),
+                      SizedBox(width: context.dp(10)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              info.forceUpdate
+                                  ? 'Required Update'
+                                  : 'Update Available',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: textMain,
+                                fontSize: context.sp(15.5),
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                            SizedBox(height: context.dp(2)),
+                            Text(
+                              'v${info.currentVersion} → v${info.latestVersion}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textScaler: context.clampedTextScaler(
+                                maxScale: 1.15,
+                              ),
+                              style: TextStyle(
+                                color: textMuted,
+                                fontSize: context.sp(11),
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ],
-                        ),
-                        child: const Icon(
-                          Icons.rocket_launch_rounded,
-                          color: Colors.white,
-                          size: 32,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      const Text(
-                        'Update Available',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-
-                      const SizedBox(height: 6),
-
-                      // Version pill
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(50),
-                        ),
-                        child: Text(
-                          'v${info.currentVersion}  →  v${info.latestVersion}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.4,
-                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-
-                // ── Body ────────────────────────────────────────────────
                 Flexible(
                   child: SingleChildScrollView(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Description
-                          Center(
-                            child: Text(
-                              'A new version of Cuqter is ready to install with the latest features and improvements.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: cs.onSurface.withValues(alpha: 0.65),
-                                height: 1.6,
+                    padding: EdgeInsets.fromLTRB(
+                      context.dp(14),
+                      context.dp(12),
+                      context.dp(14),
+                      context.dp(14),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          info.forceUpdate
+                              ? 'This version is no longer supported. Update Cuqter to continue.'
+                              : 'A new version of Cuqter is ready with the latest fixes.',
+                          style: TextStyle(
+                            fontSize: context.sp(12),
+                            color: textMuted,
+                            height: 1.4,
+                          ),
+                        ),
+                        if (info.releaseNotes.isNotEmpty) ...[
+                          SizedBox(height: context.dp(10)),
+                          Container(
+                            width: double.infinity,
+                            constraints: BoxConstraints(
+                              maxHeight: context.dp(136),
+                            ),
+                            padding: EdgeInsets.all(context.dp(10)),
+                            decoration: BoxDecoration(
+                              color: AppColors.surfaceCard(isDark),
+                              borderRadius: BorderRadius.circular(
+                                context.dp(12),
+                              ),
+                              border: Border.all(
+                                color: AppColors.dividerColor(isDark),
                               ),
                             ),
-                          ),
-
-                          // Release notes (if provided)
-                          if (info.releaseNotes.isNotEmpty) ...[
-                            const SizedBox(height: 18),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary.withValues(
-                                  alpha: isDark ? 0.12 : 0.06,
-                                ),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: AppColors.primary.withValues(
-                                    alpha: isDark ? 0.2 : 0.12,
-                                  ),
-                                ),
-                              ),
+                            child: SingleChildScrollView(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Row(
-                                    children: [
-                                      Icon(
-                                        Icons.auto_awesome_rounded,
-                                        size: 14,
-                                        color: AppColors.primary,
-                                      ),
-                                      SizedBox(width: 6),
-                                      Text(
-                                        'What\'s new',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.primary,
-                                          letterSpacing: 0.4,
-                                        ),
-                                      ),
-                                    ],
+                                  Text(
+                                    'What\'s new',
+                                    style: TextStyle(
+                                      fontSize: context.sp(11),
+                                      fontWeight: FontWeight.w700,
+                                      color: textMain,
+                                    ),
                                   ),
-                                  const SizedBox(height: 8),
+                                  SizedBox(height: context.dp(4)),
                                   Text(
                                     info.releaseNotes,
                                     style: TextStyle(
-                                      fontSize: 13,
-                                      color: cs.onSurface.withValues(
-                                        alpha: 0.75,
-                                      ),
-                                      height: 1.55,
+                                      fontSize: context.sp(11.5),
+                                      color: textMuted,
+                                      height: 1.4,
                                     ),
                                   ),
                                 ],
-                              ),
-                            ),
-                          ],
-
-                          const SizedBox(height: 24),
-
-                          // ── Update button ──────────────────────────────────
-                          SizedBox(
-                            width: double.infinity,
-                            height: 52,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [
-                                    Color(0xFF7C3AED),
-                                    Color(0xFFA855F7),
-                                  ],
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                ),
-                                borderRadius: BorderRadius.circular(16),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppColors.primary.withValues(
-                                      alpha: 0.38,
-                                    ),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
-                              ),
-                              child: TextButton(
-                                onPressed: () => widget.onDownload(context),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                ),
-                                child: const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.download_rounded,
-                                      size: 20,
-                                      color: Colors.white,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Download Update',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                        letterSpacing: 0.2,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
                             ),
                           ),
-
-                          // ── Later button (hidden on force update) ─────────
-                          if (!info.forceUpdate) ...[
-                            const SizedBox(height: 10),
-                            SizedBox(
-                              width: double.infinity,
-                              height: 44,
-                              child: TextButton(
-                                onPressed: () => Navigator.of(context).pop(),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: cs.onSurface.withValues(
-                                    alpha: 0.45,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                        ],
+                        SizedBox(height: context.dp(14)),
+                        Row(
+                          children: [
+                            if (!info.forceUpdate) ...[
+                              Expanded(
+                                child: SizedBox(
+                                  height: context.dp(38),
+                                  child: TextButton(
+                                    onPressed: () => Navigator.of(context).pop(),
+                                    style: TextButton.styleFrom(
+                                      backgroundColor:
+                                          AppColors.elevatedSurface(isDark),
+                                      foregroundColor: textMain,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          context.dp(11),
+                                        ),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'Later',
+                                      style: TextStyle(
+                                        fontSize: context.sp(12.5),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                                child: const Text(
-                                  'Maybe Later',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w500,
+                              ),
+                              SizedBox(width: context.dp(8)),
+                            ],
+                            Expanded(
+                              flex: info.forceUpdate ? 1 : 2,
+                              child: SizedBox(
+                                height: context.dp(38),
+                                child: ElevatedButton.icon(
+                                  onPressed: () => widget.onDownload(context),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: actionBg,
+                                    foregroundColor: actionFg,
+                                    elevation: 0,
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: context.dp(10),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        context.dp(11),
+                                      ),
+                                    ),
+                                  ),
+                                  icon: Icon(
+                                    Icons.download_rounded,
+                                    size: context.dp(16),
+                                  ),
+                                  label: Text(
+                                    'Update',
+                                    style: TextStyle(
+                                      fontSize: context.sp(12.5),
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ],
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

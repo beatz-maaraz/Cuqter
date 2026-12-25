@@ -1060,13 +1060,9 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
         child: ListView.builder(
           key: ValueKey('list_$filterType'),
           scrollCacheExtent: const ScrollCacheExtent.pixels(300),
-      physics: kIsWeb
-          ? const ClampingScrollPhysics(
-              parent: RangeMaintainingScrollPhysics(),
-            )
-          : const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
+      physics: const ClampingScrollPhysics(
+        parent: RangeMaintainingScrollPhysics(),
+      ),
       padding: EdgeInsets.only(
         top: context.dp(4),
         bottom: context.dp(84),

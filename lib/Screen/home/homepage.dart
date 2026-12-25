@@ -691,10 +691,10 @@ class _HomepageState extends State<Homepage>
                         Text(
                           'Cuqter',
                           style: TextStyle(
-                            fontSize: context.sp(22),
-                            fontWeight: FontWeight.bold,
+                            fontSize: context.sp(25),
+                            fontWeight: FontWeight.w800,
                             color: AppColors.textMain(isDark),
-                            letterSpacing: -0.5,
+                            letterSpacing: -0.6,
                           ),
                         ),
                         Row(
@@ -967,13 +967,9 @@ class _HomepageState extends State<Homepage>
                                 ? context.dp(16)
                                 : context.dp(84),
                           ),
-                          physics: kIsWeb || widget.isDesktop
-                              ? const ClampingScrollPhysics(
-                                  parent: RangeMaintainingScrollPhysics(),
-                                )
-                              : const BouncingScrollPhysics(
-                                  parent: AlwaysScrollableScrollPhysics(),
-                                ),
+                          physics: const ClampingScrollPhysics(
+                            parent: RangeMaintainingScrollPhysics(),
+                          ),
                           itemCount: users.length,
                           separatorBuilder: (context, index) => Divider(
                             height: 1,

@@ -498,136 +498,202 @@ class _ProfileScreenState extends State<ProfileScreen>
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
-                child: CustomScrollView(
-                  physics: kIsWeb
-                      ? const ClampingScrollPhysics(
-                          parent: RangeMaintainingScrollPhysics(),
-                        )
-                      : const BouncingScrollPhysics(
-                          parent: AlwaysScrollableScrollPhysics(),
-                        ),
-                  slivers: [
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                     // Top Bar
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          context.dp(16),
-                          context.dp(10),
-                          context.dp(16),
-                          context.dp(6),
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              'Profile',
-                              style: TextStyle(
-                                fontSize: context.sp(22),
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.5,
-                                color: colorScheme.onSurface,
-                              ),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        context.dp(16),
+                        context.dp(8),
+                        context.dp(16),
+                        context.dp(4),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            'Profile',
+                            style: TextStyle(
+                              fontSize: context.sp(22),
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                              color: colorScheme.onSurface,
                             ),
-                            const Spacer(),
-                            _HeaderIconButton(
-                              tooltip: 'My QR Code',
-                              icon: huge.HugeIcons.strokeRoundedQrCode01,
-                              onPressed: () => _showQrCodeDialog(
-                                name: effectiveName,
-                                username: displayUsername,
-                                profilePic: displayPic,
-                              ),
+                          ),
+                          const Spacer(),
+                          _HeaderIconButton(
+                            tooltip: 'My QR Code',
+                            icon: huge.HugeIcons.strokeRoundedQrCode01,
+                            onPressed: () => _showQrCodeDialog(
+                              name: effectiveName,
+                              username: displayUsername,
+                              profilePic: displayPic,
                             ),
-                            SizedBox(width: context.dp(8)),
-                            _HeaderIconButton(
-                              tooltip: 'Settings',
-                              icon: huge.HugeIcons.strokeRoundedSettings01,
-                              onPressed: _openSettings,
-                            ),
-                          ],
-                        ),
+                          ),
+                          SizedBox(width: context.dp(8)),
+                          _HeaderIconButton(
+                            tooltip: 'Settings',
+                            icon: huge.HugeIcons.strokeRoundedSettings01,
+                            onPressed: _openSettings,
+                          ),
+                        ],
                       ),
                     ),
 
                     // Hero Identity Card
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          context.dp(16),
-                          context.dp(8),
-                          context.dp(16),
-                          context.dp(14),
-                        ),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainer,
-                            borderRadius: BorderRadius.circular(context.dp(22)),
-                            border: Border.all(
-                              color: AppColors.dividerColor(isDark),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: isDark ? 0.22 : 0.04,
-                                ),
-                                blurRadius: 20,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        context.dp(16),
+                        context.dp(6),
+                        context.dp(16),
+                        context.dp(12),
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainer,
+                          borderRadius: BorderRadius.circular(context.dp(22)),
+                          border: Border.all(
+                            color: AppColors.dividerColor(isDark),
                           ),
-                          clipBehavior: Clip.antiAlias,
-                          child: Column(
-                            children: [
-                              // Subtle Header Banner + Overlapping Avatar
-                              Stack(
-                                alignment: Alignment.bottomCenter,
-                                clipBehavior: Clip.none,
-                                children: [
-                                  Container(
-                                    height: context.dp(72),
-                                    margin: EdgeInsets.only(
-                                      bottom: context.dp(42),
-                                    ),
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: isDark
-                                            ? [
-                                                AppColors.darkSurfaceContainerHigh,
-                                                AppColors.darkChatListSurface,
-                                              ]
-                                            : [
-                                                AppColors.lightSurfaceContainerHighest,
-                                                AppColors.lightChatListSurface,
-                                              ],
-                                      ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(
+                                alpha: isDark ? 0.22 : 0.04,
+                              ),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            // Subtle Header Banner + Overlapping Avatar
+                            Stack(
+                              alignment: Alignment.bottomCenter,
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  height: context.dp(58),
+                                  margin: EdgeInsets.only(
+                                    bottom: context.dp(36),
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: isDark
+                                          ? [
+                                              AppColors.darkSurfaceContainerHigh,
+                                              AppColors.darkChatListSurface,
+                                            ]
+                                          : [
+                                              AppColors.lightSurfaceContainerHighest,
+                                              AppColors.lightChatListSurface,
+                                            ],
                                     ),
                                   ),
-                                  Positioned(
-                                    bottom: 0,
-                                    child: Stack(
-                                      clipBehavior: Clip.none,
-                                      children: [
-                                        Semantics(
-                                          button: true,
-                                          label: displayPic.isNotEmpty
-                                              ? 'View profile photo'
-                                              : 'Add profile photo',
-                                          child: GestureDetector(
-                                            onTap: () {
-                                              if (displayPic.isNotEmpty) {
-                                                Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute(
-                                                    builder: (context) =>
-                                                        FullScreenProfilePicPage(
-                                                          imageUrl: displayPic,
-                                                          heroTag:
-                                                              'profile_pic_hero_current_user',
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  child: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Semantics(
+                                        button: true,
+                                        label: displayPic.isNotEmpty
+                                            ? 'View profile photo'
+                                            : 'Add profile photo',
+                                        child: GestureDetector(
+                                          onTap: () {
+                                            if (displayPic.isNotEmpty) {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (context) =>
+                                                      FullScreenProfilePicPage(
+                                                        imageUrl: displayPic,
+                                                        heroTag:
+                                                            'profile_pic_hero_current_user',
+                                                      ),
+                                                ),
+                                              );
+                                            } else {
+                                              _navigateToEditProfileScreen(
+                                                name: displayName,
+                                                username: displayUsername,
+                                                bio: displayBio,
+                                                profilePic: displayPic,
+                                                cloudinaryPublicId:
+                                                    displayPublicId,
+                                              );
+                                            }
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.all(4),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color:
+                                                  colorScheme.surfaceContainer,
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: colorScheme.primary
+                                                      .withValues(
+                                                        alpha: 0.18,
+                                                      ),
+                                                  blurRadius: 18,
+                                                  offset: const Offset(0, 6),
+                                                ),
+                                              ],
+                                            ),
+                                            child: Hero(
+                                              tag:
+                                                  'profile_pic_hero_current_user',
+                                              child: CircleAvatar(
+                                                radius: context.dp(36),
+                                                backgroundColor: colorScheme
+                                                    .primaryContainer,
+                                                backgroundImage:
+                                                    _resolveImageProvider(
+                                                      displayPic,
+                                                    ),
+                                                onBackgroundImageError:
+                                                    displayPic.isNotEmpty
+                                                    ? (_, _) {}
+                                                    : null,
+                                                child: displayPic.isEmpty
+                                                    ? Text(
+                                                        initials,
+                                                        style: TextStyle(
+                                                          fontSize: context
+                                                              .sp(26),
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                          color: colorScheme
+                                                              .onPrimaryContainer,
                                                         ),
-                                                  ),
-                                                );
-                                              } else {
+                                                      )
+                                                    : null,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        bottom: 2,
+                                        right: 2,
+                                        child: Material(
+                                          color: colorScheme.primary,
+                                          shape: CircleBorder(
+                                            side: BorderSide(
+                                              color:
+                                                  colorScheme.surfaceContainer,
+                                              width: 3,
+                                            ),
+                                          ),
+                                          child: InkWell(
+                                            customBorder: const CircleBorder(),
+                                            onTap: () =>
                                                 _navigateToEditProfileScreen(
                                                   name: displayName,
                                                   username: displayUsername,
@@ -635,342 +701,260 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                   profilePic: displayPic,
                                                   cloudinaryPublicId:
                                                       displayPublicId,
-                                                );
-                                              }
-                                            },
-                                            child: Container(
-                                              padding: const EdgeInsets.all(4),
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color:
-                                                    colorScheme.surfaceContainer,
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: colorScheme.primary
-                                                        .withValues(
-                                                          alpha: 0.18,
-                                                        ),
-                                                    blurRadius: 18,
-                                                    offset: const Offset(0, 6),
-                                                  ),
-                                                ],
-                                              ),
-                                              child: Hero(
-                                                tag:
-                                                    'profile_pic_hero_current_user',
-                                                child: CircleAvatar(
-                                                  radius: context.dp(40),
-                                                  backgroundColor: colorScheme
-                                                      .primaryContainer,
-                                                  backgroundImage:
-                                                      _resolveImageProvider(
-                                                        displayPic,
-                                                      ),
-                                                  onBackgroundImageError:
-                                                      displayPic.isNotEmpty
-                                                      ? (_, _) {}
-                                                      : null,
-                                                  child: displayPic.isEmpty
-                                                      ? Text(
-                                                          initials,
-                                                          style: TextStyle(
-                                                            fontSize: context
-                                                                .sp(28),
-                                                            fontWeight:
-                                                                FontWeight.w800,
-                                                            color: colorScheme
-                                                                .onPrimaryContainer,
-                                                          ),
-                                                        )
-                                                      : null,
+                                                ),
+                                            child: Tooltip(
+                                              message: 'Edit profile photo',
+                                              child: Padding(
+                                                padding: EdgeInsets.all(
+                                                  context.dp(7),
+                                                ),
+                                                child: Icon(
+                                                  Icons.camera_alt_rounded,
+                                                  size: context.dp(15),
+                                                  color: colorScheme.onPrimary,
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                        ),
-                                        Positioned(
-                                          bottom: 2,
-                                          right: 2,
-                                          child: Material(
-                                            color: colorScheme.primary,
-                                            shape: CircleBorder(
-                                              side: BorderSide(
-                                                color: colorScheme
-                                                    .surfaceContainer,
-                                                width: 3,
-                                              ),
-                                            ),
-                                            child: InkWell(
-                                              customBorder:
-                                                  const CircleBorder(),
-                                              onTap: () =>
-                                                  _navigateToEditProfileScreen(
-                                                    name: displayName,
-                                                    username: displayUsername,
-                                                    bio: displayBio,
-                                                    profilePic: displayPic,
-                                                    cloudinaryPublicId:
-                                                        displayPublicId,
-                                                  ),
-                                              child: Tooltip(
-                                                message: 'Edit profile photo',
-                                                child: Padding(
-                                                  padding: const EdgeInsets.all(
-                                                    8,
-                                                  ),
-                                                  child: Icon(
-                                                    Icons.camera_alt_rounded,
-                                                    size: 16,
-                                                    color:
-                                                        colorScheme.onPrimary,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-
-                              Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  context.dp(16),
-                                  context.dp(10),
-                                  context.dp(16),
-                                  context.dp(16),
-                                ),
-                                child: Column(
-                                  children: [
-                                    Text(
-                                      effectiveName,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: context.sp(20),
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.3,
-                                        color: colorScheme.onSurface,
-                                      ),
-                                    ),
-                                    if (displayUsername.trim().isNotEmpty) ...[
-                                      SizedBox(height: context.dp(6)),
-                                      InkWell(
-                                        onTap: () => _copyToClipboard(
-                                          '@${displayUsername.trim()}',
-                                          '@${displayUsername.trim()}',
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          context.dp(20),
-                                        ),
-                                        child: Container(
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: context.dp(12),
-                                            vertical: context.dp(5),
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: colorScheme.primary
-                                                .withValues(alpha: 0.1),
-                                            borderRadius: BorderRadius.circular(
-                                              context.dp(20),
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Flexible(
-                                                child: Text(
-                                                  '@${displayUsername.trim()}',
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: context.sp(13),
-                                                    fontWeight: FontWeight.w600,
-                                                    color: colorScheme.primary,
-                                                  ),
-                                                ),
-                                              ),
-                                              SizedBox(width: context.dp(6)),
-                                              huge.HugeIcon(
-                                                icon: huge
-                                                    .HugeIcons
-                                                    .strokeRoundedCopy01,
-                                                color: colorScheme.primary,
-                                                size: context.dp(14),
-                                              ),
-                                            ],
                                           ),
                                         ),
                                       ),
                                     ],
-                                    SizedBox(height: context.dp(12)),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                context.dp(14),
+                                context.dp(8),
+                                context.dp(14),
+                                context.dp(14),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    effectiveName,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: context.sp(19),
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.3,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  if (displayUsername.trim().isNotEmpty) ...[
+                                    SizedBox(height: context.dp(5)),
                                     InkWell(
-                                      onTap: displayBio.trim().isEmpty
-                                          ? () => _navigateToEditProfileScreen(
-                                              name: displayName,
-                                              username: displayUsername,
-                                              bio: displayBio,
-                                              profilePic: displayPic,
-                                              cloudinaryPublicId:
-                                                  displayPublicId,
-                                            )
-                                          : null,
+                                      onTap: () => _copyToClipboard(
+                                        '@${displayUsername.trim()}',
+                                        '@${displayUsername.trim()}',
+                                      ),
                                       borderRadius: BorderRadius.circular(
-                                        context.dp(14),
+                                        context.dp(20),
                                       ),
                                       child: Container(
-                                        width: double.infinity,
                                         padding: EdgeInsets.symmetric(
-                                          horizontal: context.dp(14),
-                                          vertical: context.dp(10),
+                                          horizontal: context.dp(12),
+                                          vertical: context.dp(4),
                                         ),
                                         decoration: BoxDecoration(
-                                          color: colorScheme.surfaceContainerHigh
-                                              .withValues(alpha: 0.65),
+                                          color: colorScheme.primary
+                                              .withValues(alpha: 0.1),
                                           borderRadius: BorderRadius.circular(
-                                            context.dp(14),
+                                            context.dp(20),
                                           ),
                                         ),
-                                        child: Text(
-                                          displayBio.trim().isNotEmpty
-                                              ? displayBio.trim()
-                                              : 'Add a short bio so friends know a bit about you.',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: context.sp(13.5),
-                                            height: 1.4,
-                                            fontStyle: displayBio.trim().isEmpty
-                                                ? FontStyle.italic
-                                                : FontStyle.normal,
-                                            color: displayBio.trim().isNotEmpty
-                                                ? colorScheme.onSurface
-                                                      .withValues(alpha: 0.88)
-                                                : colorScheme.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(height: context.dp(14)),
-
-                                    // Edit Profile Button
-                                    SizedBox(
-                                      width: double.infinity,
-                                      child: FilledButton.icon(
-                                        style: FilledButton.styleFrom(
-                                          padding: EdgeInsets.symmetric(
-                                            vertical: context.dp(12),
-                                            horizontal: context.dp(14),
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              context.dp(14),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                '@${displayUsername.trim()}',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: context.sp(12.5),
+                                                  fontWeight: FontWeight.w600,
+                                                  color: colorScheme.primary,
+                                                ),
+                                              ),
                                             ),
-                                          ),
-                                        ),
-                                        onPressed: () =>
-                                            _navigateToEditProfileScreen(
-                                              name: displayName,
-                                              username: displayUsername,
-                                              bio: displayBio,
-                                              profilePic: displayPic,
-                                              cloudinaryPublicId:
-                                                  displayPublicId,
+                                            SizedBox(width: context.dp(6)),
+                                            huge.HugeIcon(
+                                              icon: huge
+                                                  .HugeIcons
+                                                  .strokeRoundedCopy01,
+                                              color: colorScheme.primary,
+                                              size: context.dp(13),
                                             ),
-                                        icon: huge.HugeIcon(
-                                          icon: huge
-                                              .HugeIcons
-                                              .strokeRoundedEdit02,
-                                          color: colorScheme.onPrimary,
-                                          size: context.dp(17),
-                                        ),
-                                        label: Text(
-                                          'Edit Profile',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: context.sp(14),
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                                          ],
                                         ),
                                       ),
                                     ),
                                   ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Connections & Privacy Section
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.dp(16),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const _SectionLabel(label: 'CONNECTIONS & PRIVACY'),
-                            SizedBox(height: context.dp(6)),
-                            _GroupedCard(
-                              isDark: isDark,
-                              children: [
-                                _ProfileActionTile(
-                                  icon: huge.HugeIcons.strokeRoundedUserGroup,
-                                  iconColor: colorScheme.primary,
-                                  title: 'Friends',
-                                  subtitle: friendCount == 1
-                                      ? '1 friend connected'
-                                      : '$friendCount friends connected',
-                                  trailingBadge: '$friendCount',
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            const ContactScreen(),
+                                  SizedBox(height: context.dp(10)),
+                                  InkWell(
+                                    onTap: displayBio.trim().isEmpty
+                                        ? () => _navigateToEditProfileScreen(
+                                            name: displayName,
+                                            username: displayUsername,
+                                            bio: displayBio,
+                                            profilePic: displayPic,
+                                            cloudinaryPublicId:
+                                                displayPublicId,
+                                          )
+                                        : null,
+                                    borderRadius: BorderRadius.circular(
+                                      context.dp(14),
+                                    ),
+                                    child: Container(
+                                      width: double.infinity,
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: context.dp(12),
+                                        vertical: context.dp(8),
                                       ),
-                                    );
-                                  },
-                                ),
-                                Divider(
-                                  height: 1,
-                                  indent: context.dp(60),
-                                  color: colorScheme.outlineVariant.withValues(
-                                    alpha: 0.5,
+                                      decoration: BoxDecoration(
+                                        color: colorScheme.surfaceContainerHigh
+                                            .withValues(alpha: 0.65),
+                                        borderRadius: BorderRadius.circular(
+                                          context.dp(14),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        displayBio.trim().isNotEmpty
+                                            ? displayBio.trim()
+                                            : 'Add a short bio so friends know a bit about you.',
+                                        textAlign: TextAlign.center,
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: context.sp(13),
+                                          height: 1.35,
+                                          fontStyle: displayBio.trim().isEmpty
+                                              ? FontStyle.italic
+                                              : FontStyle.normal,
+                                          color: displayBio.trim().isNotEmpty
+                                              ? colorScheme.onSurface
+                                                    .withValues(alpha: 0.88)
+                                              : colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                _ProfileActionTile(
-                                  icon: huge
-                                      .HugeIcons
-                                      .strokeRoundedSecurityValidation,
-                                  iconColor: AppColors.onlineSuccess,
-                                  title: 'Profile Privacy',
-                                  subtitle:
-                                      'Photo, last seen, about & blocked contacts',
-                                  onTap: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) =>
-                                            const ProfileManage(),
+                                  SizedBox(height: context.dp(12)),
+
+                                  // Edit Profile Button
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: FilledButton.icon(
+                                      style: FilledButton.styleFrom(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: context.dp(10),
+                                          horizontal: context.dp(14),
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            context.dp(14),
+                                          ),
+                                        ),
                                       ),
-                                    );
-                                  },
-                                ),
-                              ],
+                                      onPressed: () =>
+                                          _navigateToEditProfileScreen(
+                                            name: displayName,
+                                            username: displayUsername,
+                                            bio: displayBio,
+                                            profilePic: displayPic,
+                                            cloudinaryPublicId:
+                                                displayPublicId,
+                                          ),
+                                      icon: huge.HugeIcon(
+                                        icon:
+                                            huge.HugeIcons.strokeRoundedEdit02,
+                                        color: colorScheme.onPrimary,
+                                        size: context.dp(16),
+                                      ),
+                                      label: Text(
+                                        'Edit Profile',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: context.sp(13.5),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
 
-                    SliverToBoxAdapter(child: SizedBox(height: context.dp(88))),
+                    // Connections & Privacy Section
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(16),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const _SectionLabel(label: 'CONNECTIONS & PRIVACY'),
+                          SizedBox(height: context.dp(6)),
+                          _GroupedCard(
+                            isDark: isDark,
+                            children: [
+                              _ProfileActionTile(
+                                icon: huge.HugeIcons.strokeRoundedUserGroup,
+                                iconColor: colorScheme.primary,
+                                title: 'Friends',
+                                subtitle: friendCount == 1
+                                    ? '1 friend connected'
+                                    : '$friendCount friends connected',
+                                trailingBadge: '$friendCount',
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const ContactScreen(),
+                                    ),
+                                  );
+                                },
+                              ),
+                              Divider(
+                                height: 1,
+                                indent: context.dp(60),
+                                color: colorScheme.outlineVariant.withValues(
+                                  alpha: 0.5,
+                                ),
+                              ),
+                              _ProfileActionTile(
+                                icon: huge
+                                    .HugeIcons
+                                    .strokeRoundedSecurityValidation,
+                                iconColor: AppColors.onlineSuccess,
+                                title: 'Profile Privacy',
+                                subtitle:
+                                    'Photo, last seen, about & blocked contacts',
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const ProfileManage(),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

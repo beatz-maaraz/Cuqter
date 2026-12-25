@@ -7,6 +7,7 @@ class ThemeProvider extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
   Color _primaryColor = AppColors.accentMonochromeLight;
   bool _statusInNavigation = false;
+  bool _showNavigationLabels = true;
   SharedPreferences? _prefs;
   int _persistGen = 0;
 
@@ -17,6 +18,7 @@ class ThemeProvider extends ChangeNotifier {
   ThemeMode get themeMode => _themeMode;
   Color get primaryColor => _primaryColor;
   bool get statusInNavigation => _statusInNavigation;
+  bool get showNavigationLabels => _showNavigationLabels;
 
   bool get isDarkMode => _themeMode == ThemeMode.dark;
 
@@ -55,6 +57,7 @@ class ThemeProvider extends ChangeNotifier {
       final prevMode = _themeMode;
       final prevColor = _primaryColor;
       final prevStatusInNav = _statusInNavigation;
+      final prevShowNavLabels = _showNavigationLabels;
 
       final themeIndex = prefs.getInt('theme_mode');
       if (themeIndex != null &&
@@ -74,9 +77,15 @@ class ThemeProvider extends ChangeNotifier {
         _statusInNavigation = statusInNav;
       }
 
+      final showNavLabels = prefs.getBool('show_navigation_labels');
+      if (showNavLabels != null) {
+        _showNavigationLabels = showNavLabels;
+      }
+
       if (_themeMode != prevMode ||
           _primaryColor != prevColor ||
-          _statusInNavigation != prevStatusInNav) {
+          _statusInNavigation != prevStatusInNav ||
+          _showNavigationLabels != prevShowNavLabels) {
         notifyListeners();
       }
     } catch (e) {
@@ -89,6 +98,13 @@ class ThemeProvider extends ChangeNotifier {
     _statusInNavigation = value;
     notifyListeners();
     _schedulePersistBool('status_in_navigation', value);
+  }
+
+  Future<void> setShowNavigationLabels(bool value) async {
+    if (_showNavigationLabels == value) return;
+    _showNavigationLabels = value;
+    notifyListeners();
+    _schedulePersistBool('show_navigation_labels', value);
   }
 
   Future<void> toggleTheme(bool isOn) async {

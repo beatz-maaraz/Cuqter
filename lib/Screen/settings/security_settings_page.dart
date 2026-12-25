@@ -9,6 +9,7 @@ import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/Screen/settings/active_sessions_page.dart';
+import 'package:cuqter/widgets/compact_switch.dart';
 
 class SecuritySettingsPage extends StatefulWidget {
   const SecuritySettingsPage({super.key});
@@ -1203,10 +1204,10 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
           color: colorScheme.onSurface.withValues(alpha: 0.6),
         ),
       ),
-      trailing: Switch.adaptive(
+      onTap: () => onChanged(!value),
+      trailing: CompactSwitch(
         value: value,
         onChanged: onChanged,
-        activeTrackColor: colorScheme.primary,
       ),
     );
   }

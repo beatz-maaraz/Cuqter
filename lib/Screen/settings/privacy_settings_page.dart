@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Screen/settings/blocked_contacts_page.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
+import 'package:cuqter/widgets/compact_switch.dart';
 
 class PrivacySettingsPage extends StatefulWidget {
   const PrivacySettingsPage({super.key});
@@ -294,17 +295,15 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                     _buildSectionHeader('READ RECEIPTS & CONTACTS'),
                     SizedBox(height: context.dp(6)),
                     _buildCardGroup([
-                      SwitchListTile(
+                      ListTile(
                         dense: true,
                         visualDensity: const VisualDensity(vertical: -1),
                         contentPadding: EdgeInsets.symmetric(
                           horizontal: context.dp(12),
                           vertical: context.dp(2),
                         ),
-                        value: _readReceipts,
-                        onChanged: _updateReadReceipts,
-                        activeThumbColor: colorScheme.primary,
-                        secondary: Container(
+                        onTap: () => _updateReadReceipts(!_readReceipts),
+                        leading: Container(
                           padding: EdgeInsets.all(context.dp(7)),
                           decoration: BoxDecoration(
                             color: colorScheme.primary.withValues(alpha: 0.1),
@@ -329,6 +328,10 @@ class _PrivacySettingsPageState extends State<PrivacySettingsPage> {
                             fontSize: context.sp(12),
                             color: colorScheme.onSurface.withValues(alpha: 0.6),
                           ),
+                        ),
+                        trailing: CompactSwitch(
+                          value: _readReceipts,
+                          onChanged: _updateReadReceipts,
                         ),
                       ),
                       Divider(height: 1, indent: context.dp(48)),

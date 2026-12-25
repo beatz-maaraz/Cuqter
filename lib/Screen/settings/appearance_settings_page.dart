@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:provider/provider.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/providers/theme_provider.dart';
+import 'package:cuqter/widgets/compact_switch.dart';
 
 class AppearanceSettingsPage extends StatefulWidget {
   const AppearanceSettingsPage({super.key});
@@ -23,6 +24,9 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     );
     final statusInNavigation = context.select<ThemeProvider, bool>(
       (provider) => provider.statusInNavigation,
+    );
+    final showNavLabels = context.select<ThemeProvider, bool>(
+      (provider) => provider.showNavigationLabels,
     );
 
     return Scaffold(
@@ -66,7 +70,11 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                 SizedBox(height: context.dp(16)),
                 _buildSectionLabel('LAYOUT'),
                 SizedBox(height: context.dp(8)),
-                _buildStatusInNavOption(colorScheme, statusInNavigation),
+                _buildLayoutOptionsCard(
+                  colorScheme: colorScheme,
+                  statusInNavigation: statusInNavigation,
+                  showNavLabels: showNavLabels,
+                ),
                 SizedBox(height: context.dp(20)),
               ],
             ),
@@ -407,10 +415,11 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     );
   }
 
-  Widget _buildStatusInNavOption(
-    ColorScheme colorScheme,
-    bool statusInNavigation,
-  ) {
+  Widget _buildLayoutOptionsCard({
+    required ColorScheme colorScheme,
+    required bool statusInNavigation,
+    required bool showNavLabels,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
@@ -421,16 +430,65 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
           width: 1.2,
         ),
       ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(context.dp(15)),
+        child: Column(
+          children: [
+            _buildLayoutToggleTile(
+              isDark: isDark,
+              icon: huge.HugeIcons.strokeRoundedUserStory,
+              title: 'Status in Navigation',
+              subtitle: statusInNavigation
+                  ? 'Shown as a navigation tab and hidden from top of Chats'
+                  : 'Shown at the top of Chats instead of the navigation bar',
+              value: statusInNavigation,
+              showDivider: true,
+              onChanged: (value) {
+                HapticFeedback.selectionClick();
+                context.read<ThemeProvider>().setStatusInNavigation(value);
+              },
+            ),
+            _buildLayoutToggleTile(
+              isDark: isDark,
+              icon: huge.HugeIcons.strokeRoundedText,
+              title: 'Navigation Names',
+              subtitle: showNavLabels
+                  ? 'Show tab names (Chats, Calls, Profile) under icons'
+                  : 'Hide tab names for a clean icon-only navigation bar',
+              value: showNavLabels,
+              showDivider: false,
+              onChanged: (value) {
+                HapticFeedback.selectionClick();
+                context.read<ThemeProvider>().setShowNavigationLabels(value);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLayoutToggleTile({
+    required bool isDark,
+    required List<List<dynamic>> icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required bool showDivider,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Container(
+      decoration: showDivider
+          ? BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: AppColors.dividerColor(isDark)),
+              ),
+            )
+          : null,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(context.dp(16)),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            context.read<ThemeProvider>().setStatusInNavigation(
-              !statusInNavigation,
-            );
-          },
+          onTap: () => onChanged(!value),
           child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: context.dp(12),
@@ -451,7 +509,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   ),
                   child: Center(
                     child: huge.HugeIcon(
-                      icon: huge.HugeIcons.strokeRoundedUserStory,
+                      icon: icon,
                       color: AppColors.textMain(isDark),
                       size: context.dp(19),
                     ),
@@ -464,7 +522,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Status in Navigation',
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -475,9 +533,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                       ),
                       SizedBox(height: context.dp(2)),
                       Text(
-                        statusInNavigation
-                            ? 'Shown as a navigation tab and hidden from top of Chats'
-                            : 'Shown at the top of Chats instead of the navigation bar',
+                        subtitle,
                         style: TextStyle(
                           fontSize: context.sp(12),
                           height: 1.3,
@@ -488,13 +544,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   ),
                 ),
                 SizedBox(width: context.dp(8)),
-                Switch.adaptive(
-                  value: statusInNavigation,
-                  onChanged: (value) {
-                    HapticFeedback.selectionClick();
-                    context.read<ThemeProvider>().setStatusInNavigation(value);
-                  },
-                ),
+                CompactSwitch(value: value, onChanged: onChanged),
               ],
             ),
           ),

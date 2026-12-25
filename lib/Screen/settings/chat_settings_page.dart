@@ -6,6 +6,7 @@ import 'package:cuqter/modules/wallpaper.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
+import 'package:cuqter/widgets/compact_switch.dart';
 
 class ChatSettingsPage extends StatefulWidget {
   const ChatSettingsPage({super.key});
@@ -582,10 +583,10 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
           color: colorScheme.onSurface.withValues(alpha: 0.5),
         ),
       ),
-      trailing: Switch(
+      onTap: () => onChanged(!value),
+      trailing: CompactSwitch(
         value: value,
         onChanged: onChanged,
-        activeTrackColor: colorScheme.primary,
       ),
     );
   }

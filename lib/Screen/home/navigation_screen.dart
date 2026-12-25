@@ -35,6 +35,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   bool _isProgrammaticChange = false;
   late final AppLifecycleListener _lifecycleListener;
   StreamSubscription<DatabaseEvent>? _incomingCallSubscription;
+  StreamSubscription<dynamic>? _remoteConfigSub;
   String? _currentRingingRoomId;
   bool _isShowingIncomingCall = false;
 
@@ -64,6 +65,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
     // Check for updates after the first frame so context is ready
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+    _remoteConfigSub = UpdateService.listenForUpdates((info) {
+      if (mounted) {
+        UpdateDialog.show(context, info);
+      }
+    });
 
     _lifecycleListener = AppLifecycleListener(
       onStateChange: _onStateChanged,
@@ -157,6 +163,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   @override
   void dispose() {
+    _remoteConfigSub?.cancel();
     _incomingCallSubscription?.cancel();
     _lifecycleListener.dispose();
     _setUserStatus(false);
@@ -216,6 +223,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     String label,
     dynamic icon,
     dynamic activeIcon,
+    bool showLabels,
   ) {
     final isSelected = _selectedIndex == index;
     final colorScheme = Theme.of(context).colorScheme;
@@ -226,64 +234,69 @@ class _NavigationScreenState extends State<NavigationScreen> {
         : AppColors.lightTextSecondary;
 
     return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _onTabSelected(index),
-          borderRadius: BorderRadius.circular(context.dp(22)),
-          splashColor: colorScheme.primary.withValues(alpha: 0.08),
-          highlightColor: Colors.transparent,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: context.dp(4),
-              horizontal: context.dp(4),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: context.dp(24),
-                    height: context.dp(22),
-                    child: Center(
-                      child: huge.HugeIcon(
-                        icon: isSelected ? activeIcon : icon,
-                        color: isSelected
-                            ? (isDark
-                                  ? AppColors.textPrimary
-                                  : colorScheme.primary)
-                            : unselectedColor,
-                        size: context.dp(19),
+      child: Tooltip(
+        message: showLabels ? '' : label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _onTabSelected(index),
+            borderRadius: BorderRadius.circular(context.dp(22)),
+            splashColor: colorScheme.primary.withValues(alpha: 0.08),
+            highlightColor: Colors.transparent,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: context.dp(4),
+                horizontal: context.dp(4),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: context.dp(24),
+                      height: context.dp(showLabels ? 22 : 24),
+                      child: Center(
+                        child: huge.HugeIcon(
+                          icon: isSelected ? activeIcon : icon,
+                          color: isSelected
+                              ? (isDark
+                                    ? AppColors.textPrimary
+                                    : colorScheme.primary)
+                              : unselectedColor,
+                          size: context.dp(showLabels ? 19 : 21),
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(height: context.dp(2)),
-                  AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    style: TextStyle(
-                      fontSize: context.sp(9.5),
-                      height: 1.15,
-                      fontWeight: isSelected
-                          ? FontWeight.bold
-                          : FontWeight.w500,
-                      color: isSelected
-                          ? (isDark
-                                ? AppColors.textPrimary
-                                : colorScheme.primary)
-                          : unselectedColor,
-                      letterSpacing: 0.25,
-                    ),
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textScaler: context.clampedTextScaler(maxScale: 1.15),
-                    ),
-                  ),
-                ],
+                    if (showLabels) ...[
+                      SizedBox(height: context.dp(2)),
+                      AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        style: TextStyle(
+                          fontSize: context.sp(9.5),
+                          height: 1.15,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                          color: isSelected
+                              ? (isDark
+                                    ? AppColors.textPrimary
+                                    : colorScheme.primary)
+                              : unselectedColor,
+                          letterSpacing: 0.25,
+                        ),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: context.clampedTextScaler(maxScale: 1.15),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -292,7 +305,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
     );
   }
 
-  Widget _buildProfileItem(int index) {
+  Widget _buildProfileItem(int index, bool showLabels) {
     final isSelected = _selectedIndex == index;
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -302,107 +315,115 @@ class _NavigationScreenState extends State<NavigationScreen> {
         : AppColors.lightTextSecondary;
 
     return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _onTabSelected(index),
-          borderRadius: BorderRadius.circular(context.dp(22)),
-          splashColor: colorScheme.primary.withValues(alpha: 0.08),
-          highlightColor: Colors.transparent,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: context.dp(4),
-              horizontal: context.dp(4),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: context.dp(24),
-                    height: context.dp(22),
-                    child: Center(
-                      child: StreamBuilder<DocumentSnapshot>(
-                        stream: _currentUserStream,
-                        builder: (context, snapshot) {
-                          String profilePic = '';
-                          if (snapshot.hasData && snapshot.data!.exists) {
-                            var data =
-                                snapshot.data!.data() as Map<String, dynamic>?;
-                            if (data != null) {
-                              profilePic = data['profilepic'] ?? '';
+      child: Tooltip(
+        message: showLabels ? '' : 'PROFILE',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _onTabSelected(index),
+            borderRadius: BorderRadius.circular(context.dp(22)),
+            splashColor: colorScheme.primary.withValues(alpha: 0.08),
+            highlightColor: Colors.transparent,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                vertical: context.dp(4),
+                horizontal: context.dp(4),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: context.dp(24),
+                      height: context.dp(showLabels ? 22 : 24),
+                      child: Center(
+                        child: StreamBuilder<DocumentSnapshot>(
+                          stream: _currentUserStream,
+                          builder: (context, snapshot) {
+                            String profilePic = '';
+                            if (snapshot.hasData && snapshot.data!.exists) {
+                              var data =
+                                  snapshot.data!.data()
+                                      as Map<String, dynamic>?;
+                              if (data != null) {
+                                profilePic = data['profilepic'] ?? '';
+                              }
                             }
-                          }
-                          return Container(
-                            padding: const EdgeInsets.all(1.5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isSelected
-                                    ? (isDark
-                                          ? AppColors.interactiveFocus
-                                          : colorScheme.primary)
-                                    : Colors.transparent,
-                                width: 1.5,
+                            return Container(
+                              padding: const EdgeInsets.all(1.5),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isSelected
+                                      ? (isDark
+                                            ? AppColors.interactiveFocus
+                                            : colorScheme.primary)
+                                      : Colors.transparent,
+                                  width: 1.5,
+                                ),
                               ),
-                            ),
-                            child: CircleAvatar(
-                              radius: context.dp(8),
-                              backgroundColor: colorScheme.primary.withValues(
-                                alpha: 0.1,
+                              child: CircleAvatar(
+                                radius: context.dp(showLabels ? 8 : 9.5),
+                                backgroundColor: colorScheme.primary.withValues(
+                                  alpha: 0.1,
+                                ),
+                                backgroundImage: profilePic.isNotEmpty
+                                    ? (profilePic.startsWith('http')
+                                          ? ResizeImage(
+                                              CachedNetworkImageProvider(
+                                                profilePic,
+                                              ),
+                                              width: 120,
+                                              height: 120,
+                                            )
+                                          : AssetImage(profilePic)
+                                                as ImageProvider)
+                                    : null,
+                                child: profilePic.isEmpty
+                                    ? Icon(
+                                        Icons.person,
+                                        color: Colors.grey,
+                                        size: context.dp(
+                                          showLabels ? 12 : 13.5,
+                                        ),
+                                      )
+                                    : null,
                               ),
-                              backgroundImage: profilePic.isNotEmpty
-                                  ? (profilePic.startsWith('http')
-                                        ? ResizeImage(
-                                            CachedNetworkImageProvider(
-                                              profilePic,
-                                            ),
-                                            width: 120,
-                                            height: 120,
-                                          )
-                                        : AssetImage(profilePic)
-                                              as ImageProvider)
-                                  : null,
-                              child: profilePic.isEmpty
-                                  ? Icon(
-                                      Icons.person,
-                                      color: Colors.grey,
-                                      size: context.dp(12),
-                                    )
-                                  : null,
-                            ),
-                          );
-                        },
+                            );
+                          },
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(height: context.dp(2)),
-                  AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    style: TextStyle(
-                      fontSize: context.sp(9.5),
-                      height: 1.15,
-                      fontWeight: isSelected
-                          ? FontWeight.bold
-                          : FontWeight.w500,
-                      color: isSelected
-                          ? (isDark
-                                ? AppColors.textPrimary
-                                : colorScheme.primary)
-                          : unselectedColor,
-                      letterSpacing: 0.25,
-                    ),
-                    child: Text(
-                      'PROFILE',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textScaler: context.clampedTextScaler(maxScale: 1.15),
-                    ),
-                  ),
-                ],
+                    if (showLabels) ...[
+                      SizedBox(height: context.dp(2)),
+                      AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        style: TextStyle(
+                          fontSize: context.sp(9.5),
+                          height: 1.15,
+                          fontWeight: isSelected
+                              ? FontWeight.bold
+                              : FontWeight.w500,
+                          color: isSelected
+                              ? (isDark
+                                    ? AppColors.textPrimary
+                                    : colorScheme.primary)
+                              : unselectedColor,
+                          letterSpacing: 0.25,
+                        ),
+                        child: Text(
+                          'PROFILE',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: context.clampedTextScaler(maxScale: 1.15),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -416,14 +437,17 @@ class _NavigationScreenState extends State<NavigationScreen> {
     bool isDark,
     ColorScheme colorScheme,
     bool statusInNav,
+    bool showLabels,
   ) {
     final pillColor = isDark
         ? AppColors.interactiveContainer
         : colorScheme.primary.withValues(alpha: 0.12);
     final int tabCount = statusInNav ? 4 : 3;
 
-    return Container(
-      height: context.dp(58),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      height: context.dp(showLabels ? 58 : 50),
       padding: EdgeInsets.symmetric(
         horizontal: context.dp(5),
         vertical: context.dp(4),
@@ -483,20 +507,23 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       'CHATS',
                       huge.HugeIcons.strokeRoundedChat01,
                       huge.HugeIcons.strokeRoundedBubbleChat,
+                      showLabels,
                     ),
                     _buildNavItem(
                       1,
                       'STATUS',
                       huge.HugeIcons.strokeRoundedUserStory,
                       huge.HugeIcons.strokeRoundedOrbit01,
+                      showLabels,
                     ),
                     _buildNavItem(
                       2,
                       'CALLS',
                       huge.HugeIcons.strokeRoundedCall,
                       huge.HugeIcons.strokeRoundedCalling,
+                      showLabels,
                     ),
-                    _buildProfileItem(3),
+                    _buildProfileItem(3, showLabels),
                   ]
                 : [
                     _buildNavItem(
@@ -504,14 +531,16 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       'CHATS',
                       huge.HugeIcons.strokeRoundedChat01,
                       huge.HugeIcons.strokeRoundedBubbleChat,
+                      showLabels,
                     ),
                     _buildNavItem(
                       1,
                       'CALLS',
                       huge.HugeIcons.strokeRoundedCall,
                       huge.HugeIcons.strokeRoundedCalling,
+                      showLabels,
                     ),
-                    _buildProfileItem(2),
+                    _buildProfileItem(2, showLabels),
                   ],
           ),
         ],
@@ -583,6 +612,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
     final statusInNav = context.select<ThemeProvider, bool>(
       (provider) => provider.statusInNavigation,
     );
+    final showLabels = context.select<ThemeProvider, bool>(
+      (provider) => provider.showNavigationLabels,
+    );
     if (_lastStatusInNav != null && _lastStatusInNav != statusInNav) {
       if (statusInNav) {
         if (_selectedIndex >= 1) {
@@ -626,7 +658,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   indicatorColor: isDark
                       ? AppColors.darkSurfaceContainerHigh
                       : AppColors.lightSurfaceContainerHighest,
-                  labelType: NavigationRailLabelType.all,
+                  labelType: showLabels
+                      ? NavigationRailLabelType.all
+                      : NavigationRailLabelType.none,
                   minWidth: 72,
                   selectedIconTheme: IconThemeData(
                     color: isDark
@@ -781,6 +815,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       isDark,
                       colorScheme,
                       statusInNav,
+                      showLabels,
                     ),
                   ),
                 ),

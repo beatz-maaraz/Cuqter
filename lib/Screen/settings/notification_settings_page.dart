@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
+import 'package:cuqter/widgets/compact_switch.dart';
 
 class NotificationSettingsPage extends StatefulWidget {
   const NotificationSettingsPage({super.key});
@@ -247,17 +248,15 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     required ValueChanged<bool> onChanged,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    return SwitchListTile(
+    return ListTile(
       dense: true,
       visualDensity: const VisualDensity(vertical: -1),
       contentPadding: EdgeInsets.symmetric(
         horizontal: context.dp(12),
         vertical: context.dp(2),
       ),
-      value: value,
-      onChanged: onChanged,
-      activeThumbColor: colorScheme.primary,
-      secondary: Container(
+      onTap: () => onChanged(!value),
+      leading: Container(
         padding: EdgeInsets.all(context.dp(7)),
         decoration: BoxDecoration(
           color: colorScheme.primary.withValues(alpha: 0.1),
@@ -282,6 +281,10 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
           fontSize: context.sp(12),
           color: colorScheme.onSurface.withValues(alpha: 0.6),
         ),
+      ),
+      trailing: CompactSwitch(
+        value: value,
+        onChanged: onChanged,
       ),
     );
   }

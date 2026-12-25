@@ -6,6 +6,7 @@ import 'package:cuqter/services/local_storage_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
+import 'package:cuqter/widgets/compact_switch.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
@@ -1310,14 +1311,15 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
           bottom: BorderSide(color: AppColors.dividerColor(isDark)),
         ),
       ),
-      child: SwitchListTile(
+      child: ListTile(
         dense: true,
         visualDensity: const VisualDensity(vertical: -1),
         contentPadding: EdgeInsets.symmetric(
           horizontal: context.dp(12),
           vertical: context.dp(2),
         ),
-        secondary: Container(
+        onTap: () => onChanged(!value),
+        leading: Container(
           padding: EdgeInsets.all(context.dp(7)),
           decoration: BoxDecoration(
             color: AppColors.elevatedSurface(isDark),
@@ -1341,14 +1343,10 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
           subtitle,
           style: TextStyle(fontSize: context.sp(11), color: textMuted),
         ),
-        value: value,
-        onChanged: onChanged,
-        activeThumbColor: isDark
-            ? AppColors.darkBackground
-            : AppColors.lightBackground,
-        activeTrackColor: textMain,
-        inactiveThumbColor: textMuted,
-        inactiveTrackColor: AppColors.elevatedSurface(isDark),
+        trailing: CompactSwitch(
+          value: value,
+          onChanged: onChanged,
+        ),
       ),
     );
   }

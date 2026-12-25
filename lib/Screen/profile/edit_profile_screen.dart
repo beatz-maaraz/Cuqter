@@ -11,7 +11,6 @@ import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
@@ -732,13 +731,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         body: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            physics: kIsWeb
-                ? const ClampingScrollPhysics(
-                    parent: RangeMaintainingScrollPhysics(),
-                  )
-                : const BouncingScrollPhysics(
-                    parent: AlwaysScrollableScrollPhysics(),
-                  ),
+            physics: const ClampingScrollPhysics(
+              parent: RangeMaintainingScrollPhysics(),
+            ),
             padding: EdgeInsets.fromLTRB(
               context.dp(16),
               context.dp(10),

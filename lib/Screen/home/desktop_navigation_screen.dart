@@ -21,6 +21,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/Screen/calls/incoming_call_screen.dart';
 import 'package:cuqter/widgets/resizable_sidebar.dart';
 import 'package:cuqter/services/notification_service.dart';
+import 'package:cuqter/services/update_service.dart';
+import 'package:cuqter/widgets/update_dialog.dart';
 import 'package:cuqter/Screen/settings/appearance_settings_page.dart';
 import 'package:cuqter/Screen/settings/chat_settings_page.dart';
 import 'package:cuqter/Screen/settings/notification_settings_page.dart';
@@ -55,6 +57,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
   final StatusService _statusService = StatusService();
   Stream<List<Status>>? _statusesStream;
   StreamSubscription<DatabaseEvent>? _incomingCallSubscription;
+  StreamSubscription<dynamic>? _remoteConfigSub;
   String? _currentRingingRoomId;
   bool _isShowingIncomingCall = false;
 
@@ -65,6 +68,13 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
     super.initState();
     NotificationService().initialize();
     _statusesStream = _statusService.getActiveStatuses();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+    _remoteConfigSub = UpdateService.listenForUpdates((info) {
+      if (mounted) {
+        UpdateDialog.show(context, info);
+      }
+    });
 
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser != null) {
@@ -120,8 +130,16 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
         });
   }
 
+  Future<void> _checkForUpdate() async {
+    final info = await UpdateService.checkForUpdate();
+    if (info != null && mounted) {
+      await UpdateDialog.show(context, info);
+    }
+  }
+
   @override
   void dispose() {
+    _remoteConfigSub?.cancel();
     _incomingCallSubscription?.cancel();
     super.dispose();
   }
@@ -149,6 +167,9 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
     final railTheme = Theme.of(context).navigationRailTheme;
     final statusInNav = context.select<ThemeProvider, bool>(
       (provider) => provider.statusInNavigation,
+    );
+    final showLabels = context.select<ThemeProvider, bool>(
+      (provider) => provider.showNavigationLabels,
     );
 
     return Container(
@@ -196,6 +217,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             label: 'CHATS',
             index: 0,
             colorScheme: colorScheme,
+            showLabels: showLabels,
           ),
           const SizedBox(height: 4),
           _buildNavItem(
@@ -204,6 +226,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             label: 'AI BOT',
             index: 1,
             colorScheme: colorScheme,
+            showLabels: showLabels,
           ),
           const SizedBox(height: 4),
           _buildNavItem(
@@ -212,6 +235,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             label: 'CALLS',
             index: 2,
             colorScheme: colorScheme,
+            showLabels: showLabels,
           ),
           const SizedBox(height: 4),
           _buildNavItem(
@@ -220,6 +244,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             label: 'PROFILE',
             index: 3,
             colorScheme: colorScheme,
+            showLabels: showLabels,
           ),
           const SizedBox(height: 4),
           _buildNavItem(
@@ -228,6 +253,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             label: 'SETTINGS',
             index: 4,
             colorScheme: colorScheme,
+            showLabels: showLabels,
           ),
           if (statusInNav) ...[
             const SizedBox(height: 4),
@@ -237,6 +263,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
               label: 'STATUS',
               index: 5,
               colorScheme: colorScheme,
+              showLabels: showLabels,
             ),
           ],
           const Spacer(),
@@ -307,63 +334,72 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
     required String label,
     required int index,
     required ColorScheme colorScheme,
+    required bool showLabels,
   }) {
     final isSelected = _selectedIndex == index;
     final railTheme = Theme.of(context).navigationRailTheme;
     final indicatorColor = railTheme.indicatorColor ?? colorScheme.secondaryContainer;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () {
-        setState(() {
-          _selectedIndex = index;
-        });
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4.0, horizontal: 4.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Material 3 tightly fitted destination indicator pill
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              width: 48,
-              height: 30,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(15),
-                color: isSelected ? indicatorColor : Colors.transparent,
-              ),
-              alignment: Alignment.center,
-              child: Center(
-                child: huge.HugeIcon(
-                  icon: isSelected ? activeIcon : icon,
-                  color: isSelected
-                      ? (railTheme.selectedIconTheme?.color ??
-                            colorScheme.primary)
-                      : (railTheme.unselectedIconTheme?.color ??
-                            colorScheme.onSurfaceVariant.withValues(
-                              alpha: 0.7,
-                            )),
-                  size: 21,
+    return Tooltip(
+      message: showLabels ? '' : label,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          setState(() {
+            _selectedIndex = index;
+          });
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            vertical: showLabels ? 4.0 : 6.0,
+            horizontal: 4.0,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Material 3 tightly fitted destination indicator pill
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                width: 48,
+                height: 30,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(15),
+                  color: isSelected ? indicatorColor : Colors.transparent,
+                ),
+                alignment: Alignment.center,
+                child: Center(
+                  child: huge.HugeIcon(
+                    icon: isSelected ? activeIcon : icon,
+                    color: isSelected
+                        ? (railTheme.selectedIconTheme?.color ??
+                              colorScheme.primary)
+                        : (railTheme.unselectedIconTheme?.color ??
+                              colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.7,
+                              )),
+                    size: 21,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected
-                    ? (railTheme.selectedLabelTextStyle?.color ?? colorScheme.primary)
-                    : (railTheme.unselectedLabelTextStyle?.color ??
-                        colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
-                letterSpacing: 0.2,
-                height: 1.2,
-              ),
-            ),
-          ],
+              if (showLabels) ...[
+                const SizedBox(height: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected
+                        ? (railTheme.selectedLabelTextStyle?.color ?? colorScheme.primary)
+                        : (railTheme.unselectedLabelTextStyle?.color ??
+                            colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                    letterSpacing: 0.2,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

@@ -7,7 +7,6 @@ import 'package:cuqter/services/status_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:intl/intl.dart';
@@ -162,13 +161,9 @@ class _StatusPageState extends State<StatusPage>
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 680),
                   child: ListView(
-                    physics: kIsWeb
-                        ? const ClampingScrollPhysics(
-                            parent: RangeMaintainingScrollPhysics(),
-                          )
-                        : const BouncingScrollPhysics(
-                            parent: AlwaysScrollableScrollPhysics(),
-                          ),
+                    physics: const ClampingScrollPhysics(
+                      parent: RangeMaintainingScrollPhysics(),
+                    ),
                     padding: EdgeInsets.fromLTRB(
                       context.dp(12),
                       context.dp(4),

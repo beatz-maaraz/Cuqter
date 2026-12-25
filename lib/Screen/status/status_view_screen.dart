@@ -11,7 +11,9 @@ import 'package:share_plus/share_plus.dart';
 import 'package:cuqter/Screen/profile/userprofile.dart';
 import 'package:video_player/video_player.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class StatusViewScreen extends StatefulWidget {
   final List<Status>? statuses;
@@ -76,6 +78,9 @@ class _StatusViewScreenState extends State<StatusViewScreen>
     });
 
     _replyFocusNode.addListener(() {
+      if (mounted) {
+        setState(() {});
+      }
       if (_replyFocusNode.hasFocus) {
         _pauseStatus();
       } else {
@@ -321,7 +326,7 @@ class _StatusViewScreenState extends State<StatusViewScreen>
       _showHeartOverlay = true;
     });
     Future.delayed(const Duration(milliseconds: 800), () {
-      if (context.mounted) {
+      if (mounted) {
         setState(() {
           _showHeartOverlay = false;
         });
@@ -382,59 +387,77 @@ class _StatusViewScreenState extends State<StatusViewScreen>
     await showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      barrierColor: const Color(0xB8000000),
+      barrierColor: AppColors.modalScrim(true),
       isScrollControlled: true,
-      builder: (context) {
-        return ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-          child: Container(
-            height: MediaQuery.sizeOf(context).height * 0.6,
-            decoration: const BoxDecoration(
-              color: Color(0xFF1E1E22),
-              border: Border(
-                top: BorderSide(
-                  color: Color(0xFF3F3F46),
-                  width: 1.25,
-                ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: Responsive.dialogConstraints(
+                sheetContext,
+                maxWidth: 520,
+                maxHeightFraction: 0.65,
               ),
-            ),
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(sheetContext.dp(24)),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      huge.HugeIcon(
-                        icon: huge.HugeIcons.strokeRoundedView,
-                        size: 20,
-                        color: Theme.of(context).colorScheme.primary,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.modalSurface(true),
+                    border: const Border(
+                      top: BorderSide(
+                        color: AppColors.darkModalBorder,
+                        width: 1.2,
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Views (${status.viewers.map((v) => v.uid).toSet().length})',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  padding: EdgeInsets.only(top: sheetContext.dp(10)),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: sheetContext.dp(36),
+                        height: sheetContext.dp(4),
+                        margin: EdgeInsets.only(bottom: sheetContext.dp(10)),
+                        decoration: BoxDecoration(
+                          color: AppColors.darkTextSecondary.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          vertical: sheetContext.dp(6),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedView,
+                              size: sheetContext.dp(18),
+                              color: AppColors.darkTextPrimary,
+                            ),
+                            SizedBox(width: sheetContext.dp(8)),
+                            Text(
+                              'Views (${status.viewers.map((v) => v.uid).toSet().length})',
+                              style: TextStyle(
+                                color: AppColors.darkTextPrimary,
+                                fontSize: sheetContext.sp(15),
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: sheetContext.dp(6)),
+                      Expanded(child: _buildViewersTab(status)),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Expanded(child: _buildViewersTab(status)),
-              ],
+              ),
             ),
           ),
         );
@@ -451,13 +474,20 @@ class _StatusViewScreenState extends State<StatusViewScreen>
     final viewersList = uniqueViewers.values.toList();
 
     if (viewersList.isEmpty) {
-      return const Center(
-        child: Text('No views yet', style: TextStyle(color: Colors.grey)),
+      return Center(
+        child: Text(
+          'No views yet',
+          style: TextStyle(
+            color: AppColors.darkTextSecondary,
+            fontSize: context.sp(13),
+          ),
+        ),
       );
     }
 
     return ListView.builder(
       itemCount: viewersList.length,
+      padding: EdgeInsets.only(bottom: context.dp(16)),
       itemBuilder: (context, index) {
         final viewer = viewersList[index];
         final viewerLiked = status.likes.any((l) => l.uid == viewer.uid);
@@ -487,95 +517,110 @@ class _StatusViewScreenState extends State<StatusViewScreen>
             }
 
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(12),
+                vertical: context.dp(4),
+              ),
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.05),
-                  borderRadius: BorderRadius.circular(20),
+                  color: AppColors.darkChatListSurface,
+                  borderRadius: BorderRadius.circular(context.dp(14)),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.05),
+                    color: AppColors.darkDivider,
                     width: 1,
                   ),
                 ),
                 child: Material(
                   type: MaterialType.transparency,
                   child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  leading: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.5),
-                        width: 2,
-                      ),
+                    dense: true,
+                    visualDensity: const VisualDensity(vertical: -1),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: context.dp(12),
+                      vertical: context.dp(2),
                     ),
-                    child: CircleAvatar(
-                      radius: 22,
-                      backgroundImage: pic.isNotEmpty
-                          ? (pic.startsWith('http')
-                                    ? ResizeImage(
-                                        CachedNetworkImageProvider(pic),
-                                        width: 140,
-                                        height: 140,
-                                      )
-                                    : AssetImage(pic))
-                                as ImageProvider
-                          : null,
-                                            child: !(pic.isNotEmpty) ? const Icon(Icons.person, color: Colors.grey) : null,
-                    ),
-                  ),
-                  title: Text(
-                    name,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  subtitle: Text(
-                    _formatTimeAgo(viewer.viewedAt),
-                    style: const TextStyle(color: Colors.white54, fontSize: 12),
-                  ),
-                  trailing: viewerLiked
-                      ? Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.redAccent.withValues(alpha: 0.1),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const huge.HugeIcon(
-                            icon: huge.HugeIcons.strokeRoundedFavourite,
-                            color: Colors.redAccent,
-                            size: 18,
-                          ),
-                        )
-                      : null,
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => UserProfilePage(
-                          userId: viewer.uid,
-                          name: name,
-                          username: username,
-                          bio: bio,
-                          profilepic: pic,
+                    leading: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.darkModalBorder,
+                          width: 1.5,
                         ),
                       ),
-                    );
-                  },
+                      child: CircleAvatar(
+                        radius: context.dp(19),
+                        backgroundColor: AppColors.darkSurfaceContainerHigh,
+                        backgroundImage: pic.isNotEmpty
+                            ? (pic.startsWith('http')
+                                      ? ResizeImage(
+                                          CachedNetworkImageProvider(pic),
+                                          width: 140,
+                                          height: 140,
+                                        )
+                                      : AssetImage(pic))
+                                  as ImageProvider
+                            : null,
+                        child: pic.isEmpty
+                            ? Icon(
+                                Icons.person,
+                                size: context.dp(18),
+                                color: AppColors.darkTextSecondary,
+                              )
+                            : null,
+                      ),
+                    ),
+                    title: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: context.sp(13),
+                        color: AppColors.darkTextPrimary,
+                      ),
+                    ),
+                    subtitle: Text(
+                      _formatTimeAgo(viewer.viewedAt),
+                      style: TextStyle(
+                        color: AppColors.darkTextSecondary,
+                        fontSize: context.sp(11),
+                      ),
+                    ),
+                    trailing: viewerLiked
+                        ? Container(
+                            padding: EdgeInsets.all(context.dp(6)),
+                            decoration: BoxDecoration(
+                              color: Colors.redAccent.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                            ),
+                            child: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedFavourite,
+                              color: Colors.redAccent,
+                              size: context.dp(16),
+                            ),
+                          )
+                        : null,
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => UserProfilePage(
+                            userId: viewer.uid,
+                            name: name,
+                            username: username,
+                            bio: bio,
+                            profilepic: pic,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
             );
           },
         );
       },
-      padding: const EdgeInsets.only(bottom: 20),
     );
   }
 
@@ -702,13 +747,18 @@ class _StatusViewScreenState extends State<StatusViewScreen>
                             ),
                           ),
                           child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(20.0),
+                            child: SingleChildScrollView(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.dp(24),
+                                vertical: context.dp(80),
+                              ),
                               child: Text(
                                 status.caption,
-                                style: const TextStyle(
-                                  fontSize: 24,
+                                style: TextStyle(
+                                  fontSize: context.sp(22),
                                   color: Colors.white,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.35,
                                 ),
                                 textAlign: TextAlign.center,
                               ),
@@ -720,26 +770,38 @@ class _StatusViewScreenState extends State<StatusViewScreen>
                           (status.mediaType == 'image' ||
                               status.mediaType == 'video'))
                         Positioned(
-                          bottom: isCurrentUser ? 100 : 90,
-                          left: 20,
-                          right: 20,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
+                          bottom: isCurrentUser
+                              ? context.dp(84)
+                              : context.dp(82),
+                          left: context.dp(16),
+                          right: context.dp(16),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: context.hp(0.26),
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.4),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Text(
-                              status.caption,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.dp(14),
+                                vertical: context.dp(10),
                               ),
-                              textAlign: TextAlign.center,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.56),
+                                borderRadius: BorderRadius.circular(
+                                  context.dp(14),
+                                ),
+                              ),
+                              child: SingleChildScrollView(
+                                child: Text(
+                                  status.caption,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: context.sp(14),
+                                    fontWeight: FontWeight.w500,
+                                    height: 1.35,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -754,7 +816,7 @@ class _StatusViewScreenState extends State<StatusViewScreen>
               left: 0,
               right: 0,
               child: Container(
-                height: 120,
+                height: context.dp(106),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
@@ -765,15 +827,15 @@ class _StatusViewScreenState extends State<StatusViewScreen>
               ),
             ),
             Positioned(
-              top: 5,
-              left: 10,
-              right: 10,
+              top: context.dp(6),
+              left: context.dp(10),
+              right: context.dp(10),
               child: Row(
                 children: List.generate(
                   _currentGroup.length,
                   (barIndex) => Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2.0),
+                      padding: EdgeInsets.symmetric(horizontal: context.dp(2)),
                       child: _buildProgressBar(barIndex),
                     ),
                   ),
@@ -782,100 +844,122 @@ class _StatusViewScreenState extends State<StatusViewScreen>
             ),
             // Header with Profile Pic and Name
             Positioned(
-              top: 20,
-              left: 10,
-              right: 10,
+              top: context.dp(16),
+              left: context.dp(6),
+              right: context.dp(12),
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.arrow_back,
+                      color: Colors.white,
+                      size: context.dp(22),
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
-                  GestureDetector(
-                    onTap: () async {
-                      _pauseStatus();
-                      final doc = await FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(_currentGroup[_currentIndex].uid)
-                          .get();
-                      String name = _currentGroup[_currentIndex].username;
-                      String bio = '';
-                      String profilePic =
-                          _currentGroup[_currentIndex].profilePic;
-                      if (doc.exists) {
-                        final data = doc.data();
-                        if (data != null) {
-                          name =
-                              data['name'] ??
-                              _currentGroup[_currentIndex].username;
-                          bio = data['bio'] ?? '';
-                          profilePic =
-                              data['profilepic'] ??
-                              _currentGroup[_currentIndex].profilePic;
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () async {
+                        _pauseStatus();
+                        final doc = await FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(_currentGroup[_currentIndex].uid)
+                            .get();
+                        String name = _currentGroup[_currentIndex].username;
+                        String bio = '';
+                        String profilePic =
+                            _currentGroup[_currentIndex].profilePic;
+                        if (doc.exists) {
+                          final data = doc.data();
+                          if (data != null) {
+                            name =
+                                data['name'] ??
+                                _currentGroup[_currentIndex].username;
+                            bio = data['bio'] ?? '';
+                            profilePic =
+                                data['profilepic'] ??
+                                _currentGroup[_currentIndex].profilePic;
+                          }
                         }
-                      }
-                      if (context.mounted) {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => UserProfilePage(
-                              userId: _currentGroup[_currentIndex].uid,
-                              name: name,
-                              username: _currentGroup[_currentIndex].username,
-                              bio: bio,
-                              profilepic: profilePic,
+                        if (context.mounted) {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => UserProfilePage(
+                                userId: _currentGroup[_currentIndex].uid,
+                                name: name,
+                                username: _currentGroup[_currentIndex].username,
+                                bio: bio,
+                                profilepic: profilePic,
+                              ),
+                            ),
+                          );
+                          if (mounted) _resumeStatus();
+                        }
+                      },
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: context.dp(18),
+                            backgroundColor: AppColors.darkSurfaceContainerHigh,
+                            backgroundImage:
+                                _currentGroup.last.profilePic.isNotEmpty
+                                ? (_currentGroup.last.profilePic.startsWith(
+                                            'http',
+                                          )
+                                          ? ResizeImage(
+                                              CachedNetworkImageProvider(
+                                                _currentGroup.last.profilePic,
+                                              ),
+                                              width: 140,
+                                              height: 140,
+                                            )
+                                          : AssetImage(
+                                              _currentGroup.last.profilePic,
+                                            ))
+                                      as ImageProvider
+                                : null,
+                            child: _currentGroup.last.profilePic.isEmpty
+                                ? Icon(
+                                    Icons.person,
+                                    size: context.dp(18),
+                                    color: AppColors.darkTextSecondary,
+                                  )
+                                : null,
+                          ),
+                          SizedBox(width: context.dp(10)),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _currentGroup.last.username,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: context.sp(15),
+                                  ),
+                                ),
+                                Text(
+                                  _formatTimeAgo(
+                                    _currentGroup[_currentIndex].createdAt,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: context.sp(11.5),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        );
-                        if (mounted) _resumeStatus();
-                      }
-                    },
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          backgroundImage:
-                              _currentGroup.last.profilePic.isNotEmpty
-                              ? (_currentGroup.last.profilePic.startsWith(
-                                          'http',
-                                        )
-                                        ? ResizeImage(
-                                            CachedNetworkImageProvider(
-                                              _currentGroup.last.profilePic,
-                                            ),
-                                            width: 140,
-                                            height: 140,
-                                          )
-                                        : AssetImage(
-                                            _currentGroup.last.profilePic,
-                                          ))
-                                    as ImageProvider
-                              : null,
-                                            child: !(_currentGroup.last.profilePic.isNotEmpty) ? const Icon(Icons.person, color: Colors.grey) : null,
-                        ),
-                        const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _currentGroup.last.username,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ),
-                            Text(
-                              _formatTimeAgo(
-                                _currentGroup[_currentIndex].createdAt,
-                              ),
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -885,77 +969,87 @@ class _StatusViewScreenState extends State<StatusViewScreen>
             if (_currentUserId != null &&
                 _currentGroup[_currentIndex].uid == _currentUserId)
               Positioned(
-                bottom: 20,
-                left: 16,
-                right: 16,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.68),
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      TextButton.icon(
-                        onPressed: () => _showStatusDetailsSheet(
-                          _currentGroup[_currentIndex],
+                bottom: context.dp(16),
+                left: context.dp(14),
+                right: context.dp(14),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        vertical: context.dp(4),
+                        horizontal: context.dp(8),
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.darkModalSurface.withValues(
+                          alpha: 0.88,
                         ),
-                        icon: const huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedView,
-                          color: Colors.white,
-                          size: 20,
+                        borderRadius: BorderRadius.circular(context.dp(28)),
+                        border: Border.all(
+                          color: AppColors.darkModalBorder,
+                          width: 1,
                         ),
-                        label: Text(
-                          '${_currentGroup[_currentIndex].viewers.map((v) => v.uid).toSet().length}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => _showStatusDetailsSheet(
+                              _currentGroup[_currentIndex],
+                            ),
+                            icon: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedView,
+                              color: Colors.white,
+                              size: context.dp(18),
+                            ),
+                            label: Text(
+                              '${_currentGroup[_currentIndex].viewers.map((v) => v.uid).toSet().length}',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: context.sp(13),
+                              ),
+                            ),
                           ),
-                        ),
+                          IconButton(
+                            icon: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedShare01,
+                              color: Colors.white,
+                              size: context.dp(18),
+                            ),
+                            onPressed: () {
+                              final status = _currentGroup[_currentIndex];
+                              String shareText =
+                                  'Check out my status on Cuqter!';
+                              if (status.caption.isNotEmpty) {
+                                shareText += '\n"${status.caption}"';
+                              }
+                              if (status.mediaUrl.isNotEmpty) {
+                                shareText += '\n${status.mediaUrl}';
+                              }
+                              SharePlus.instance.share(
+                                ShareParams(text: shareText),
+                              );
+                            },
+                          ),
+                          IconButton(
+                            icon: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedDelete02,
+                              color: Colors.redAccent,
+                              size: context.dp(18),
+                            ),
+                            onPressed: () async {
+                              await _statusService.deleteStatus(
+                                _currentGroup[_currentIndex],
+                              );
+                              if (context.mounted) {
+                                Navigator.pop(context);
+                              }
+                            },
+                          ),
+                        ],
                       ),
-
-                      IconButton(
-                        icon: const huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedShare01,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        onPressed: () {
-                          final status = _currentGroup[_currentIndex];
-                          String shareText = 'Check out my status on Cuqter!';
-                          if (status.caption.isNotEmpty) {
-                            shareText += '\n"${status.caption}"';
-                          }
-                          if (status.mediaUrl.isNotEmpty) {
-                            shareText += '\n${status.mediaUrl}';
-                          }
-                          SharePlus.instance.share(
-                            ShareParams(text: shareText),
-                          );
-                        },
-                      ),
-                      IconButton(
-                        icon: const huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedDelete02,
-                          color: Colors.redAccent,
-                          size: 20,
-                        ),
-                        onPressed: () async {
-                          await _statusService.deleteStatus(
-                            _currentGroup[_currentIndex],
-                          );
-                          if (context.mounted) {
-                            Navigator.pop(context);
-                          }
-                        },
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -964,138 +1058,183 @@ class _StatusViewScreenState extends State<StatusViewScreen>
             if (_currentUserId == null ||
                 _currentGroup[_currentIndex].uid != _currentUserId)
               Positioned(
-                bottom: 20,
-                left: 16,
-                right: 16,
-                child: GestureDetector(
-                  onTap: () {}, // Prevent tap from bubbling to next status
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          focusNode: _replyFocusNode,
-                          controller: _messageController,
-                          style: const TextStyle(color: Colors.white),
-                          onSubmitted: (_) =>
-                              _sendReply(_currentGroup[_currentIndex]),
-                          decoration: InputDecoration(
-                            hintText: 'Reply to status...',
-                            hintStyle: const TextStyle(
-                              color: Colors.white70,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                width: 1,
-                              ),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                width: 1,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(30),
-                              borderSide: const BorderSide(
-                                color: Colors.white,
-                                width: 1,
-                              ),
-                            ),
-                            filled: true,
-                            fillColor: Colors.black.withValues(alpha: 0.68),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 14,
-                            ),
-                            suffixIcon: _replyFocusNode.hasFocus
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      ...['😂', '😍', '😢', '🔥'].map(
-                                        (emoji) => GestureDetector(
+                bottom: context.dp(16),
+                left: context.dp(14),
+                right: context.dp(14),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: GestureDetector(
+                      onTap: () {}, // Prevent tap from bubbling to next status
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_replyFocusNode.hasFocus)
+                            Padding(
+                              padding: EdgeInsets.only(bottom: context.dp(8)),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: context.dp(10),
+                                  vertical: context.dp(5),
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.darkModalSurface.withValues(
+                                    alpha: 0.92,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    context.dp(20),
+                                  ),
+                                  border: Border.all(
+                                    color: AppColors.darkModalBorder,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: ['😂', '😍', '😢', '🔥', '👏']
+                                      .map(
+                                        (emoji) => InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            context.dp(14),
+                                          ),
                                           onTap: () => _sendReply(
                                             _currentGroup[_currentIndex],
                                             messageOverride: emoji,
                                           ),
                                           child: Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 6.0,
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: context.dp(7),
+                                              vertical: context.dp(2),
                                             ),
                                             child: Text(
                                               emoji,
-                                              style: const TextStyle(
-                                                fontSize: 20,
+                                              style: TextStyle(
+                                                fontSize: context.sp(18),
                                               ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                      IconButton(
-                                        icon: const huge.HugeIcon(
-                                          icon:
-                                              huge.HugeIcons.strokeRoundedSent,
-                                          color: Colors.white,
-                                          size: 20,
-                                        ),
-                                        onPressed: () => _sendReply(
-                                          _currentGroup[_currentIndex],
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : IconButton(
-                                    icon: const huge.HugeIcon(
-                                      icon: huge.HugeIcons.strokeRoundedSent,
-                                      color: Colors.white,
-                                      size: 20,
+                                      )
+                                      .toList(),
+                                ),
+                              ),
+                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  focusNode: _replyFocusNode,
+                                  controller: _messageController,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: context.sp(14),
+                                  ),
+                                  onSubmitted: (_) =>
+                                      _sendReply(_currentGroup[_currentIndex]),
+                                  decoration: InputDecoration(
+                                    hintText: 'Reply to status...',
+                                    hintStyle: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: context.sp(13.5),
                                     ),
-                                    onPressed: () => _sendReply(
-                                      _currentGroup[_currentIndex],
+                                    border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        context.dp(26),
+                                      ),
+                                      borderSide: const BorderSide(
+                                        color: AppColors.darkModalBorder,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        context.dp(26),
+                                      ),
+                                      borderSide: const BorderSide(
+                                        color: AppColors.darkModalBorder,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        context.dp(26),
+                                      ),
+                                      borderSide: const BorderSide(
+                                        color: Colors.white,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    filled: true,
+                                    fillColor: AppColors.darkModalSurface
+                                        .withValues(alpha: 0.88),
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: context.dp(16),
+                                      vertical: context.dp(11),
+                                    ),
+                                    suffixIcon: IconButton(
+                                      icon: huge.HugeIcon(
+                                        icon:
+                                            huge.HugeIcons.strokeRoundedSent,
+                                        color: Colors.white,
+                                        size: context.dp(18),
+                                      ),
+                                      onPressed: () => _sendReply(
+                                        _currentGroup[_currentIndex],
+                                      ),
                                     ),
                                   ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.68),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            width: 1,
-                          ),
-                        ),
-                        child: IconButton(
-                          padding: const EdgeInsets.all(12),
-                          icon: TweenAnimationBuilder<double>(
-                            key: ValueKey(isLikedByMe),
-                            tween: Tween(begin: 0.7, end: 1.0),
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.elasticOut,
-                            builder: (context, scale, child) {
-                              return Transform.scale(
-                                scale: scale,
-                                child: huge.HugeIcon(
-                                  icon: huge.HugeIcons.strokeRoundedFavourite,
-                                  color: isLikedByMe
-                                      ? Colors.redAccent
-                                      : Colors.white,
-                                  size: 22,
                                 ),
-                              );
-                            },
+                              ),
+                              SizedBox(width: context.dp(8)),
+                              Container(
+                                decoration: BoxDecoration(
+                                  color: AppColors.darkModalSurface.withValues(
+                                    alpha: 0.88,
+                                  ),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.darkModalBorder,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: IconButton(
+                                  padding: EdgeInsets.all(context.dp(10)),
+                                  constraints: BoxConstraints(
+                                    minWidth: context.dp(42),
+                                    minHeight: context.dp(42),
+                                  ),
+                                  icon: TweenAnimationBuilder<double>(
+                                    key: ValueKey(isLikedByMe),
+                                    tween: Tween(begin: 0.7, end: 1.0),
+                                    duration: const Duration(milliseconds: 300),
+                                    curve: Curves.elasticOut,
+                                    builder: (context, scale, child) {
+                                      return Transform.scale(
+                                        scale: scale,
+                                        child: huge.HugeIcon(
+                                          icon: huge
+                                              .HugeIcons
+                                              .strokeRoundedFavourite,
+                                          color: isLikedByMe
+                                              ? Colors.redAccent
+                                              : Colors.white,
+                                          size: context.dp(20),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  onPressed: () => _toggleLike(currentStatus),
+                                ),
+                              ),
+                            ],
                           ),
-                          onPressed: () => _toggleLike(currentStatus),
-                        ),
+                        ],
                       ),
-                    ], // close Row children
-                  ), // close Row
-                ), // close GestureDetector
-              ), // close Positioned
+                    ),
+                  ),
+                ),
+              ),
             if (_showHeartOverlay)
               Center(
                 child: TweenAnimationBuilder<double>(

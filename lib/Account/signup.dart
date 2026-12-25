@@ -1007,8 +1007,8 @@ class _SighuppageState extends State<Sighuppage> {
                 child: SingleChildScrollView(
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
+                  physics: const ClampingScrollPhysics(
+                    parent: RangeMaintainingScrollPhysics(),
                   ),
                   padding: EdgeInsets.symmetric(
                     horizontal: context.dp(16),

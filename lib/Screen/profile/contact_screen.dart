@@ -266,7 +266,9 @@ class _ContactScreenState extends State<ContactScreen> {
                             Expanded(
                               child: ListView.builder(
                                 controller: _scrollController,
-                                physics: const BouncingScrollPhysics(),
+                                physics: const ClampingScrollPhysics(
+                                  parent: RangeMaintainingScrollPhysics(),
+                                ),
                                 padding: EdgeInsets.fromLTRB(
                                   context.dp(12),
                                   context.dp(4),
