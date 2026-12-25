@@ -165,6 +165,13 @@ class _MainAppState extends State<MainApp> {
       debugShowCheckedModeBanner: false,
       title: 'Cuqter',
       scrollBehavior: const AppScrollBehavior(),
+      builder: (context, child) {
+        return MediaQuery.withClampedTextScaling(
+          minScaleFactor: 0.85,
+          maxScaleFactor: 1.35,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       themeMode: themeProvider.themeMode,
       theme: ThemeData(
         useMaterial3: true,
@@ -233,6 +240,11 @@ class _MainAppState extends State<MainApp> {
           elevation: 0,
           scrolledUnderElevation: 0,
           iconTheme: IconThemeData(color: AppColors.lightTextSecondary),
+        ),
+        listTileTheme: const ListTileThemeData(
+          horizontalTitleGap: 12,
+          minVerticalPadding: 6,
+          contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         ),
         cardTheme: CardThemeData(
           color: AppColors.lightChatListSurface,
@@ -328,6 +340,11 @@ class _MainAppState extends State<MainApp> {
           elevation: 0,
           scrolledUnderElevation: 0,
           iconTheme: IconThemeData(color: AppColors.darkTextSecondary),
+        ),
+        listTileTheme: const ListTileThemeData(
+          horizontalTitleGap: 12,
+          minVerticalPadding: 6,
+          contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         ),
         bottomNavigationBarTheme: const BottomNavigationBarThemeData(
           backgroundColor: AppColors.darkChatListSurface,

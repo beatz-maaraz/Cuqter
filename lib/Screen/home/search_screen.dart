@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/Screen/profile/userprofile.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -35,13 +36,14 @@ class _SearchScreenState extends State<SearchScreen> {
           children: [
             // Custom Search Bar Header
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 8.0,
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(12),
+                vertical: context.dp(6),
               ),
               child: Row(
                 children: [
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.arrow_back, color: colorScheme.onSurface),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -49,17 +51,20 @@ class _SearchScreenState extends State<SearchScreen> {
                     child: TextField(
                       controller: _searchController,
                       autofocus: true,
+                      style: TextStyle(fontSize: context.sp(14.5)),
                       decoration: InputDecoration(
+                        isDense: true,
                         hintText: 'Search...',
+                        hintStyle: TextStyle(fontSize: context.sp(14)),
                         filled: true,
                         fillColor: colorScheme.surfaceContainerHighest
                             .withValues(alpha: 0.3),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 0.0,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: context.dp(14),
+                          vertical: context.dp(9),
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(context.dp(20)),
                           borderSide: BorderSide.none,
                         ),
                         suffixIcon: _searchQuery.isNotEmpty
@@ -178,13 +183,13 @@ class _SearchScreenState extends State<SearchScreen> {
                           }
 
                           return GridView.builder(
-                            padding: const EdgeInsets.all(16.0),
+                            padding: EdgeInsets.all(context.dp(12)),
                             gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 16,
-                                  mainAxisSpacing: 16,
-                                  childAspectRatio: 0.95,
+                                SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: context.dp(195),
+                                  crossAxisSpacing: context.dp(10),
+                                  mainAxisSpacing: context.dp(10),
+                                  mainAxisExtent: context.dp(174),
                                 ),
                             itemCount: users.length,
                             itemBuilder: (context, index) {
@@ -251,13 +256,18 @@ class _SearchScreenState extends State<SearchScreen> {
                                       );
                                     },
                                     child: Container(
-                                      margin: const EdgeInsets.only(right: 12),
                                       width: double.infinity,
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: context.dp(10),
+                                        vertical: context.dp(12),
+                                      ),
                                       decoration: BoxDecoration(
                                         color: colorScheme
                                             .surfaceContainerHighest
                                             .withValues(alpha: 0.3),
-                                        borderRadius: BorderRadius.circular(20),
+                                        borderRadius: BorderRadius.circular(
+                                          context.dp(18),
+                                        ),
                                         border: Border.all(
                                           color: colorScheme.onSurface
                                               .withValues(alpha: 0.05),
@@ -270,7 +280,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                           Hero(
                                             tag: 'profile_pic_hero_$username',
                                             child: CircleAvatar(
-                                              radius: 36,
+                                              radius: context.dp(28),
                                               backgroundColor: colorScheme
                                                   .primary
                                                   .withValues(alpha: 0.1),
@@ -291,31 +301,32 @@ class _SearchScreenState extends State<SearchScreen> {
                                                               ))
                                                         as ImageProvider
                                                   : null,
-                                            child: !(profilePic.isNotEmpty) ? const Icon(Icons.person, color: Colors.grey) : null,
+                                              child: !(profilePic.isNotEmpty)
+                                                  ? Icon(
+                                                      Icons.person,
+                                                      color: Colors.grey,
+                                                      size: context.dp(24),
+                                                    )
+                                                  : null,
                                             ),
                                           ),
-                                          const SizedBox(height: 12),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8.0,
+                                          SizedBox(height: context.dp(8)),
+                                          Text(
+                                            name,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: context.sp(14.5),
+                                              color: colorScheme.onSurface,
                                             ),
-                                            child: Text(
-                                              name,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 16,
-                                                color: colorScheme.onSurface,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              textAlign: TextAlign.center,
-                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
                                           ),
-                                          const SizedBox(height: 12),
+                                          SizedBox(height: context.dp(8)),
                                           Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 20,
-                                              vertical: 6,
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: context.dp(16),
+                                              vertical: context.dp(5),
                                             ),
                                             decoration: BoxDecoration(
                                               border: Border.all(
@@ -326,8 +337,12 @@ class _SearchScreenState extends State<SearchScreen> {
                                             ),
                                             child: Text(
                                               'View',
+                                              textScaler: context
+                                                  .clampedTextScaler(
+                                                    maxScale: 1.15,
+                                                  ),
                                               style: TextStyle(
-                                                fontSize: 12,
+                                                fontSize: context.sp(12),
                                                 color: colorScheme.primary,
                                                 fontWeight: FontWeight.bold,
                                               ),
@@ -338,9 +353,8 @@ class _SearchScreenState extends State<SearchScreen> {
                                     ),
                                   ),
                                   Positioned(
-                                    right: 0,
-                                    top: 0,
-                                    bottom: 0,
+                                    right: context.dp(8),
+                                    top: context.dp(8),
                                     child: Center(
                                       child: GestureDetector(
                                         onTap: () async {

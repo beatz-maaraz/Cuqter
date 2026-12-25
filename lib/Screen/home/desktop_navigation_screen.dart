@@ -26,6 +26,7 @@ import 'package:cuqter/Screen/settings/storage_settings_page.dart';
 import 'package:cuqter/Screen/settings/network_usage_page.dart';
 import 'package:cuqter/Screen/settings/about_page.dart';
 import 'package:cuqter/Screen/profile/profilemanage.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class DesktopNavigationScreen extends StatefulWidget {
   const DesktopNavigationScreen({super.key});
@@ -145,8 +146,8 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
     final railTheme = Theme.of(context).navigationRailTheme;
 
     return Container(
-      width: 78,
-      margin: const EdgeInsets.only(right: 4),
+      width: context.dp(72),
+      margin: EdgeInsets.only(right: context.dp(4)),
       decoration: BoxDecoration(
         color: railTheme.backgroundColor ?? colorScheme.surfaceContainerLowest,
         border: Border(
@@ -225,13 +226,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
           const Spacer(),
           // Profile avatar at bottom of rail (switches to Profile side-by-side)
           StreamBuilder<DocumentSnapshot>(
-            stream: _currentUserStream ??
-                (FirebaseAuth.instance.currentUser?.uid != null
-                    ? FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(FirebaseAuth.instance.currentUser!.uid)
-                        .snapshots()
-                    : null),
+            stream: _currentUserStream,
             builder: (context, snapshot) {
               String profilePic = '';
               if (snapshot.hasData && snapshot.data != null && snapshot.data!.exists) {
@@ -391,257 +386,286 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
       child: Row(
         children: [
           // Pane 2: Chat List (Distinct chat list surface: #1E293B dark / #FFFFFF light)
-          ResizableSidebar(
-            initialWidth: 340.0,
-            minWidth: 280.0,
-            maxWidth: 480.0,
-            child: RepaintBoundary(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainer,
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(
-                      alpha: isDark ? 0.3 : 0.6,
-                    ),
-                    width: 1,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.2 : 0.04,
-                      ),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Homepage(
-                  isDesktop: true,
-                  selectedUserId: _selectedUserId,
-                  onChatSelected: (userId, userName, profilePic, isOnline) {
-                    setState(() {
-                      _selectedUserId = userId;
-                      _selectedUserName = userName;
-                      _selectedUserProfilePic = profilePic;
-                      _selectedUserIsOnline = isOnline;
-                      _viewingContactProfile = null;
-                    });
-                  },
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(width: 12),
-
-          // Pane 3: Active Chat (Primary background: #0F172A dark / #F8FAFC light)
           Expanded(
-            flex: 7,
-            child: RepaintBoundary(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerLowest,
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(
-                      alpha: isDark ? 0.3 : 0.6,
-                    ),
-                    width: 1,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.2 : 0.04,
-                      ),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: _selectedUserId != null && _selectedUserName != null
-                    ? ChatScreen(
-                        key: ValueKey(_selectedUserId),
-                        receiverId: _selectedUserId!,
-                        receiverName: _selectedUserName!,
-                        receiverProfilePic: _selectedUserProfilePic,
-                        receiverIsOnline: _selectedUserIsOnline,
-                        isDesktop: true,
-                        onViewProfile:
-                            (userId, name, username, bio, profilepic) {
-                              setState(() {
-                                _viewingContactProfile = {
-                                  'userId': userId,
-                                  'name': name,
-                                  'username': username ?? '',
-                                  'bio': bio ?? '',
-                                  'profilepic': profilepic ?? '',
-                                };
-                              });
-                            },
-                      )
-                    : Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary.withValues(
-                                  alpha: 0.1,
-                                ),
-                                shape: BoxShape.circle,
-                              ),
-                              child: huge.HugeIcon(
-                                icon: huge.HugeIcons.strokeRoundedBubbleChat,
-                                color: colorScheme.primary,
-                                size: 56,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            Text(
-                              'Select a chat to start messaging',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.7,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Conversations will appear here side-by-side',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.45,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-              ),
-            ),
-          ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final availWidth = constraints.maxWidth;
+                final showStatusSidebar = availWidth >= 980;
+                final sidebarWidth = (availWidth * 0.30).clamp(250.0, 360.0);
+                final maxSidebarWidth = (availWidth * 0.42).clamp(280.0, 440.0);
+                final contactPaneWidth = (availWidth * 0.28).clamp(260.0, 360.0);
 
-          const SizedBox(width: 12),
-
-          // Pane 4: Side-by-side Profile Supporting Pane OR Statuses Sidebar
-          if (_viewingContactProfile != null)
-            RepaintBoundary(
-              child: Container(
-                width: 360,
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainer,
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(
-                      alpha: isDark ? 0.3 : 0.6,
-                    ),
-                    width: 1,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.2 : 0.04,
-                      ),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
+                return Row(
                   children: [
-                    // Pane header with title & close button
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: colorScheme.outlineVariant.withValues(
-                              alpha: isDark ? 0.3 : 0.6,
+                    ResizableSidebar(
+                      initialWidth: sidebarWidth,
+                      minWidth: 230.0,
+                      maxWidth: maxSidebarWidth,
+                      child: RepaintBoundary(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainer,
+                            border: Border.all(
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: isDark ? 0.3 : 0.6,
+                              ),
+                              width: 1,
                             ),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? 0.2 : 0.04,
+                                ),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.account_circle_outlined,
-                            color: colorScheme.primary,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            'Contact Info',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.onSurface,
-                            ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 20),
-                            tooltip: 'Close Info',
-                            onPressed: () {
+                          clipBehavior: Clip.antiAlias,
+                          child: Homepage(
+                            isDesktop: true,
+                            selectedUserId: _selectedUserId,
+                            onChatSelected: (userId, userName, profilePic, isOnline) {
                               setState(() {
+                                _selectedUserId = userId;
+                                _selectedUserName = userName;
+                                _selectedUserProfilePic = profilePic;
+                                _selectedUserIsOnline = isOnline;
                                 _viewingContactProfile = null;
                               });
                             },
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                    // Embedded profile page content
+
+                    const SizedBox(width: 10),
+
+                    // Pane 3: Active Chat (Primary background: #0F172A dark / #F8FAFC light)
                     Expanded(
-                      child: UserProfilePage(
-                        key: ValueKey(_viewingContactProfile!['userId']),
-                        userId: _viewingContactProfile!['userId']!,
-                        name: _viewingContactProfile!['name']!,
-                        username: _viewingContactProfile!['username']!,
-                        bio: _viewingContactProfile!['bio']!,
-                        profilepic: _viewingContactProfile!['profilepic']!,
+                      flex: 7,
+                      child: RepaintBoundary(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainerLowest,
+                            border: Border.all(
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: isDark ? 0.3 : 0.6,
+                              ),
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? 0.2 : 0.04,
+                                ),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: _selectedUserId != null && _selectedUserName != null
+                              ? ChatScreen(
+                                  key: ValueKey(_selectedUserId),
+                                  receiverId: _selectedUserId!,
+                                  receiverName: _selectedUserName!,
+                                  receiverProfilePic: _selectedUserProfilePic,
+                                  receiverIsOnline: _selectedUserIsOnline,
+                                  isDesktop: true,
+                                  onViewProfile:
+                                      (userId, name, username, bio, profilepic) {
+                                        setState(() {
+                                          _viewingContactProfile = {
+                                            'userId': userId,
+                                            'name': name,
+                                            'username': username ?? '',
+                                            'bio': bio ?? '',
+                                            'profilepic': profilepic ?? '',
+                                          };
+                                        });
+                                      },
+                                )
+                              : Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(18),
+                                          decoration: BoxDecoration(
+                                            color: colorScheme.primary.withValues(
+                                              alpha: 0.1,
+                                            ),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: huge.HugeIcon(
+                                            icon: huge
+                                                .HugeIcons
+                                                .strokeRoundedBubbleChat,
+                                            color: colorScheme.primary,
+                                            size: 48,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          'Select a chat to start messaging',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: context.sp(17),
+                                            fontWeight: FontWeight.w600,
+                                            color: colorScheme.onSurface
+                                                .withValues(alpha: 0.7),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          'Conversations will appear here side-by-side',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: context.sp(13),
+                                            color: colorScheme.onSurface
+                                                .withValues(alpha: 0.45),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                        ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            )
-          else
-            RepaintBoundary(
-              child: Container(
-                width: 120,
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainer,
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(
-                      alpha: isDark ? 0.3 : 0.6,
-                    ),
-                    width: 1,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.2 : 0.04,
+
+                    if (_viewingContactProfile != null) ...[
+                      const SizedBox(width: 10),
+                      RepaintBoundary(
+                        child: Container(
+                          width: contactPaneWidth,
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainer,
+                            border: Border.all(
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: isDark ? 0.3 : 0.6,
+                              ),
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? 0.2 : 0.04,
+                                ),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    bottom: BorderSide(
+                                      color: colorScheme.outlineVariant
+                                          .withValues(alpha: isDark ? 0.3 : 0.6),
+                                    ),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.account_circle_outlined,
+                                      color: colorScheme.primary,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Contact Info',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: context.sp(15),
+                                          fontWeight: FontWeight.bold,
+                                          color: colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 20,
+                                      ),
+                                      tooltip: 'Close Info',
+                                      onPressed: () {
+                                        setState(() {
+                                          _viewingContactProfile = null;
+                                        });
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: UserProfilePage(
+                                  key: ValueKey(
+                                    _viewingContactProfile!['userId'],
+                                  ),
+                                  userId: _viewingContactProfile!['userId']!,
+                                  name: _viewingContactProfile!['name']!,
+                                  username:
+                                      _viewingContactProfile!['username']!,
+                                  bio: _viewingContactProfile!['bio']!,
+                                  profilepic:
+                                      _viewingContactProfile!['profilepic']!,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      blurRadius: 15,
-                      offset: const Offset(0, 4),
-                    ),
+                    ] else if (showStatusSidebar) ...[
+                      const SizedBox(width: 10),
+                      RepaintBoundary(
+                        child: Container(
+                          width: 104,
+                          decoration: BoxDecoration(
+                            color: colorScheme.surfaceContainer,
+                            border: Border.all(
+                              color: colorScheme.outlineVariant.withValues(
+                                alpha: isDark ? 0.3 : 0.6,
+                              ),
+                              width: 1,
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? 0.2 : 0.04,
+                                ),
+                                blurRadius: 15,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: _buildStatusSidebar(context),
+                        ),
+                      ),
+                    ],
                   ],
-                ),
-                child: _buildStatusSidebar(context),
-              ),
+                );
+              },
             ),
+          ),
         ],
       ),
     );
@@ -804,180 +828,191 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.all(12.0),
-      child: Row(
-        children: [
-          // Pane 2: Settings Categories Master List
-          Container(
-            width: 360,
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainer,
-              border: Border.all(
-                color: colorScheme.outlineVariant.withValues(
-                  alpha: isDark ? 0.3 : 0.6,
-                ),
-                width: 1,
-              ),
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                  child: Text(
-                    'Settings',
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
-                      color: colorScheme.onSurface,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    itemCount: settingsCategories.length,
-                    separatorBuilder: (context, index) => const SizedBox(height: 6),
-                    itemBuilder: (context, idx) {
-                      final item = settingsCategories[idx];
-                      final isSelected = _selectedSettingIndex == idx;
+      padding: const EdgeInsets.all(10.0),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final masterWidth = (constraints.maxWidth * 0.32).clamp(240.0, 340.0);
 
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () {
-                          setState(() {
-                            _selectedSettingIndex = idx;
-                          });
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 14,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? colorScheme.primary.withValues(alpha: 0.12)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isSelected
-                                  ? colorScheme.primary.withValues(alpha: 0.4)
-                                  : Colors.transparent,
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? colorScheme.primary
-                                      : colorScheme.onSurface.withValues(
-                                          alpha: 0.06,
-                                        ),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: huge.HugeIcon(
-                                  icon: item['icon'] as List<List<dynamic>>,
-                                  color: isSelected
-                                      ? colorScheme.onPrimary
-                                      : colorScheme.onSurface.withValues(
-                                          alpha: 0.7,
-                                        ),
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      item['title'] as String,
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: isSelected
-                                            ? FontWeight.bold
-                                            : FontWeight.w600,
-                                        color: isSelected
-                                            ? colorScheme.primary
-                                            : colorScheme.onSurface,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      item['subtitle'] as String,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: colorScheme.onSurface.withValues(
-                                          alpha: 0.5,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (isSelected)
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: colorScheme.primary,
-                                  size: 20,
-                                ),
-                            ],
-                          ),
+          return Row(
+            children: [
+              // Pane 2: Settings Categories Master List
+              Container(
+                width: masterWidth,
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainer,
+                  border: Border.all(
+                    color: colorScheme.outlineVariant.withValues(
+                      alpha: isDark ? 0.3 : 0.6,
+                    ),
+                    width: 1,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+                      child: Text(
+                        'Settings',
+                        style: TextStyle(
+                          fontSize: context.sp(22),
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onSurface,
+                          letterSpacing: -0.4,
                         ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.separated(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        itemCount: settingsCategories.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 2),
+                        itemBuilder: (context, idx) {
+                          final item = settingsCategories[idx];
+                          final isSelected = _selectedSettingIndex == idx;
 
-          const SizedBox(width: 12),
-
-          // Pane 3: Selected Settings Detail Screen (Side-by-side)
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerLowest,
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withValues(
-                    alpha: isDark ? 0.3 : 0.6,
-                  ),
-                  width: 1,
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () {
+                              setState(() {
+                                _selectedSettingIndex = idx;
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? colorScheme.primary.withValues(alpha: 0.12)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? colorScheme.primary.withValues(alpha: 0.4)
+                                      : Colors.transparent,
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? colorScheme.primary
+                                          : colorScheme.onSurface.withValues(
+                                              alpha: 0.06,
+                                            ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: huge.HugeIcon(
+                                      icon: item['icon'] as List<List<dynamic>>,
+                                      color: isSelected
+                                          ? colorScheme.onPrimary
+                                          : colorScheme.onSurface.withValues(
+                                              alpha: 0.7,
+                                            ),
+                                      size: 18,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item['title'] as String,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: context.sp(14),
+                                            fontWeight: isSelected
+                                                ? FontWeight.bold
+                                                : FontWeight.w600,
+                                            color: isSelected
+                                                ? colorScheme.primary
+                                                : colorScheme.onSurface,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 1),
+                                        Text(
+                                          item['subtitle'] as String,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: context.sp(11.5),
+                                            color: colorScheme.onSurface
+                                                .withValues(alpha: 0.55),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (isSelected)
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: colorScheme.primary,
+                                      size: 18,
+                                    ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
-              clipBehavior: Clip.antiAlias,
-              child: detailContent,
-            ),
-          ),
-        ],
+
+              const SizedBox(width: 10),
+
+              // Pane 3: Selected Settings Detail Screen (Side-by-side)
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerLowest,
+                    border: Border.all(
+                      color: colorScheme.outlineVariant.withValues(
+                        alpha: isDark ? 0.3 : 0.6,
+                      ),
+                      width: 1,
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.2 : 0.04,
+                        ),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: detailContent,
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1025,27 +1060,30 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
 
         return Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
               child: Text(
                 'Statuses',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: context.sp(14),
+                ),
               ),
             ),
             Expanded(
               child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
                 itemCount: allOtherUserStatuses.length + 1,
                 itemBuilder: (context, index) {
                   if (index == 0) {
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 24.0),
+                      padding: const EdgeInsets.only(bottom: 14.0),
                       child: _buildMyStatusAvatar(context, myStatuses),
                     );
                   }
                   List<Status> userStatuses = allOtherUserStatuses[index - 1];
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 24.0),
+                    padding: const EdgeInsets.only(bottom: 14.0),
                     child: _buildUserStatusAvatar(
                       context,
                       userStatuses,
@@ -1064,15 +1102,9 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
 
   Widget _buildMyStatusAvatar(BuildContext context, List<Status> myStatuses) {
     final colorScheme = Theme.of(context).colorScheme;
-    final currentUser = FirebaseAuth.instance.currentUser;
 
     return StreamBuilder<DocumentSnapshot>(
-      stream: currentUser != null
-          ? FirebaseFirestore.instance
-                .collection('users')
-                .doc(currentUser.uid)
-                .snapshots()
-          : null,
+      stream: _currentUserStream,
       builder: (context, snapshot) {
         String profilePic = '';
         if (snapshot.hasData && snapshot.data!.exists) {
@@ -1116,7 +1148,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                       ),
                     ),
                     child: CircleAvatar(
-                      radius: 28,
+                      radius: 22,
                       backgroundColor: colorScheme.surfaceContainerHighest,
                       backgroundImage: profilePic.isNotEmpty
                           ? (profilePic.startsWith('http')
@@ -1162,10 +1194,15 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 'My status',
-                style: TextStyle(fontSize: 12, color: colorScheme.onSurface),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: context.sp(11),
+                  color: colorScheme.onSurface,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -1213,7 +1250,7 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
               border: Border.all(color: ringColor, width: 2),
             ),
             child: CircleAvatar(
-              radius: 28,
+              radius: 22,
               backgroundImage: latestStatus.profilePic.isNotEmpty
                   ? (latestStatus.profilePic.startsWith('http')
                             ? ResizeImage(
@@ -1231,12 +1268,15 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                   : null,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
-            latestStatus.username.length > 8
-                ? '${latestStatus.username.substring(0, 8)}...'
-                : latestStatus.username,
-            style: TextStyle(fontSize: 12, color: colorScheme.onSurface),
+            latestStatus.username,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: context.sp(11),
+              color: colorScheme.onSurface,
+            ),
             textAlign: TextAlign.center,
           ),
         ],

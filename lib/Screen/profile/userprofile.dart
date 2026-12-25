@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class UserProfilePage extends StatefulWidget {
   final String userId;
@@ -330,12 +331,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
           Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: MediaQuery.of(context).size.width > 600
+                maxWidth: MediaQuery.sizeOf(context).width > 600
                     ? 600
-                    : MediaQuery.of(context).size.width,
+                    : MediaQuery.sizeOf(context).width,
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 100),
+                padding: EdgeInsets.fromLTRB(
+                  context.dp(18),
+                  context.dp(16),
+                  context.dp(18),
+                  context.dp(90),
+                ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -349,16 +355,20 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         children: [
                           Text(
                             widget.name,
-                            style: const TextStyle(
-                              fontSize: 24,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: context.sp(21),
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          const SizedBox(height: 4),
+                          SizedBox(height: context.dp(3)),
                           Text(
                             '@${widget.username}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: context.sp(14.5),
                               fontWeight: FontWeight.w500,
                               color: colorScheme.onSurface.withValues(
                                 alpha: 0.6,
@@ -368,6 +378,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         ],
                       ),
                     ),
+                    SizedBox(width: context.dp(12)),
                     GestureDetector(
                       onTap: () {
                         if (widget.profilepic.isNotEmpty) {
@@ -385,7 +396,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       child: Hero(
                         tag: 'profile_pic_hero_${widget.username}',
                         child: CircleAvatar(
-                          radius: 40,
+                          radius: context.dp(34),
                           backgroundColor: colorScheme.surfaceContainerHighest,
                           backgroundImage: widget.profilepic.isNotEmpty
                               ? (widget.profilepic.startsWith('http')
@@ -395,19 +406,25 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                         : AssetImage(widget.profilepic))
                                     as ImageProvider
                               : null,
-                                            child: !(widget.profilepic.isNotEmpty) ? const Icon(Icons.person, color: Colors.grey) : null,
+                          child: !(widget.profilepic.isNotEmpty)
+                              ? Icon(
+                                  Icons.person,
+                                  color: Colors.grey,
+                                  size: context.dp(28),
+                                )
+                              : null,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 32),
+                SizedBox(height: context.dp(18)),
                 if (widget.bio.isNotEmpty) ...[
                   Text(
                     widget.bio,
-                    style: const TextStyle(fontSize: 16, height: 1.5),
+                    style: TextStyle(fontSize: context.sp(14.5), height: 1.45),
                   ),
-                  const SizedBox(height: 32),
+                  SizedBox(height: context.dp(18)),
                 ],
                 Center(
                   child: OutlinedButton(
@@ -415,9 +432,9 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       // Action to follow
                     },
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 48,
-                        vertical: 12,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(36),
+                        vertical: context.dp(10),
                       ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(30),
@@ -427,21 +444,21 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     child: Text(
                       'Follow',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: context.sp(15),
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 48),
+                SizedBox(height: context.dp(24)),
                 // Chat and Call actions
                 Container(
                   width: double.infinity,
-                  height: 50,
+                  constraints: BoxConstraints(minHeight: context.dp(46)),
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(context.dp(18)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -453,7 +470,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         icon: huge.HugeIcon(
                           icon: huge.HugeIcons.strokeRoundedChat01,
                           color: colorScheme.onSurface,
-                          size: 24,
+                          size: context.dp(22),
                         ),
                       ),
                       IconButton(
@@ -462,7 +479,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         icon: huge.HugeIcon(
                           icon: huge.HugeIcons.strokeRoundedVideo01,
                           color: colorScheme.onSurface,
-                          size: 24,
+                          size: context.dp(22),
                         ),
                       ),
                       IconButton(
@@ -471,17 +488,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
                         icon: huge.HugeIcon(
                           icon: huge.HugeIcons.strokeRoundedCall,
                           color: colorScheme.onSurface,
-                          size: 24,
+                          size: context.dp(22),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                SizedBox(height: context.dp(16)),
                 // Luv Colab Banner
                 Center(
                   child: Container(
-                    height: MediaQuery.of(context).size.height * 0.2,
+                    height: context.hp(0.16).clamp(110.0, 160.0),
                     width: double.infinity,
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

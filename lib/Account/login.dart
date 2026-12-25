@@ -9,6 +9,7 @@ import 'package:cuqter/widgets/google_logo_icon.dart';
 import 'package:cuqter/Screen/home/navigation_screen.dart';
 import 'package:cuqter/Screen/home/desktop_navigation_screen.dart';
 import 'package:cuqter/responsive/responsive_layout.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class Loginpage extends StatefulWidget {
   const Loginpage({super.key});
@@ -143,9 +144,9 @@ class _LoginpageState extends State<Loginpage> {
               ).copyWith(scrollbars: false),
               child: SingleChildScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 32,
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.dp(16),
+                  vertical: context.dp(20),
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 400),
@@ -155,51 +156,51 @@ class _LoginpageState extends State<Loginpage> {
                     children: [
                       // Brand Header
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: EdgeInsets.all(context.dp(10)),
                         decoration: BoxDecoration(
                           color: const Color(0xFF0057C3).withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
                         child: Image.asset(
                           'assets/icon/icon.png',
-                          height: 54,
-                          width: 54,
+                          height: context.dp(46),
+                          width: context.dp(46),
                           filterQuality: FilterQuality.high,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(
-                                Icons.chat_bubble_rounded,
-                                size: 40,
-                                color: Color(0xFF0057C3),
-                              ),
+                          errorBuilder: (context, error, stackTrace) => Icon(
+                            Icons.chat_bubble_rounded,
+                            size: context.dp(36),
+                            color: const Color(0xFF0057C3),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: context.dp(10)),
                       ShaderMask(
                         shaderCallback: (bounds) => const LinearGradient(
                           colors: [Color(0xFF0057C3), Color(0xFF883CA6)],
                         ).createShader(bounds),
-                        child: const Text(
+                        child: Text(
                           'Cuqter',
                           style: TextStyle(
-                            fontSize: 32,
+                            fontSize: context.sp(28),
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
                             letterSpacing: -0.5,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: context.dp(4)),
                       Text(
                         'Join the world of conversation',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 14,
+                          fontSize: context.sp(13.5),
                           fontWeight: FontWeight.w500,
                           color: isDark
                               ? Colors.white70
                               : const Color(0xFF424754),
                         ),
                       ),
-                      const SizedBox(height: 28),
+                      SizedBox(height: context.dp(20)),
 
                       // Glassmorphic Card
                       Container(
@@ -207,7 +208,7 @@ class _LoginpageState extends State<Loginpage> {
                           color: isDark
                               ? Colors.black.withValues(alpha: 0.5)
                               : Colors.white.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(32),
+                          borderRadius: BorderRadius.circular(context.dp(24)),
                           border: Border.all(
                             color: isDark
                                 ? Colors.white.withValues(alpha: 0.1)
@@ -224,7 +225,7 @@ class _LoginpageState extends State<Loginpage> {
                             ),
                           ],
                         ),
-                        padding: const EdgeInsets.all(28),
+                        padding: EdgeInsets.all(context.dp(20)),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -480,11 +481,12 @@ class _LoginpageState extends State<Loginpage> {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 28),
+                      SizedBox(height: context.dp(20)),
 
                       // Footer Link
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
                             "Don't have an account? ",
@@ -492,7 +494,7 @@ class _LoginpageState extends State<Loginpage> {
                               color: isDark
                                   ? Colors.white70
                                   : const Color(0xFF424754),
-                              fontSize: 14,
+                              fontSize: context.sp(13.5),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -505,12 +507,12 @@ class _LoginpageState extends State<Loginpage> {
                                 ),
                               );
                             },
-                            child: const Text(
+                            child: Text(
                               "Sign Up",
                               style: TextStyle(
-                                color: Color(0xFF0057C3),
+                                color: const Color(0xFF0057C3),
                                 fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                                fontSize: context.sp(13.5),
                               ),
                             ),
                           ),

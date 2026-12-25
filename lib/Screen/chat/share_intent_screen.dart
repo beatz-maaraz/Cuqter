@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/Screen/status/create_status_screen.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class ShareIntentScreen extends StatefulWidget {
   final List<SharedMediaFile> sharedFiles;
@@ -84,13 +85,13 @@ class _ShareIntentScreenState extends State<ShareIntentScreen> {
                     }
 
                     return GridView.builder(
-                      padding: const EdgeInsets.all(16.0),
+                      padding: EdgeInsets.all(context.dp(12)),
                       gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            crossAxisSpacing: 16.0,
-                            mainAxisSpacing: 16.0,
-                            childAspectRatio: 0.8,
+                          SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: context.dp(120),
+                            crossAxisSpacing: context.dp(10),
+                            mainAxisSpacing: context.dp(10),
+                            mainAxisExtent: context.dp(108),
                           ),
                       itemCount: users.length,
                       itemBuilder: (context, index) {
@@ -118,12 +119,12 @@ class _ShareIntentScreenState extends State<ShareIntentScreen> {
                               ),
                             );
                           },
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(context.dp(12)),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               CircleAvatar(
-                                radius: 30,
+                                radius: context.dp(26),
                                 backgroundColor: colorScheme.primaryContainer,
                                 backgroundImage: profilePic.isNotEmpty
                                     ? NetworkImage(profilePic)
@@ -131,19 +132,19 @@ class _ShareIntentScreenState extends State<ShareIntentScreen> {
                                 child: profilePic.isEmpty
                                     ? Icon(
                                         Icons.person,
-                                        size: 30,
+                                        size: context.dp(26),
                                         color: colorScheme.onPrimaryContainer,
                                       )
                                     : null,
                               ),
-                              const SizedBox(height: 8),
+                              SizedBox(height: context.dp(6)),
                               Text(
                                 userName,
                                 textAlign: TextAlign.center,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 14,
+                                style: TextStyle(
+                                  fontSize: context.sp(13),
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),

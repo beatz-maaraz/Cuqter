@@ -21,6 +21,7 @@ import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class SettingsPage extends StatefulWidget {
   final bool isDialog;
@@ -187,13 +188,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildSettingsList(ColorScheme colorScheme, bool isDesktop) {
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: context.dp(14)),
       children: [
-        const SizedBox(height: 20),
+        SizedBox(height: context.dp(12)),
         _buildProfileHeader(colorScheme),
-        const SizedBox(height: 30),
+        SizedBox(height: context.dp(18)),
         _buildSectionLabel(context, 'ACCOUNT PREFERENCES'),
-        const SizedBox(height: 10),
+        SizedBox(height: context.dp(6)),
         _buildGroupedSection(
           children: [
             _buildSettingsTile(
@@ -242,9 +243,9 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
         ),
-        const SizedBox(height: 30),
+        SizedBox(height: context.dp(18)),
         _buildSectionLabel(context, 'STORAGE & DATA'),
-        const SizedBox(height: 10),
+        SizedBox(height: context.dp(6)),
         _buildGroupedSection(
           children: [
             _buildSettingsTile(
@@ -265,9 +266,9 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
         ),
-        const SizedBox(height: 30),
+        SizedBox(height: context.dp(18)),
         _buildSectionLabel(context, 'ABOUT'),
-        const SizedBox(height: 10),
+        SizedBox(height: context.dp(6)),
         _buildGroupedSection(
           children: [
             _buildSettingsTile(
@@ -293,9 +294,9 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ],
         ),
-        const SizedBox(height: 40),
+        SizedBox(height: context.dp(24)),
         _buildSignOutButton(context, colorScheme),
-        const SizedBox(height: 20),
+        SizedBox(height: context.dp(14)),
         Center(
           child: FutureBuilder<PackageInfo>(
             future: PackageInfo.fromPlatform(),
@@ -336,7 +337,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   // Pane 1: Master List
                   SizedBox(
-                    width: 360,
+                    width: (constraints.maxWidth * 0.32).clamp(240.0, 340.0),
                     child: Container(
                       decoration: BoxDecoration(
                         color: colorScheme.surfaceContainer,
@@ -413,7 +414,12 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           body: _isLoading
               ? const Center(child: CircularProgressIndicator())
-              : _buildSettingsList(colorScheme, false),
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 680),
+                    child: _buildSettingsList(colorScheme, false),
+                  ),
+                ),
         );
       },
     );
@@ -433,17 +439,17 @@ class _SettingsPageState extends State<SettingsPage> {
         ).then((_) => _loadUserData());
       },
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: EdgeInsets.all(context.dp(14)),
         decoration: BoxDecoration(
           color: colorScheme.onSurface.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(context.dp(18)),
         ),
         child: Row(
           children: [
             Stack(
               children: [
                 CircleAvatar(
-                  radius: 40,
+                  radius: context.dp(28),
                   backgroundColor: colorScheme.primaryContainer,
                   backgroundImage: _profilepic.isNotEmpty
                       ? (_profilepic.startsWith('http')
@@ -458,7 +464,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       ? Text(
                           _name.isNotEmpty ? _name[0].toUpperCase() : '?',
                           style: TextStyle(
-                            fontSize: 24,
+                            fontSize: context.sp(20),
                             fontWeight: FontWeight.bold,
                             color: colorScheme.onPrimaryContainer,
                           ),
@@ -469,54 +475,59 @@ class _SettingsPageState extends State<SettingsPage> {
                   bottom: 0,
                   right: 0,
                   child: Container(
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.all(3.5),
                     decoration: BoxDecoration(
                       color: colorScheme.primary,
                       shape: BoxShape.circle,
                       border: Border.all(color: colorScheme.surface, width: 2),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.edit,
-                      size: 12,
+                      size: context.dp(11),
                       color: Colors.white,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(width: 20),
+            SizedBox(width: context.dp(14)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     _name,
-                    style: const TextStyle(
-                      fontSize: 20,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: context.sp(17),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   Text(
                     _email,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: context.sp(12.5),
                       color: colorScheme.onSurface.withValues(alpha: 0.6),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: context.dp(6)),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.dp(8),
+                      vertical: context.dp(3),
                     ),
                     decoration: BoxDecoration(
                       color: colorScheme.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(context.dp(8)),
                     ),
                     child: Text(
                       'ACTIVE USER',
+                      textScaler: context.clampedTextScaler(maxScale: 1.15),
                       style: TextStyle(
-                        fontSize: 10,
+                        fontSize: context.sp(9.5),
                         fontWeight: FontWeight.bold,
                         color: colorScheme.primary,
                       ),
@@ -525,12 +536,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            SizedBox(width: context.dp(8)),
             IconButton(
+              visualDensity: VisualDensity.compact,
               icon: huge.HugeIcon(
                 icon: huge.HugeIcons.strokeRoundedQrCode01,
                 color: colorScheme.primary,
-                size: 28,
+                size: context.dp(24),
               ),
               onPressed: () {
                 _showQrCodeDialog(context, colorScheme);
@@ -865,12 +877,12 @@ class _SettingsPageState extends State<SettingsPage> {
     final themeIconColor = iconColor ?? colorScheme.primary;
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 2),
+      margin: const EdgeInsets.symmetric(vertical: 1),
       decoration: BoxDecoration(
         color: isSelected
             ? colorScheme.primary.withValues(alpha: 0.12)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(context.dp(14)),
         border: Border.all(
           color: isSelected
               ? colorScheme.primary.withValues(alpha: 0.4)
@@ -878,7 +890,15 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
       child: ListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -1),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(12),
+          vertical: context.dp(2),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(14)),
+        ),
         onTap: () {
           if (isDesktop && settingIndex != null) {
             setState(() {
@@ -889,7 +909,7 @@ class _SettingsPageState extends State<SettingsPage> {
           }
         },
         leading: Container(
-          padding: const EdgeInsets.all(8),
+          padding: EdgeInsets.all(context.dp(7)),
           decoration: BoxDecoration(
             color: isSelected
                 ? colorScheme.primary
@@ -898,21 +918,26 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
           child: huge.HugeIcon(
             icon: icon,
-            size: 20,
+            size: context.dp(18),
             color: isSelected ? colorScheme.onPrimary : themeIconColor,
           ),
         ),
         title: Text(
           title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
+            fontSize: context.sp(14.5),
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
             color: isSelected ? colorScheme.primary : colorScheme.onSurface,
           ),
         ),
         subtitle: Text(
           subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 12,
+            fontSize: context.sp(11.5),
             color: colorScheme.onSurface.withValues(alpha: 0.6),
           ),
         ),
@@ -920,7 +945,7 @@ class _SettingsPageState extends State<SettingsPage> {
             trailing ??
             huge.HugeIcon(
               icon: huge.HugeIcons.strokeRoundedArrowRight01,
-              size: 20,
+              size: context.dp(18),
               color: isSelected
                   ? colorScheme.primary
                   : colorScheme.onSurface.withValues(alpha: 0.3),

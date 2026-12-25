@@ -33,6 +33,7 @@ import 'package:cuqter/services/message_service.dart';
 import 'package:cuqter/Screen/calls/call_screen.dart';
 import 'package:cuqter/services/cloudinary_service.dart';
 import 'package:cuqter/services/local_storage_service.dart';
+import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/media.dart';
 import 'package:cuqter/modules/wallpaper.dart';
 import 'package:cuqter/services/web_lifecycle.dart';
@@ -82,6 +83,7 @@ class _ChatScreenState extends State<ChatScreen>
   bool _isLoadingWallpaper = true;
   Stream<QuerySnapshot>? _messageStream;
   Stream<DocumentSnapshot>? _receiverStream;
+  String? _lastUnreadMarkedId;
   bool _showEmojiPicker = false;
   late final FocusNode _focusNode;
   bool _alwaysShowSend = false;
@@ -1828,9 +1830,12 @@ class _ChatScreenState extends State<ChatScreen>
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(24),
                             ),
-                            child: SizedBox(
-                              width: 400,
-                              height: 600,
+                            child: ConstrainedBox(
+                              constraints: Responsive.dialogConstraints(
+                                context,
+                                maxWidth: 420,
+                                maxHeightFraction: 0.85,
+                              ),
                               child: UserProfilePage(
                                 userId: widget.receiverId,
                                 name: widget.receiverName,
@@ -1890,9 +1895,12 @@ class _ChatScreenState extends State<ChatScreen>
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(24),
                                     ),
-                                    child: SizedBox(
-                                      width: 400,
-                                      height: 600,
+                                    child: ConstrainedBox(
+                                      constraints: Responsive.dialogConstraints(
+                                        context,
+                                        maxWidth: 420,
+                                        maxHeightFraction: 0.85,
+                                      ),
                                       child: FullScreenProfilePicPage(
                                         imageUrl: pic,
                                         heroTag:
@@ -1920,6 +1928,7 @@ class _ChatScreenState extends State<ChatScreen>
                               Hero(
                                 tag: 'profile_pic_hero_${widget.receiverId}',
                                 child: CircleAvatar(
+                                  radius: context.dp(18),
                                   backgroundColor: colorScheme.primaryContainer,
                                   backgroundImage:
                                       (data != null &&
@@ -1996,37 +2005,44 @@ class _ChatScreenState extends State<ChatScreen>
                             ],
                           ),
                         ),
-                        const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              widget.receiverName,
-                              style: TextStyle(
-                                fontSize: 18,
-                                color: isDark
-                                    ? AppColors.textPrimary
-                                    : colorScheme.onPrimary,
+                        SizedBox(width: context.dp(8)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                widget.receiverName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: context.sp(16),
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? AppColors.textPrimary
+                                      : colorScheme.onPrimary,
+                                ),
                               ),
-                            ),
-                            Text(
-                              status,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: status == 'Active Now'
-                                    ? Colors.green[300]
-                                    : (isDark
-                                          ? AppColors.textSecondary
-                                          : colorScheme.onPrimary.withValues(
-                                              alpha: 0.7,
-                                            )),
-                                fontWeight: status == 'Active Now'
-                                    ? FontWeight.bold
-                                    : FontWeight.normal,
+                              Text(
+                                status,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: context.sp(11.5),
+                                  color: status == 'Active Now'
+                                      ? Colors.green[300]
+                                      : (isDark
+                                            ? AppColors.textSecondary
+                                            : colorScheme.onPrimary.withValues(
+                                                alpha: 0.7,
+                                              )),
+                                  fontWeight: status == 'Active Now'
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -2379,73 +2395,78 @@ class _ChatScreenState extends State<ChatScreen>
                 },
                 child: Stack(
                   children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        color: _customWallpaperUrl == null
-                            ? (() {
-                                int index = _wallpaperIndex;
-                                if (index < 0 ||
-                                    index >=
-                                        ChatWallpaper
-                                            .defaultWallpapers
-                                            .length) {
-                                  index = 0;
-                                }
-                                final wp =
-                                    ChatWallpaper.defaultWallpapers[index];
-                                if (wp.type == WallpaperType.color &&
-                                    wp.color != null) {
-                                  return wp.color!;
-                                }
-                                return const Color(0xFF000000);
-                              })()
-                            : const Color(0xFF000000),
-                        image: _customWallpaperUrl != null
-                            ? DecorationImage(
-                                image: kIsWeb
-                                    ? CachedNetworkImageProvider(
-                                        _customWallpaperUrl!,
-                                      )
-                                    : FileImage(File(_customWallpaperUrl!))
-                                          as ImageProvider,
-                                fit: BoxFit.cover,
-                                onError: (exception, stackTrace) {},
-                              )
-                            : (() {
-                                int index = _wallpaperIndex;
-                                if (index < 0 ||
-                                    index >=
-                                        ChatWallpaper
-                                            .defaultWallpapers
-                                            .length) {
-                                  index = 0;
-                                }
-                                final wp =
-                                    ChatWallpaper.defaultWallpapers[index];
-                                if (wp.type == WallpaperType.theme) {
-                                  return DecorationImage(
-                                    image: AssetImage(
-                                      Theme.of(context).brightness ==
-                                              Brightness.dark
-                                          ? 'assets/Wallpaper/dark.png'
-                                          : 'assets/Wallpaper/light.png',
-                                    ),
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: _customWallpaperUrl == null
+                                ? (() {
+                                    int index = _wallpaperIndex;
+                                    if (index < 0 ||
+                                        index >=
+                                            ChatWallpaper
+                                                .defaultWallpapers
+                                                .length) {
+                                      index = 0;
+                                    }
+                                    final wp =
+                                        ChatWallpaper.defaultWallpapers[index];
+                                    if (wp.type == WallpaperType.color &&
+                                        wp.color != null) {
+                                      return wp.color!;
+                                    }
+                                    return const Color(0xFF000000);
+                                  })()
+                                : const Color(0xFF000000),
+                            image: _customWallpaperUrl != null
+                                ? DecorationImage(
+                                    image: kIsWeb
+                                        ? CachedNetworkImageProvider(
+                                            _customWallpaperUrl!,
+                                          )
+                                        : FileImage(File(_customWallpaperUrl!))
+                                              as ImageProvider,
                                     fit: BoxFit.cover,
                                     onError: (exception, stackTrace) {},
-                                  );
-                                }
-                                return (wp.type == WallpaperType.asset &&
-                                        wp.path != null)
-                                    ? DecorationImage(
-                                        image: AssetImage(wp.path!),
-                                        fit: wp.fit,
+                                  )
+                                : (() {
+                                    int index = _wallpaperIndex;
+                                    if (index < 0 ||
+                                        index >=
+                                            ChatWallpaper
+                                                .defaultWallpapers
+                                                .length) {
+                                      index = 0;
+                                    }
+                                    final wp =
+                                        ChatWallpaper.defaultWallpapers[index];
+                                    if (wp.type == WallpaperType.theme) {
+                                      return DecorationImage(
+                                        image: AssetImage(
+                                          Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? 'assets/Wallpaper/dark.png'
+                                              : 'assets/Wallpaper/light.png',
+                                        ),
+                                        fit: BoxFit.cover,
                                         onError: (exception, stackTrace) {},
-                                      )
-                                    : null;
-                              })(),
+                                      );
+                                    }
+                                    return (wp.type == WallpaperType.asset &&
+                                            wp.path != null)
+                                        ? DecorationImage(
+                                            image: AssetImage(wp.path!),
+                                            fit: wp.fit,
+                                            onError: (exception, stackTrace) {},
+                                          )
+                                        : null;
+                                  })(),
+                          ),
+                        ),
                       ),
-                      child: Column(
-                        children: [
+                    ),
+                    Column(
+                      children: [
                           Expanded(
                             child: Stack(
                               children: [
@@ -2507,33 +2528,36 @@ class _ChatScreenState extends State<ChatScreen>
                                             return false;
                                           }).toList();
 
-                                    // Mark received messages as read in a single batch if there are any unread ones
-                                    WidgetsBinding.instance
-                                        .addPostFrameCallback((_) {
-                                          bool hasUnread = false;
-                                          for (var messageDoc in allMessages) {
-                                            var message =
-                                                messageDoc.data()
-                                                    as Map<String, dynamic>;
-                                            bool isReceived =
-                                                message['senderId'] !=
-                                                _auth.currentUser!.uid;
-                                            bool isRead =
-                                                message['isRead'] ?? false;
+                                    // Mark received messages as read only when a new unread message arrives
+                                    String? newestUnreadId;
+                                    for (var messageDoc in allMessages) {
+                                      var message =
+                                          messageDoc.data()
+                                              as Map<String, dynamic>;
+                                      bool isReceived =
+                                          message['senderId'] !=
+                                          _auth.currentUser!.uid;
+                                      bool isRead = message['isRead'] ?? false;
 
-                                            if (isReceived && !isRead) {
-                                              hasUnread = true;
-                                              break;
+                                      if (isReceived && !isRead) {
+                                        newestUnreadId = messageDoc.id;
+                                        break;
+                                      }
+                                    }
+                                    if (newestUnreadId != null &&
+                                        newestUnreadId != _lastUnreadMarkedId) {
+                                      _lastUnreadMarkedId = newestUnreadId;
+                                      WidgetsBinding.instance
+                                          .addPostFrameCallback((_) {
+                                            if (mounted) {
+                                              _messageService
+                                                  .markAllMessagesAsRead(
+                                                    chatId,
+                                                    _auth.currentUser!.uid,
+                                                  );
                                             }
-                                          }
-                                          if (hasUnread) {
-                                            _messageService
-                                                .markAllMessagesAsRead(
-                                                  chatId,
-                                                  _auth.currentUser!.uid,
-                                                );
-                                          }
-                                        });
+                                          });
+                                    }
 
                                     if (_searchQuery.isNotEmpty &&
                                         messages.isEmpty) {
@@ -2590,6 +2614,7 @@ class _ChatScreenState extends State<ChatScreen>
                                           radius: const Radius.circular(4),
                                           child: ListView.builder(
                                             controller: _scrollController,
+                                            cacheExtent: 600,
                                             padding: EdgeInsets.only(
                                               top: 12,
                                               bottom:
@@ -2934,9 +2959,11 @@ class _ChatScreenState extends State<ChatScreen>
                                                       constraints:
                                                           BoxConstraints(
                                                             maxWidth:
-                                                                constraints
-                                                                    .maxWidth *
-                                                                0.85,
+                                                                Responsive.bubbleMaxWidth(
+                                                                  context,
+                                                                  constraints
+                                                                      .maxWidth,
+                                                                ),
                                                           ),
                                                       child: Column(
                                                         crossAxisAlignment: isMe
@@ -2955,9 +2982,11 @@ class _ChatScreenState extends State<ChatScreen>
                                                             ),
                                                           Container(
                                                             margin:
-                                                                const EdgeInsets.symmetric(
+                                                                EdgeInsets.symmetric(
                                                                   vertical: 1.5,
-                                                                  horizontal: 8,
+                                                                  horizontal:
+                                                                      context
+                                                                          .dp(8),
                                                                 ),
                                                             padding:
                                                                 (message['type'] ==
@@ -2967,10 +2996,17 @@ class _ChatScreenState extends State<ChatScreen>
                                                                 ? const EdgeInsets.all(
                                                                     4,
                                                                   )
-                                                                : const EdgeInsets.symmetric(
-                                                                    vertical: 6,
+                                                                : EdgeInsets.symmetric(
+                                                                    vertical:
+                                                                        context
+                                                                            .dp(
+                                                                              5.5,
+                                                                            ),
                                                                     horizontal:
-                                                                        12,
+                                                                        context
+                                                                            .dp(
+                                                                              11,
+                                                                            ),
                                                                   ),
                                                             decoration: BoxDecoration(
                                                               color:
@@ -3129,57 +3165,62 @@ class _ChatScreenState extends State<ChatScreen>
                                                     _formatDateDivider(
                                                       currentDt,
                                                     );
-                                                return Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Padding(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            vertical: 16.0,
-                                                          ),
-                                                      child: Container(
+                                                return RepaintBoundary(
+                                                  child: Column(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Padding(
                                                         padding:
                                                             const EdgeInsets.symmetric(
-                                                              horizontal: 16,
-                                                              vertical: 6,
+                                                              vertical: 16.0,
                                                             ),
-                                                        decoration: BoxDecoration(
-                                                          color: isDark
-                                                              ? AppColors
-                                                                    .interactiveContainer
-                                                              : colorScheme
-                                                                    .surfaceContainerHighest
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          0.8,
-                                                                    ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                16,
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 16,
+                                                                vertical: 6,
                                                               ),
-                                                        ),
-                                                        child: Text(
-                                                          dateText,
-                                                          style: TextStyle(
-                                                            fontSize: 12,
-                                                            fontWeight:
-                                                                FontWeight.w600,
+                                                          decoration: BoxDecoration(
                                                             color: isDark
                                                                 ? AppColors
-                                                                      .textPrimary
+                                                                      .interactiveContainer
                                                                 : colorScheme
-                                                                      .onSurfaceVariant,
+                                                                      .surfaceContainerHighest
+                                                                      .withValues(
+                                                                        alpha:
+                                                                            0.8,
+                                                                      ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  16,
+                                                                ),
+                                                          ),
+                                                          child: Text(
+                                                            dateText,
+                                                            style: TextStyle(
+                                                              fontSize: 12,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color: isDark
+                                                                  ? AppColors
+                                                                        .textPrimary
+                                                                  : colorScheme
+                                                                        .onSurfaceVariant,
+                                                            ),
                                                           ),
                                                         ),
                                                       ),
-                                                    ),
-                                                    messageWidget,
-                                                  ],
+                                                      messageWidget,
+                                                    ],
+                                                  ),
                                                 );
                                               }
 
-                                              return messageWidget;
+                                              return RepaintBoundary(
+                                                child: messageWidget,
+                                              );
                                             },
                                           ),
                                         );
@@ -3254,7 +3295,6 @@ class _ChatScreenState extends State<ChatScreen>
                           ),
                         ],
                       ),
-                    ),
                     if (_isDragging)
                       Positioned.fill(
                         child: IgnorePointer(child: _buildDropOverlay()),
@@ -3783,7 +3823,12 @@ class _ChatScreenState extends State<ChatScreen>
       top: false,
       bottom: !_showEmojiPicker,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(10, 4, 10, _showEmojiPicker ? 8 : 12),
+        padding: EdgeInsets.fromLTRB(
+          context.dp(8),
+          context.dp(4),
+          context.dp(8),
+          _showEmojiPicker ? context.dp(6) : context.dp(10),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3817,9 +3862,12 @@ class _ChatScreenState extends State<ChatScreen>
                 },
                 child: RepaintBoundary(
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: EdgeInsets.only(bottom: context.dp(8)),
                     child: Container(
-                      width: 224,
+                      width: (MediaQuery.sizeOf(context).width * 0.62).clamp(
+                        190.0,
+                        236.0,
+                      ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: [
@@ -5141,8 +5189,10 @@ class _ChatScreenState extends State<ChatScreen>
     }
 
     return Container(
-      width: 240,
-      padding: const EdgeInsets.all(12),
+      constraints: BoxConstraints(
+        maxWidth: (MediaQuery.sizeOf(context).width * 0.64).clamp(180.0, 260.0),
+      ),
+      padding: EdgeInsets.all(context.dp(10)),
       decoration: BoxDecoration(
         color: isMe
             ? colorScheme.primaryContainer.withValues(alpha: 0.5)
@@ -5403,7 +5453,7 @@ class _ChatScreenState extends State<ChatScreen>
               alignment: Alignment.center,
               children: [
                 Container(
-                  height: 200,
+                  height: context.dp(185),
                   width: double.infinity,
                   color: colorScheme.surfaceContainerHighest,
                   child: Stack(
@@ -5773,7 +5823,7 @@ class _ChatScreenState extends State<ChatScreen>
               alignment: Alignment.center,
               children: [
                 Container(
-                  height: 200,
+                  height: context.dp(185),
                   width: double.infinity,
                   color: colorScheme.surfaceContainerHighest,
                   child: Stack(
@@ -5962,11 +6012,15 @@ class _ChatScreenState extends State<ChatScreen>
                   ),
                 ),
                 const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 180),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: (MediaQuery.sizeOf(context).width * 0.45)
+                          .clamp(120.0, 200.0),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                       Text(
                         fileName,
                         maxLines: 1,
@@ -5997,6 +6051,7 @@ class _ChatScreenState extends State<ChatScreen>
                       ),
                     ],
                   ),
+                ),
                 ),
                 const SizedBox(width: 8),
                 if (isDownloading)
@@ -6532,7 +6587,12 @@ class _ChatScreenState extends State<ChatScreen>
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
-                  width: 260,
+                  constraints: BoxConstraints(
+                    maxWidth: (MediaQuery.sizeOf(context).width * 0.64).clamp(
+                      190.0,
+                      260.0,
+                    ),
+                  ),
                   decoration: BoxDecoration(
                     color: isMe
                         ? colorScheme.primaryContainer.withValues(alpha: 0.5)
@@ -6552,7 +6612,7 @@ class _ChatScreenState extends State<ChatScreen>
                     children: [
                       if (latLng.length == 2)
                         SizedBox(
-                          height: 150,
+                          height: context.dp(140),
                           width: double.infinity,
                           child: Image.network(
                             'https://static-maps.yandex.ru/1.x/?ll=${latLng[1].trim()},${latLng[0].trim()}&z=15&l=map&size=450,250&pt=${latLng[1].trim()},${latLng[0].trim()},pm2rdm',
@@ -7111,6 +7171,16 @@ class _SwipeToReplyState extends State<SwipeToReply>
 
   @override
   Widget build(BuildContext context) {
+    if (_dragOffset <= 0.0) {
+      return GestureDetector(
+        onHorizontalDragStart: _onHorizontalDragStart,
+        onHorizontalDragUpdate: _onHorizontalDragUpdate,
+        onHorizontalDragEnd: _onHorizontalDragEnd,
+        behavior: HitTestBehavior.translucent,
+        child: widget.child,
+      );
+    }
+
     return GestureDetector(
       onHorizontalDragStart: _onHorizontalDragStart,
       onHorizontalDragUpdate: _onHorizontalDragUpdate,
@@ -7301,10 +7371,8 @@ class _ConditionalBlur extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb) return child;
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-      child: child,
-    );
+    // Avoid real-time BackdropFilter over scrolling lists to prevent GPU
+    // framebuffer readback and blur jank on every scroll/typing frame.
+    return child;
   }
 }

@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/Screen/profile/qr_scanner_page.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class ContactScreen extends StatefulWidget {
   const ContactScreen({super.key});
@@ -56,8 +57,8 @@ class _ContactScreenState extends State<ContactScreen> {
           style: TextStyle(
             color: colorScheme.onSurface,
             fontWeight: FontWeight.bold,
-            fontSize: 24,
-            letterSpacing: -0.5,
+            fontSize: context.sp(20),
+            letterSpacing: -0.3,
           ),
         ),
         centerTitle: true,
@@ -81,22 +82,31 @@ class _ContactScreenState extends State<ContactScreen> {
         children: [
           // Search Bar
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 8.0,
+            padding: EdgeInsets.symmetric(
+              horizontal: context.dp(14),
+              vertical: context.dp(6),
             ),
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
+                isDense: true,
                 hintText: 'Search friends...',
-                prefixIcon: const Icon(Icons.search, color: Colors.grey),
+                hintStyle: TextStyle(fontSize: context.sp(14)),
+                prefixIcon: Icon(
+                  Icons.search,
+                  color: Colors.grey,
+                  size: context.dp(20),
+                ),
                 filled: true,
                 fillColor: colorScheme.surfaceContainerHighest.withValues(
                   alpha: 0.3,
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: context.dp(12),
+                  vertical: context.dp(9),
+                ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(context.dp(20)),
                   borderSide: BorderSide.none,
                 ),
                 suffixIcon: _searchQuery.isNotEmpty
@@ -205,11 +215,11 @@ class _ContactScreenState extends State<ContactScreen> {
                         ListView.builder(
                           controller: _scrollController,
                           physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.only(
-                            right: 32,
-                            left: 16,
-                            top: 8,
-                            bottom: 24,
+                          padding: EdgeInsets.only(
+                            right: context.dp(28),
+                            left: context.dp(12),
+                            top: context.dp(4),
+                            bottom: context.dp(16),
                           ),
                           itemCount: sortedKeys.length,
                           itemBuilder: (context, sectionIndex) {
@@ -221,14 +231,14 @@ class _ContactScreenState extends State<ContactScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8.0,
-                                    horizontal: 8.0,
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: context.dp(4),
+                                    horizontal: context.dp(6),
                                   ),
                                   child: Text(
                                     letter,
                                     style: TextStyle(
-                                      fontSize: 16,
+                                      fontSize: context.sp(13.5),
                                       fontWeight: FontWeight.bold,
                                       color: colorScheme.primary,
                                     ),
@@ -257,25 +267,32 @@ class _ContactScreenState extends State<ContactScreen> {
                                       );
                                     },
                                     child: Container(
-                                      margin: const EdgeInsets.only(bottom: 8),
+                                      margin: EdgeInsets.only(
+                                        bottom: context.dp(4),
+                                      ),
                                       decoration: BoxDecoration(
                                         color: colorScheme
                                             .surfaceContainerHighest
                                             .withValues(alpha: 0.3),
-                                        borderRadius: BorderRadius.circular(24),
+                                        borderRadius: BorderRadius.circular(
+                                          context.dp(14),
+                                        ),
                                         border: Border.all(
                                           color: colorScheme.onSurface
                                               .withValues(alpha: 0.05),
                                         ),
                                       ),
                                       child: ListTile(
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 4,
-                                            ),
+                                        dense: true,
+                                        visualDensity: const VisualDensity(
+                                          vertical: -2,
+                                        ),
+                                        contentPadding: EdgeInsets.symmetric(
+                                          horizontal: context.dp(10),
+                                          vertical: context.dp(1),
+                                        ),
                                         leading: CircleAvatar(
-                                          radius: 22,
+                                          radius: context.dp(19),
                                           backgroundColor: colorScheme.primary
                                               .withValues(alpha: 0.1),
                                           backgroundImage: profilePic.isNotEmpty
@@ -292,12 +309,21 @@ class _ContactScreenState extends State<ContactScreen> {
                                                           ))
                                                     as ImageProvider
                                               : null,
-                                            child: !(profilePic.isNotEmpty) ? const Icon(Icons.person, color: Colors.grey) : null,
+                                          child: !(profilePic.isNotEmpty)
+                                              ? Icon(
+                                                  Icons.person,
+                                                  color: Colors.grey,
+                                                  size: context.dp(18),
+                                                )
+                                              : null,
                                         ),
                                         title: Text(
                                           name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             fontWeight: FontWeight.w600,
+                                            fontSize: context.sp(14.5),
                                             color: colorScheme.onSurface,
                                           ),
                                         ),
@@ -314,23 +340,28 @@ class _ContactScreenState extends State<ContactScreen> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: _alphabet.map((letter) {
-                                bool isActive = sortedKeys.contains(letter);
-                                return GestureDetector(
-                                  onTap: () {
-                                    // Basic scroll behavior; advanced would calculate exact offset
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 2.0,
+                            padding: EdgeInsets.only(
+                              right: context.dp(6),
+                              top: context.dp(4),
+                              bottom: context.dp(4),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: _alphabet.map((letter) {
+                                  bool isActive = sortedKeys.contains(letter);
+                                  return Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      vertical: context.dp(1.5),
                                     ),
                                     child: Text(
                                       letter,
+                                      textScaler: context.clampedTextScaler(
+                                        maxScale: 1.05,
+                                      ),
                                       style: TextStyle(
-                                        fontSize: 10,
+                                        fontSize: context.sp(9.5),
                                         fontWeight: isActive
                                             ? FontWeight.bold
                                             : FontWeight.normal,
@@ -341,9 +372,9 @@ class _ContactScreenState extends State<ContactScreen> {
                                               ),
                                       ),
                                     ),
-                                  ),
-                                );
-                              }).toList(),
+                                  );
+                                }).toList(),
+                              ),
                             ),
                           ),
                         ),

@@ -16,6 +16,7 @@ import 'package:cuqter/Screen/home/homepage.dart';
 import 'package:cuqter/Screen/calls/incoming_call_screen.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/services/web_lifecycle.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class NavigationScreen extends StatefulWidget {
   const NavigationScreen({super.key});
@@ -210,49 +211,59 @@ class _NavigationScreenState extends State<NavigationScreen> {
         color: Colors.transparent,
         child: InkWell(
           onTap: () => _onTabSelected(index),
-          borderRadius: BorderRadius.circular(25),
+          borderRadius: BorderRadius.circular(context.dp(22)),
           splashColor: colorScheme.primary.withValues(alpha: 0.1),
           highlightColor: Colors.transparent,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
+            duration: const Duration(milliseconds: 250),
             curve: Curves.fastOutSlowIn,
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+            margin: EdgeInsets.symmetric(horizontal: context.dp(2)),
+            padding: EdgeInsets.symmetric(
+              vertical: context.dp(5),
+              horizontal: context.dp(4),
+            ),
             decoration: BoxDecoration(
               color: isSelected
-                  ? (isDark ? AppColors.interactiveContainer : colorScheme.primary.withValues(alpha: 0.12))
+                  ? (isDark
+                        ? AppColors.interactiveContainer
+                        : colorScheme.primary.withValues(alpha: 0.12))
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(context.dp(20)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 AnimatedScale(
-                  scale: isSelected ? 1.12 : 1.0,
-                  duration: const Duration(milliseconds: 250),
+                  scale: isSelected ? 1.1 : 1.0,
+                  duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutBack,
                   child: huge.HugeIcon(
                     icon: isSelected ? activeIcon : icon,
                     color: isSelected
                         ? (isDark ? AppColors.textPrimary : colorScheme.primary)
                         : unselectedColor,
-                    size: 19,
+                    size: context.dp(19),
                   ),
                 ),
-                const SizedBox(height: 1),
+                SizedBox(height: context.dp(2)),
                 AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 250),
+                  duration: const Duration(milliseconds: 220),
                   curve: Curves.fastOutSlowIn,
                   style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: context.sp(9.5),
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     color: isSelected
                         ? (isDark ? AppColors.textPrimary : colorScheme.primary)
                         : unselectedColor,
-                    letterSpacing: 0.3,
+                    letterSpacing: 0.25,
                   ),
-                  child: Text(label),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: context.clampedTextScaler(maxScale: 1.15),
+                  ),
                 ),
               ],
             ),
@@ -276,19 +287,24 @@ class _NavigationScreenState extends State<NavigationScreen> {
         color: Colors.transparent,
         child: InkWell(
           onTap: () => _onTabSelected(index),
-          borderRadius: BorderRadius.circular(25),
+          borderRadius: BorderRadius.circular(context.dp(22)),
           splashColor: colorScheme.primary.withValues(alpha: 0.1),
           highlightColor: Colors.transparent,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
+            duration: const Duration(milliseconds: 250),
             curve: Curves.fastOutSlowIn,
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 4),
+            margin: EdgeInsets.symmetric(horizontal: context.dp(2)),
+            padding: EdgeInsets.symmetric(
+              vertical: context.dp(5),
+              horizontal: context.dp(4),
+            ),
             decoration: BoxDecoration(
               color: isSelected
-                  ? (isDark ? AppColors.interactiveContainer : colorScheme.primary.withValues(alpha: 0.12))
+                  ? (isDark
+                        ? AppColors.interactiveContainer
+                        : colorScheme.primary.withValues(alpha: 0.12))
                   : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(context.dp(20)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -303,8 +319,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       if (data != null) profilePic = data['profilepic'] ?? '';
                     }
                     return AnimatedScale(
-                      scale: isSelected ? 1.12 : 1.0,
-                      duration: const Duration(milliseconds: 250),
+                      scale: isSelected ? 1.1 : 1.0,
+                      duration: const Duration(milliseconds: 220),
                       curve: Curves.easeOutBack,
                       child: Container(
                         padding: EdgeInsets.all(isSelected ? 1.5 : 0),
@@ -312,13 +328,15 @@ class _NavigationScreenState extends State<NavigationScreen> {
                             ? BoxDecoration(
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: isDark ? AppColors.interactiveFocus : colorScheme.primary,
+                                  color: isDark
+                                      ? AppColors.interactiveFocus
+                                      : colorScheme.primary,
                                   width: 1.5,
                                 ),
                               )
                             : null,
                         child: CircleAvatar(
-                          radius: 9.5,
+                          radius: context.dp(9.5),
                           backgroundColor: colorScheme.primary.withValues(
                             alpha: 0.1,
                           ),
@@ -331,30 +349,91 @@ class _NavigationScreenState extends State<NavigationScreen> {
                                       )
                                     : AssetImage(profilePic) as ImageProvider)
                               : null,
-                                              child: !(profilePic.isNotEmpty) ? const Icon(Icons.person, color: Colors.grey, size: 14) : null,
+                          child: profilePic.isEmpty
+                              ? Icon(
+                                  Icons.person,
+                                  color: Colors.grey,
+                                  size: context.dp(13),
+                                )
+                              : null,
                         ),
                       ),
                     );
                   },
                 ),
-                const SizedBox(height: 1),
+                SizedBox(height: context.dp(2)),
                 AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 250),
+                  duration: const Duration(milliseconds: 220),
                   curve: Curves.fastOutSlowIn,
                   style: TextStyle(
-                    fontSize: 9.5,
+                    fontSize: context.sp(9.5),
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                     color: isSelected
                         ? (isDark ? AppColors.textPrimary : colorScheme.primary)
                         : unselectedColor,
-                    letterSpacing: 0.3,
+                    letterSpacing: 0.25,
                   ),
-                  child: const Text('PROFILE'),
+                  child: Text(
+                    'PROFILE',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: context.clampedTextScaler(maxScale: 1.15),
+                  ),
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildBottomNavPill(
+    BuildContext context,
+    bool isDark,
+    ColorScheme colorScheme,
+  ) {
+    return Container(
+      constraints: BoxConstraints(minHeight: context.dp(52)),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.dp(5),
+        vertical: context.dp(4),
+      ),
+      decoration: BoxDecoration(
+        color: isDark
+            ? AppColors.persistentBar.withValues(alpha: 0.96)
+            : const Color(0xFFF3F4F6).withValues(alpha: 0.97),
+        borderRadius: BorderRadius.circular(context.dp(28)),
+        border: Border.all(
+          color: isDark ? AppColors.divider : const Color(0xFFE5E7EB),
+          width: 1.25,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
+            blurRadius: 16,
+            spreadRadius: 0,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.max,
+        children: [
+          _buildNavItem(
+            0,
+            'CHATS',
+            huge.HugeIcons.strokeRoundedChat01,
+            huge.HugeIcons.strokeRoundedBubbleChat,
+          ),
+          _buildNavItem(
+            1,
+            'CALLS',
+            huge.HugeIcons.strokeRoundedCall,
+            huge.HugeIcons.strokeRoundedCalling,
+          ),
+          _buildProfileItem(2),
+        ],
       ),
     );
   }
@@ -540,104 +619,33 @@ class _NavigationScreenState extends State<NavigationScreen> {
           ),
           bottomNavigationBar: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.only(
-                left: 80,
-                right: 80,
-                bottom: 15,
-                top: 8,
+              padding: EdgeInsets.fromLTRB(
+                context.dp(16),
+                context.dp(6),
+                context.dp(16),
+                context.dp(10),
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(30),
-                child: kIsWeb
-                    ? Container(
-                        height: 62,
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? AppColors.persistentBar
-                              : const Color(0xFFF3F4F6),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(
-                            color: isDark
-                                ? AppColors.divider
-                                : const Color(0xFFE5E7EB),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(
-                                alpha: isDark ? 0.3 : 0.08,
-                              ),
-                              blurRadius: 16,
-                              spreadRadius: 0,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            _buildNavItem(
-                              0,
-                              'CHATS',
-                              huge.HugeIcons.strokeRoundedChat01,
-                              huge.HugeIcons.strokeRoundedBubbleChat,
-                            ),
-                            _buildNavItem(
-                              1,
-                              'CALLS',
-                              huge.HugeIcons.strokeRoundedCall,
-                              huge.HugeIcons.strokeRoundedCalling,
-                            ),
-                            _buildProfileItem(2),
-                          ],
-                        ),
-                      )
-                    : BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                        child: Container(
-                          height: 62,
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.persistentBar.withValues(alpha: 0.92)
-                                : const Color(0xFFF3F4F6).withValues(alpha: 0.94),
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(
-                              color: isDark
-                                  ? AppColors.divider
-                                  : const Color(0xFFE5E7EB),
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: isDark ? 0.3 : 0.08,
-                                ),
-                                blurRadius: 16,
-                                spreadRadius: 0,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              _buildNavItem(
-                                0,
-                                'CHATS',
-                                huge.HugeIcons.strokeRoundedChat01,
-                                huge.HugeIcons.strokeRoundedBubbleChat,
-                              ),
-                              _buildNavItem(
-                                1,
-                                'CALLS',
-                                huge.HugeIcons.strokeRoundedCall,
-                                huge.HugeIcons.strokeRoundedCalling,
-                              ),
-                              _buildProfileItem(2),
-                            ],
-                          ),
-                        ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: (constraints.maxWidth * 0.72).clamp(
+                        220.0,
+                        320.0,
                       ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(context.dp(28)),
+                      child: _buildBottomNavPill(
+                        context,
+                        isDark,
+                        colorScheme,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

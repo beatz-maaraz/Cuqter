@@ -21,6 +21,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class ProfileScreen extends StatefulWidget {
   final VoidCallback? onNavigateToSettings;
@@ -501,15 +502,20 @@ class _ProfileScreenState extends State<ProfileScreen>
                     // Top Bar
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                        padding: EdgeInsets.fromLTRB(
+                          context.dp(16),
+                          context.dp(10),
+                          context.dp(16),
+                          context.dp(6),
+                        ),
                         child: Row(
                           children: [
                             Text(
                               'Profile',
                               style: TextStyle(
-                                fontSize: 28,
+                                fontSize: context.sp(22),
                                 fontWeight: FontWeight.w800,
-                                letterSpacing: -0.8,
+                                letterSpacing: -0.5,
                                 color: colorScheme.onSurface,
                               ),
                             ),
@@ -523,7 +529,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 profilePic: displayPic,
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            SizedBox(width: context.dp(8)),
                             _HeaderIconButton(
                               tooltip: 'Settings',
                               icon: huge.HugeIcons.strokeRoundedSettings01,
@@ -537,11 +543,16 @@ class _ProfileScreenState extends State<ProfileScreen>
                     // Hero Identity Card
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                        padding: EdgeInsets.fromLTRB(
+                          context.dp(16),
+                          context.dp(8),
+                          context.dp(16),
+                          context.dp(14),
+                        ),
                         child: Container(
                           decoration: BoxDecoration(
                             color: colorScheme.surfaceContainer,
-                            borderRadius: BorderRadius.circular(28),
+                            borderRadius: BorderRadius.circular(context.dp(22)),
                             border: Border.all(
                               color: colorScheme.outlineVariant.withValues(
                                 alpha: isDark ? 0.45 : 0.85,
@@ -566,8 +577,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 clipBehavior: Clip.none,
                                 children: [
                                   Container(
-                                    height: 92,
-                                    margin: const EdgeInsets.only(bottom: 52),
+                                    height: context.dp(72),
+                                    margin: EdgeInsets.only(
+                                      bottom: context.dp(42),
+                                    ),
                                     decoration: BoxDecoration(
                                       gradient: LinearGradient(
                                         begin: Alignment.topLeft,
@@ -640,7 +653,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                 tag:
                                                     'profile_pic_hero_current_user',
                                                 child: CircleAvatar(
-                                                  radius: 52,
+                                                  radius: context.dp(40),
                                                   backgroundColor: colorScheme
                                                       .primaryContainer,
                                                   backgroundImage:
@@ -651,7 +664,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                       ? Text(
                                                           initials,
                                                           style: TextStyle(
-                                                            fontSize: 36,
+                                                            fontSize: context
+                                                                .sp(28),
                                                             fontWeight:
                                                                 FontWeight.w800,
                                                             color: colorScheme
@@ -712,11 +726,11 @@ class _ProfileScreenState extends State<ProfileScreen>
                               ),
 
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  24,
-                                  14,
-                                  24,
-                                  24,
+                                padding: EdgeInsets.fromLTRB(
+                                  context.dp(16),
+                                  context.dp(10),
+                                  context.dp(16),
+                                  context.dp(16),
                                 ),
                                 child: Column(
                                   children: [
@@ -726,9 +740,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 24,
+                                        fontSize: context.sp(20),
                                         fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.4,
+                                        letterSpacing: -0.3,
                                         color: colorScheme.onSurface,
                                       ),
                                     ),
@@ -920,12 +934,14 @@ class _ProfileScreenState extends State<ProfileScreen>
                     // Connections & Privacy Section
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(16),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const _SectionLabel(label: 'CONNECTIONS & PRIVACY'),
-                            const SizedBox(height: 8),
+                            SizedBox(height: context.dp(6)),
                             _GroupedCard(
                               isDark: isDark,
                               children: [
@@ -949,7 +965,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                 ),
                                 Divider(
                                   height: 1,
-                                  indent: 64,
+                                  indent: context.dp(60),
                                   color: colorScheme.outlineVariant.withValues(
                                     alpha: 0.5,
                                   ),
@@ -979,17 +995,19 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                     ),
 
-                    const SliverToBoxAdapter(child: SizedBox(height: 20)),
+                    SliverToBoxAdapter(child: SizedBox(height: context.dp(14))),
 
                     // Account Details Section
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(16),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const _SectionLabel(label: 'ACCOUNT'),
-                            const SizedBox(height: 8),
+                            SizedBox(height: context.dp(6)),
                             _GroupedCard(
                               isDark: isDark,
                               children: [
@@ -1003,7 +1021,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                   ),
                                   Divider(
                                     height: 1,
-                                    indent: 64,
+                                    indent: context.dp(60),
                                     color: colorScheme.outlineVariant
                                         .withValues(alpha: 0.5),
                                   ),
@@ -1024,7 +1042,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                     ),
 
-                    const SliverToBoxAdapter(child: SizedBox(height: 100)),
+                    SliverToBoxAdapter(child: SizedBox(height: context.dp(88))),
                   ],
                 ),
               ),
@@ -1142,40 +1160,49 @@ class _ProfileActionTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.dp(14),
+          vertical: context.dp(10),
+        ),
         child: Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: context.dp(36),
+              height: context.dp(36),
               decoration: BoxDecoration(
                 color: iconColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(context.dp(10)),
               ),
               child: Center(
-                child: huge.HugeIcon(icon: icon, color: iconColor, size: 20),
+                child: huge.HugeIcon(
+                  icon: icon,
+                  color: iconColor,
+                  size: context.dp(18),
+                ),
               ),
             ),
-            const SizedBox(width: 14),
+            SizedBox(width: context.dp(12)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: context.sp(14.5),
                       fontWeight: FontWeight.w700,
                       color: colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: context.sp(12),
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1184,29 +1211,30 @@ class _ProfileActionTile extends StatelessWidget {
             ),
             if (trailingBadge != null) ...[
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.dp(8),
+                  vertical: context.dp(3),
                 ),
                 decoration: BoxDecoration(
                   color: colorScheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(context.dp(10)),
                 ),
                 child: Text(
                   trailingBadge!,
+                  textScaler: context.clampedTextScaler(maxScale: 1.15),
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: context.sp(12),
                     fontWeight: FontWeight.w700,
                     color: colorScheme.primary,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: context.dp(6)),
             ],
             huge.HugeIcon(
               icon: huge.HugeIcons.strokeRoundedArrowRight01,
               color: colorScheme.onSurfaceVariant,
-              size: 18,
+              size: context.dp(17),
             ),
           ],
         ),
@@ -1234,25 +1262,28 @@ class _ProfileInfoTile extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.dp(14),
+          vertical: context.dp(10),
+        ),
         child: Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: context.dp(36),
+              height: context.dp(36),
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(context.dp(10)),
               ),
               child: Center(
                 child: huge.HugeIcon(
                   icon: icon,
                   color: colorScheme.onSurfaceVariant,
-                  size: 19,
+                  size: context.dp(18),
                 ),
               ),
             ),
-            const SizedBox(width: 14),
+            SizedBox(width: context.dp(12)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1260,18 +1291,18 @@ class _ProfileInfoTile extends StatelessWidget {
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: context.sp(11.5),
                       fontWeight: FontWeight.w600,
                       color: colorScheme.onSurfaceVariant,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14.5,
+                      fontSize: context.sp(14),
                       fontWeight: FontWeight.w600,
                       color: colorScheme.onSurface,
                     ),
@@ -1282,7 +1313,7 @@ class _ProfileInfoTile extends StatelessWidget {
             huge.HugeIcon(
               icon: huge.HugeIcons.strokeRoundedCopy01,
               color: colorScheme.onSurfaceVariant,
-              size: 17,
+              size: context.dp(16),
             ),
           ],
         ),

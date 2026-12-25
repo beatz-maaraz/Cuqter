@@ -21,8 +21,9 @@ class FloatingBackgroundBubbles extends StatelessWidget {
           Icons.alternate_email_rounded,
         ];
 
-    return Stack(
-      children: [
+    return RepaintBoundary(
+      child: Stack(
+        children: [
         // Top-Left Icon
         Positioned(
           top: 40,
@@ -114,6 +115,7 @@ class FloatingBackgroundBubbles extends StatelessWidget {
           ),
         ),
       ],
+      ),
     );
   }
 }
