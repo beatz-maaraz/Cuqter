@@ -3,16 +3,19 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/Screen/chat/chatai.dart';
 import 'package:cuqter/Screen/status/create_status_screen.dart';
+import 'package:cuqter/Screen/status/status_page.dart';
 import 'package:cuqter/Screen/home/homepage.dart';
 import 'package:cuqter/Screen/profile/profile_screen.dart';
 import 'package:cuqter/Screen/profile/userprofile.dart';
 import 'package:cuqter/Screen/status/status_view_screen.dart';
 import 'package:cuqter/Screen/calls/calls_history_page.dart';
 import 'package:cuqter/modules/status.dart';
+import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/services/status_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/Screen/calls/incoming_call_screen.dart';
@@ -144,6 +147,9 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
   Widget _buildNavigationRail(BuildContext context, ColorScheme colorScheme) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final railTheme = Theme.of(context).navigationRailTheme;
+    final statusInNav = context.select<ThemeProvider, bool>(
+      (provider) => provider.statusInNavigation,
+    );
 
     return Container(
       width: context.dp(72),
@@ -223,6 +229,16 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             index: 4,
             colorScheme: colorScheme,
           ),
+          if (statusInNav) ...[
+            const SizedBox(height: 4),
+            _buildNavItem(
+              icon: huge.HugeIcons.strokeRoundedUserStory,
+              activeIcon: huge.HugeIcons.strokeRoundedOrbit01,
+              label: 'STATUS',
+              index: 5,
+              colorScheme: colorScheme,
+            ),
+          ],
           const Spacer(),
           // Profile avatar at bottom of rail (switches to Profile side-by-side)
           StreamBuilder<DocumentSnapshot>(
@@ -323,9 +339,12 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                 child: huge.HugeIcon(
                   icon: isSelected ? activeIcon : icon,
                   color: isSelected
-                      ? (railTheme.selectedIconTheme?.color ?? colorScheme.primary)
+                      ? (railTheme.selectedIconTheme?.color ??
+                            colorScheme.primary)
                       : (railTheme.unselectedIconTheme?.color ??
-                          colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                            colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.7,
+                            )),
                   size: 21,
                 ),
               ),
@@ -351,8 +370,14 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
   }
 
   Widget _buildMainContent(BuildContext context, ColorScheme colorScheme) {
+    final statusInNav = context.select<ThemeProvider, bool>(
+      (provider) => provider.statusInNavigation,
+    );
+    final maxIndex = statusInNav ? 5 : 4;
+    final activeIndex = _selectedIndex > maxIndex ? 0 : _selectedIndex;
+
     return IndexedStack(
-      index: _selectedIndex,
+      index: activeIndex,
       children: [
         // Index 0: Chats View (Side-by-side: Chat List + Active Chat + Supporting Profile/Status Pane)
         _buildChatsSideBySideView(context, colorScheme),
@@ -361,13 +386,16 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
         _buildAIBotView(context, colorScheme),
 
         // Index 2: Calls Pane
-        CallsHistoryPage(isActive: _selectedIndex == 2),
+        CallsHistoryPage(isActive: activeIndex == 2),
 
         // Index 3: Profile Screen (Side-by-side, no full-screen overlays)
         _buildProfileSideBySideView(context, colorScheme),
 
         // Index 4: Settings Screens (Side-by-side List-Detail, no full-screen overlays)
         _buildSettingsSideBySideView(context, colorScheme),
+
+        // Index 5: Dedicated Status Page when enabled in Appearance settings
+        if (statusInNav) const StatusPage(),
       ],
     );
   }
@@ -390,7 +418,10 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final availWidth = constraints.maxWidth;
-                final showStatusSidebar = availWidth >= 980;
+                final statusInNav = context.select<ThemeProvider, bool>(
+                  (provider) => provider.statusInNavigation,
+                );
+                final showStatusSidebar = availWidth >= 980 && !statusInNav;
                 final sidebarWidth = (availWidth * 0.30).clamp(250.0, 360.0);
                 final maxSidebarWidth = (availWidth * 0.42).clamp(280.0, 440.0);
                 final contactPaneWidth = (availWidth * 0.28).clamp(260.0, 360.0);

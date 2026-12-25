@@ -424,7 +424,10 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      pinController.dispose();
+      confirmController.dispose();
+    });
   }
 
   void _showTwoStepVerificationManage() {

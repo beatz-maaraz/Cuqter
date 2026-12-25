@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -383,61 +382,59 @@ class _StatusViewScreenState extends State<StatusViewScreen>
     await showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: const Color(0xB8000000),
       isScrollControlled: true,
       builder: (context) {
         return ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            child: Container(
-              height: MediaQuery.of(context).size.height * 0.6,
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.65),
-                border: Border(
-                  top: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    width: 1,
-                  ),
+          child: Container(
+            height: MediaQuery.sizeOf(context).height * 0.6,
+            decoration: const BoxDecoration(
+              color: Color(0xFF1E1E22),
+              border: Border(
+                top: BorderSide(
+                  color: Color(0xFF3F3F46),
+                  width: 1.25,
                 ),
               ),
-              padding: const EdgeInsets.only(top: 12),
-              child: Column(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+            ),
+            padding: const EdgeInsets.only(top: 12),
+            child: Column(
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedView,
-                          size: 20,
-                          color: Theme.of(context).colorScheme.primary,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      huge.HugeIcon(
+                        icon: huge.HugeIcons.strokeRoundedView,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Views (${status.viewers.map((v) => v.uid).toSet().length})',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Views (${status.viewers.map((v) => v.uid).toSet().length})',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Expanded(child: _buildViewersTab(status)),
-                ],
-              ),
+                ),
+                const SizedBox(height: 8),
+                Expanded(child: _buildViewersTab(status)),
+              ],
             ),
           ),
         );
@@ -891,79 +888,74 @@ class _StatusViewScreenState extends State<StatusViewScreen>
                 bottom: 20,
                 left: 16,
                 right: 16,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(30),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.2),
-                          width: 1,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.68),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      width: 1,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _showStatusDetailsSheet(
+                          _currentGroup[_currentIndex],
+                        ),
+                        icon: const huge.HugeIcon(
+                          icon: huge.HugeIcons.strokeRoundedView,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        label: Text(
+                          '${_currentGroup[_currentIndex].viewers.map((v) => v.uid).toSet().length}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          TextButton.icon(
-                            onPressed: () => _showStatusDetailsSheet(
-                              _currentGroup[_currentIndex],
-                            ),
-                            icon: const huge.HugeIcon(
-                              icon: huge.HugeIcons.strokeRoundedView,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            label: Text(
-                              '${_currentGroup[_currentIndex].viewers.map((v) => v.uid).toSet().length}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
-                              ),
-                            ),
-                          ),
 
-                          IconButton(
-                            icon: const huge.HugeIcon(
-                              icon: huge.HugeIcons.strokeRoundedShare01,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                            onPressed: () {
-                              final status = _currentGroup[_currentIndex];
-                              String shareText =
-                                  'Check out my status on Cuqter!';
-                              if (status.caption.isNotEmpty) {
-                                shareText += '\n"${status.caption}"';
-                              }
-                              if (status.mediaUrl.isNotEmpty) {
-                                shareText += '\n${status.mediaUrl}';
-                              }
-                              SharePlus.instance.share(ShareParams(text: shareText));
-                            },
-                          ),
-                          IconButton(
-                            icon: const huge.HugeIcon(
-                              icon: huge.HugeIcons.strokeRoundedDelete02,
-                              color: Colors.redAccent,
-                              size: 20,
-                            ),
-                            onPressed: () async {
-                              await _statusService.deleteStatus(
-                                _currentGroup[_currentIndex],
-                              );
-                              if (context.mounted) {
-                                Navigator.pop(context);
-                              }
-                            },
-                          ),
-                        ],
+                      IconButton(
+                        icon: const huge.HugeIcon(
+                          icon: huge.HugeIcons.strokeRoundedShare01,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                        onPressed: () {
+                          final status = _currentGroup[_currentIndex];
+                          String shareText = 'Check out my status on Cuqter!';
+                          if (status.caption.isNotEmpty) {
+                            shareText += '\n"${status.caption}"';
+                          }
+                          if (status.mediaUrl.isNotEmpty) {
+                            shareText += '\n${status.mediaUrl}';
+                          }
+                          SharePlus.instance.share(
+                            ShareParams(text: shareText),
+                          );
+                        },
                       ),
-                    ),
+                      IconButton(
+                        icon: const huge.HugeIcon(
+                          icon: huge.HugeIcons.strokeRoundedDelete02,
+                          color: Colors.redAccent,
+                          size: 20,
+                        ),
+                        onPressed: () async {
+                          await _statusService.deleteStatus(
+                            _currentGroup[_currentIndex],
+                          );
+                          if (context.mounted) {
+                            Navigator.pop(context);
+                          }
+                        },
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -980,87 +972,68 @@ class _StatusViewScreenState extends State<StatusViewScreen>
                   child: Row(
                     children: [
                       Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(30),
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                            child: TextField(
-                              focusNode: _replyFocusNode,
-                              controller: _messageController,
-                              style: const TextStyle(color: Colors.white),
-                              onSubmitted: (_) =>
-                                  _sendReply(_currentGroup[_currentIndex]),
-                              decoration: InputDecoration(
-                                hintText: 'Reply to status...',
-                                hintStyle: const TextStyle(
-                                  color: Colors.white70,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    width: 1,
-                                  ),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    width: 1,
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(30),
-                                  borderSide: const BorderSide(
-                                    color: Colors.white,
-                                    width: 1,
-                                  ),
-                                ),
-                                filled: true,
-                                fillColor: Colors.black.withValues(alpha: 0.4),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 14,
-                                ),
-                                suffixIcon: _replyFocusNode.hasFocus
-                                    ? Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          ...['😂', '😍', '😢', '🔥'].map(
-                                            (emoji) => GestureDetector(
-                                              onTap: () => _sendReply(
-                                                _currentGroup[_currentIndex],
-                                                messageOverride: emoji,
-                                              ),
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 6.0,
-                                                    ),
-                                                child: Text(
-                                                  emoji,
-                                                  style: const TextStyle(
-                                                    fontSize: 20,
-                                                  ),
-                                                ),
+                        child: TextField(
+                          focusNode: _replyFocusNode,
+                          controller: _messageController,
+                          style: const TextStyle(color: Colors.white),
+                          onSubmitted: (_) =>
+                              _sendReply(_currentGroup[_currentIndex]),
+                          decoration: InputDecoration(
+                            hintText: 'Reply to status...',
+                            hintStyle: const TextStyle(
+                              color: Colors.white70,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                width: 1,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                width: 1,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(30),
+                              borderSide: const BorderSide(
+                                color: Colors.white,
+                                width: 1,
+                              ),
+                            ),
+                            filled: true,
+                            fillColor: Colors.black.withValues(alpha: 0.68),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 14,
+                            ),
+                            suffixIcon: _replyFocusNode.hasFocus
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      ...['😂', '😍', '😢', '🔥'].map(
+                                        (emoji) => GestureDetector(
+                                          onTap: () => _sendReply(
+                                            _currentGroup[_currentIndex],
+                                            messageOverride: emoji,
+                                          ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6.0,
+                                            ),
+                                            child: Text(
+                                              emoji,
+                                              style: const TextStyle(
+                                                fontSize: 20,
                                               ),
                                             ),
                                           ),
-                                          IconButton(
-                                            icon: const huge.HugeIcon(
-                                              icon: huge
-                                                  .HugeIcons
-                                                  .strokeRoundedSent,
-                                              color: Colors.white,
-                                              size: 20,
-                                            ),
-                                            onPressed: () => _sendReply(
-                                              _currentGroup[_currentIndex],
-                                            ),
-                                          ),
-                                        ],
-                                      )
-                                    : IconButton(
+                                        ),
+                                      ),
+                                      IconButton(
                                         icon: const huge.HugeIcon(
                                           icon:
                                               huge.HugeIcons.strokeRoundedSent,
@@ -1071,49 +1044,52 @@ class _StatusViewScreenState extends State<StatusViewScreen>
                                           _currentGroup[_currentIndex],
                                         ),
                                       ),
-                              ),
-                            ),
+                                    ],
+                                  )
+                                : IconButton(
+                                    icon: const huge.HugeIcon(
+                                      icon: huge.HugeIcons.strokeRoundedSent,
+                                      color: Colors.white,
+                                      size: 20,
+                                    ),
+                                    onPressed: () => _sendReply(
+                                      _currentGroup[_currentIndex],
+                                    ),
+                                  ),
                           ),
                         ),
                       ),
                       const SizedBox(width: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(30),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.4),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                width: 1,
-                              ),
-                            ),
-                            child: IconButton(
-                              padding: const EdgeInsets.all(12),
-                              icon: TweenAnimationBuilder<double>(
-                                key: ValueKey(isLikedByMe),
-                                tween: Tween(begin: 0.7, end: 1.0),
-                                duration: const Duration(milliseconds: 300),
-                                curve: Curves.elasticOut,
-                                builder: (context, scale, child) {
-                                  return Transform.scale(
-                                    scale: scale,
-                                    child: huge.HugeIcon(
-                                      icon:
-                                          huge.HugeIcons.strokeRoundedFavourite,
-                                      color: isLikedByMe
-                                          ? Colors.redAccent
-                                          : Colors.white,
-                                      size: 22,
-                                    ),
-                                  );
-                                },
-                              ),
-                              onPressed: () => _toggleLike(currentStatus),
-                            ),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.68),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.2),
+                            width: 1,
                           ),
+                        ),
+                        child: IconButton(
+                          padding: const EdgeInsets.all(12),
+                          icon: TweenAnimationBuilder<double>(
+                            key: ValueKey(isLikedByMe),
+                            tween: Tween(begin: 0.7, end: 1.0),
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.elasticOut,
+                            builder: (context, scale, child) {
+                              return Transform.scale(
+                                scale: scale,
+                                child: huge.HugeIcon(
+                                  icon: huge.HugeIcons.strokeRoundedFavourite,
+                                  color: isLikedByMe
+                                      ? Colors.redAccent
+                                      : Colors.white,
+                                  size: 22,
+                                ),
+                              );
+                            },
+                          ),
+                          onPressed: () => _toggleLike(currentStatus),
                         ),
                       ),
                     ], // close Row children

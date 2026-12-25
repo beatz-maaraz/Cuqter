@@ -1,5 +1,7 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -44,7 +46,9 @@ class _CallScreenState extends State<CallScreen> {
 
   Timer? _ringTimer;
   Timer? _callTimer;
+  final ValueNotifier<int> _callDurationNotifier = ValueNotifier<int>(0);
   int _callDurationInSeconds = 0;
+  Stream<DocumentSnapshot>? _receiverDocStream;
   bool _isConnected = false;
   bool _isHangingUp = false;
   bool _isDisposed = false; // guards against double-dispose
@@ -53,6 +57,12 @@ class _CallScreenState extends State<CallScreen> {
   void initState() {
     super.initState();
     _roomId = widget.roomId;
+    if (widget.receiverId != null && widget.receiverId!.isNotEmpty) {
+      _receiverDocStream = FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.receiverId)
+          .snapshots();
+    }
 
     signaling.onAddRemoteStream = ((stream) {
       _ringTimer?.cancel();
@@ -256,6 +266,7 @@ class _CallScreenState extends State<CallScreen> {
     try {
       _remoteRenderer.dispose();
     } catch (_) {}
+    _callDurationNotifier.dispose();
     if (!_isHangingUp) {
       // Caller cleanup
       if (widget.receiverId != null && widget.roomId == null) {
@@ -278,11 +289,11 @@ class _CallScreenState extends State<CallScreen> {
   }
 
   void _startCallTimer() {
+    _callTimer?.cancel();
     _callTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) {
-        setState(() {
-          _callDurationInSeconds++;
-        });
+      if (mounted && !_isDisposed) {
+        _callDurationInSeconds++;
+        _callDurationNotifier.value = _callDurationInSeconds;
       }
     });
   }
@@ -426,9 +437,12 @@ class _CallScreenState extends State<CallScreen> {
               // Remote Video
               if (_remoteRenderer.srcObject != null && widget.isVideoCall)
                 Positioned.fill(
-                  child: RTCVideoView(
-                    _remoteRenderer,
-                    objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                  child: RepaintBoundary(
+                    child: RTCVideoView(
+                      _remoteRenderer,
+                      objectFit:
+                          RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                    ),
                   ),
                 )
               else
@@ -436,31 +450,38 @@ class _CallScreenState extends State<CallScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (widget.receiverId != null)
+                      if (_receiverDocStream != null)
                         StreamBuilder<DocumentSnapshot>(
-                          stream: FirebaseFirestore.instance
-                              .collection('users')
-                              .doc(widget.receiverId)
-                              .snapshots(),
+                          stream: _receiverDocStream,
                           builder: (context, snapshot) {
                             String? profilePic;
                             if (snapshot.hasData && snapshot.data!.exists) {
-                              var data =
+                              final data =
                                   snapshot.data!.data()
                                       as Map<String, dynamic>?;
                               profilePic = data?['profilepic'];
                             }
+                            final hasPic =
+                                profilePic != null && profilePic.isNotEmpty;
                             return RippleAnimation(
                               child: CircleAvatar(
-                                radius: 64,
+                                radius: context.dp(56).clamp(44.0, 68.0),
                                 backgroundColor: Colors.white.withValues(
                                   alpha: 0.1,
                                 ),
-                                backgroundImage:
-                                    profilePic != null && profilePic.isNotEmpty
-                                    ? NetworkImage(profilePic)
+                                backgroundImage: hasPic
+                                    ? CachedNetworkImageProvider(profilePic)
                                     : null,
-                                child: (profilePic == null || profilePic.isEmpty) ? const Icon(Icons.person, color: Colors.grey) : null,
+                                onBackgroundImageError: hasPic
+                                    ? (_, _) {}
+                                    : null,
+                                child: !hasPic
+                                    ? Icon(
+                                        Icons.person,
+                                        color: Colors.grey,
+                                        size: context.dp(36),
+                                      )
+                                    : null,
                               ),
                             );
                           },
@@ -468,12 +489,16 @@ class _CallScreenState extends State<CallScreen> {
                       else
                         RippleAnimation(
                           child: CircleAvatar(
-                            radius: 64,
+                            radius: context.dp(56).clamp(44.0, 68.0),
                             backgroundColor: Colors.white.withValues(
                               alpha: 0.1,
                             ),
                             backgroundImage: null,
-                            child: const Icon(Icons.person, color: Colors.grey),
+                            child: Icon(
+                              Icons.person,
+                              color: Colors.grey,
+                              size: context.dp(36),
+                            ),
                           ),
                         ),
                     ],
@@ -483,14 +508,14 @@ class _CallScreenState extends State<CallScreen> {
               // Local Video (Picture-in-Picture)
               if (_localRenderer.srcObject != null && widget.isVideoCall)
                 Positioned(
-                  top: 70,
-                  right: 20,
+                  top: context.dp(72),
+                  right: context.dp(14),
                   child: Container(
-                    width: 110,
-                    height: 160,
+                    width: context.dp(96).clamp(80.0, 124.0),
+                    height: context.dp(136).clamp(112.0, 176.0),
                     decoration: BoxDecoration(
                       color: Colors.black54,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(context.dp(14)),
                       border: Border.all(color: Colors.white30, width: 2),
                       boxShadow: [
                         BoxShadow(
@@ -501,12 +526,14 @@ class _CallScreenState extends State<CallScreen> {
                       ],
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: RTCVideoView(
-                        _localRenderer,
-                        mirror: true,
-                        objectFit:
-                            RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                      borderRadius: BorderRadius.circular(context.dp(12)),
+                      child: RepaintBoundary(
+                        child: RTCVideoView(
+                          _localRenderer,
+                          mirror: true,
+                          objectFit:
+                              RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+                        ),
                       ),
                     ),
                   ),
@@ -514,95 +541,117 @@ class _CallScreenState extends State<CallScreen> {
 
               // Header Bar (sketch: Left 'v' down arrow, Center Name & Timer, Right '+' Add user)
               Positioned(
-                top: 12,
-                left: 16,
-                right: 16,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.baseScreen.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(20),
+                top: context.dp(10),
+                left: context.dp(12),
+                right: context.dp(12),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(6),
+                        vertical: context.dp(4),
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.baseScreen.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(context.dp(18)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          // 'v' icon (Chevron down / Minimize / Back button)
+                          IconButton(
+                            icon: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedArrowDown01,
+                              color: AppColors.textSecondary,
+                              size: context.dp(24),
+                            ),
+                            onPressed: () => _hangUp(),
+                          ),
+
+                          // Center Name and Duration
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  widget.receiverName,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors.textPrimary,
+                                    fontSize: context.sp(19),
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.3,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                if (_remoteRenderer.srcObject == null)
+                                  Text(
+                                    widget.roomId == null
+                                        ? 'Calling...'
+                                        : 'Connecting...',
+                                    style: TextStyle(
+                                      color: AppColors.textSecondary,
+                                      fontSize: context.sp(13),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  )
+                                else
+                                  ValueListenableBuilder<int>(
+                                    valueListenable: _callDurationNotifier,
+                                    builder: (context, duration, _) {
+                                      return Text(
+                                        _formatDuration(duration),
+                                        style: TextStyle(
+                                          color: AppColors.textSecondary,
+                                          fontSize: context.sp(13),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ),
+
+                          // '+' Add Participant icon
+                          IconButton(
+                            icon: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedUserAdd01,
+                              color: AppColors.textSecondary,
+                              size: context.dp(22),
+                            ),
+                            onPressed: () {
+                              showCustomSnackBar(
+                                context,
+                                'Add participant feature coming soon!',
+                                type: SnackBarType.info,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // 'v' icon (Chevron down / Minimize / Back button)
-                    IconButton(
-                      icon: const huge.HugeIcon(
-                        icon: huge.HugeIcons.strokeRoundedArrowDown01,
-                        color: AppColors.textSecondary,
-                        size: 28,
-                      ),
-                      onPressed: () => _hangUp(),
-                    ),
-
-                    // Center Name and Duration
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          widget.receiverName,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _remoteRenderer.srcObject == null
-                              ? (widget.roomId == null
-                                    ? 'Calling...'
-                                    : 'Connecting...')
-                              : _formatDuration(_callDurationInSeconds),
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // '+' Add Participant icon
-                    IconButton(
-                      icon: const huge.HugeIcon(
-                        icon: huge.HugeIcons.strokeRoundedUserAdd01,
-                        color: AppColors.textSecondary,
-                        size: 26,
-                      ),
-                      onPressed: () {
-                        showCustomSnackBar(
-                          context,
-                          'Add participant feature coming soon!',
-                          type: SnackBarType.info,
-                        );
-                      },
-                    ),
-                  ],
-                ),
                 ),
               ),
 
               // Bottom Controls Pill Container Bar (sketch: Rounded pill shape containing Speaker, Mute, End Call)
               Positioned(
-                bottom: 36,
-                left: 20,
-                right: 20,
+                bottom: context.dp(24),
+                left: context.dp(14),
+                right: context.dp(14),
                 child: Center(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.dp(16),
+                      vertical: context.dp(10),
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.interactiveContainer,
-                      borderRadius: BorderRadius.circular(50),
+                      borderRadius: BorderRadius.circular(context.dp(40)),
                       border: Border.all(
                         color: AppColors.divider,
                         width: 1.5,
@@ -616,69 +665,80 @@ class _CallScreenState extends State<CallScreen> {
                         ),
                       ],
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        // Speaker Button
-                        _buildPillControlButton(
-                          icon: _isSpeakerOn
-                              ? huge.HugeIcons.strokeRoundedVolumeHigh
-                              : huge.HugeIcons.strokeRoundedVolumeOff,
-                          color: _isSpeakerOn
-                              ? AppColors.interactiveFocus
-                              : AppColors.persistentBar,
-                          iconColor: AppColors.textPrimary,
-                          onTap: _toggleSpeaker,
-                        ),
-                        const SizedBox(width: 16),
-
-                        // Mute Mic Button
-                        _buildPillControlButton(
-                          icon: _isMicMuted
-                              ? huge.HugeIcons.strokeRoundedMicOff01
-                              : huge.HugeIcons.strokeRoundedMic01,
-                          color: _isMicMuted
-                              ? Colors.red.withValues(alpha: 0.8)
-                              : AppColors.interactiveFocus,
-                          iconColor: AppColors.textPrimary,
-                          onTap: _toggleMic,
-                        ),
-
-                        if (widget.isVideoCall) ...[
-                          const SizedBox(width: 16),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          // Speaker Button
                           _buildPillControlButton(
-                            icon: _isVideoDisabled
-                                ? huge.HugeIcons.strokeRoundedVideo01
-                                : huge.HugeIcons.strokeRoundedVideo01,
-                            color: _isVideoDisabled
+                            icon: _isSpeakerOn
+                                ? huge.HugeIcons.strokeRoundedVolumeHigh
+                                : huge.HugeIcons.strokeRoundedVolumeOff,
+                            color: _isSpeakerOn
+                                ? AppColors.interactiveFocus
+                                : AppColors.persistentBar,
+                            iconColor: AppColors.textPrimary,
+                            size: context.dp(44),
+                            iconSize: context.dp(20),
+                            onTap: _toggleSpeaker,
+                          ),
+                          SizedBox(width: context.dp(12)),
+
+                          // Mute Mic Button
+                          _buildPillControlButton(
+                            icon: _isMicMuted
+                                ? huge.HugeIcons.strokeRoundedMicOff01
+                                : huge.HugeIcons.strokeRoundedMic01,
+                            color: _isMicMuted
                                 ? Colors.red.withValues(alpha: 0.8)
                                 : AppColors.interactiveFocus,
                             iconColor: AppColors.textPrimary,
-                            onTap: _toggleCamera,
+                            size: context.dp(44),
+                            iconSize: context.dp(20),
+                            onTap: _toggleMic,
                           ),
-                          const SizedBox(width: 16),
+
+                          if (widget.isVideoCall) ...[
+                            SizedBox(width: context.dp(12)),
+                            _buildPillControlButton(
+                              icon: _isVideoDisabled
+                                  ? Icons.videocam_off_rounded
+                                  : huge.HugeIcons.strokeRoundedVideo01,
+                              color: _isVideoDisabled
+                                  ? Colors.red.withValues(alpha: 0.8)
+                                  : AppColors.interactiveFocus,
+                              iconColor: AppColors.textPrimary,
+                              size: context.dp(44),
+                              iconSize: context.dp(20),
+                              onTap: _toggleCamera,
+                            ),
+                            SizedBox(width: context.dp(12)),
+                            _buildPillControlButton(
+                              icon: huge.HugeIcons.strokeRoundedCameraRotated01,
+                              color: AppColors.persistentBar,
+                              iconColor: AppColors.textPrimary,
+                              size: context.dp(44),
+                              iconSize: context.dp(20),
+                              onTap: _switchCamera,
+                            ),
+                          ],
+
+                          SizedBox(width: context.dp(12)),
+
+                          // End Call Button (Red circle)
                           _buildPillControlButton(
-                            icon: huge.HugeIcons.strokeRoundedCameraRotated01,
-                            color: AppColors.persistentBar,
-                            iconColor: AppColors.textPrimary,
-                            onTap: _switchCamera,
+                            icon: huge.HugeIcons.strokeRoundedCall,
+                            isRotatedCallEnd: true,
+                            color: Colors.red,
+                            iconColor: Colors.white,
+                            size: context.dp(50),
+                            iconSize: context.dp(24),
+                            onTap: () => _hangUp(),
                           ),
                         ],
-
-                        const SizedBox(width: 16),
-
-                        // End Call Button (Red circle)
-                        _buildPillControlButton(
-                          icon: huge.HugeIcons.strokeRoundedCall,
-                          isRotatedCallEnd: true,
-                          color: Colors.red,
-                          iconColor: Colors.white,
-                          size: 54,
-                          iconSize: 26,
-                          onTap: () => _hangUp(),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -758,15 +818,20 @@ class _RippleAnimationState extends State<RippleAnimation>
 
   @override
   Widget build(BuildContext context) {
+    final baseInner = context.dp(106);
+    final baseOuter = context.dp(124);
+    final ringDelta = context.dp(44);
+    final outerDelta = context.dp(70);
     return AnimatedBuilder(
       animation: _controller,
+      child: widget.child,
       builder: (context, child) {
         return Stack(
           alignment: Alignment.center,
           children: [
             Container(
-              width: 120 + (_controller.value * 50),
-              height: 120 + (_controller.value * 50),
+              width: baseInner + (_controller.value * ringDelta),
+              height: baseInner + (_controller.value * ringDelta),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.white.withValues(
@@ -775,8 +840,8 @@ class _RippleAnimationState extends State<RippleAnimation>
               ),
             ),
             Container(
-              width: 140 + (_controller.value * 80),
-              height: 140 + (_controller.value * 80),
+              width: baseOuter + (_controller.value * outerDelta),
+              height: baseOuter + (_controller.value * outerDelta),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.white.withValues(
@@ -784,7 +849,7 @@ class _RippleAnimationState extends State<RippleAnimation>
                 ),
               ),
             ),
-            widget.child,
+            ?child,
           ],
         );
       },

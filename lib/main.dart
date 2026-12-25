@@ -7,6 +7,8 @@ import 'package:cuqter/responsive/responsive_layout.dart';
 import 'package:cuqter/providers/chat_provider.dart';
 import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/utils/colors.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'
+    show FirebaseFirestore, Settings;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cuqter/services/notification_service.dart';
 import 'package:cuqter/services/deep_link_service.dart';
@@ -17,6 +19,7 @@ import 'package:flutter/services.dart';
 import 'package:cuqter/services/biometric_service.dart';
 import 'package:cuqter/Screen/settings/app_lock_screen.dart';
 import 'firebase_options.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -83,19 +86,23 @@ Future<void> main() async {
   // Optimize RAM usage and image decoding
   if (kIsWeb) {
     BrowserContextMenu.disableContextMenu();
-    PaintingBinding.instance.imageCache.maximumSize = 150;
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 64 * 1024 * 1024;
+    PaintingBinding.instance.imageCache.maximumSize = 120;
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 48 * 1024 * 1024;
   } else {
-    PaintingBinding.instance.imageCache.maximumSize = 100;
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 50 * 1024 * 1024;
+    PaintingBinding.instance.imageCache.maximumSize = 80;
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 36 * 1024 * 1024;
   }
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+      cacheSizeBytes: 40 * 1024 * 1024,
+    );
+  } catch (_) {}
   if (!kIsWeb) {
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
     await BiometricService.isAppLockEnabled();
-    // Start listening for cuqter.com deep links
-    DeepLinkService().init(navigatorKey);
   }
   runApp(
     MultiProvider(
@@ -139,26 +146,90 @@ class MainApp extends StatefulWidget {
   State<MainApp> createState() => _MainAppState();
 }
 
-class _MainAppState extends State<MainApp> {
+class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
+  late final Stream<User?> _authStream;
+  late final Widget _rootHome;
   bool _precached = false;
+
+  static final ThemeData _lightTheme = _buildLightTheme();
+  static final ThemeData _darkTheme = _buildDarkTheme();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _authStream = FirebaseAuth.instance.authStateChanges();
+    _rootHome = AppLockWrapper(
+      child: StreamBuilder<User?>(
+        stream: _authStream,
+        initialData: FirebaseAuth.instance.currentUser,
+        builder: (context, snapshot) {
+          if (snapshot.hasData || FirebaseAuth.instance.currentUser != null) {
+            return const SessionValidatorWrapper(
+              child: ResponsiveLayout(
+                mobileLayout: NavigationScreen(),
+                desktopLayout: DesktopNavigationScreen(),
+              ),
+            );
+          }
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const SizedBox.shrink();
+          }
+          return const Loginpage();
+        },
+      ),
+    );
+    if (!kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        DeepLinkService().init(navigatorKey);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    super.didHaveMemoryPressure();
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_precached) {
       _precached = true;
-      try {
-        precacheImage(const AssetImage('assets/icon/icon.png'), context);
-        precacheImage(const AssetImage('assets/icon/google_icon.png'), context);
-        precacheImage(const AssetImage('assets/Wallpaper/dark.png'), context);
-        precacheImage(const AssetImage('assets/Wallpaper/light.png'), context);
-      } catch (_) {}
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        try {
+          precacheImage(const AssetImage('assets/icon/icon.png'), context);
+          precacheImage(
+            const AssetImage('assets/icon/google_icon.png'),
+            context,
+          );
+        } catch (_) {}
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
+    final themeMode = context.select<ThemeProvider, ThemeMode>(
+      (provider) => provider.themeMode,
+    );
 
     return MaterialApp(
       navigatorKey: navigatorKey,
@@ -172,10 +243,24 @@ class _MainAppState extends State<MainApp> {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      themeMode: themeProvider.themeMode,
-      theme: ThemeData(
+      themeMode: themeMode,
+      themeAnimationDuration: const Duration(milliseconds: 300),
+      themeAnimationCurve: Curves.easeOutCubic,
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
+      home: _rootHome,
+    );
+  }
+
+  static ThemeData _buildLightTheme() => ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          },
+        ),
         colorScheme: const ColorScheme.light(
           primary: AppColors.accentMonochromeLight,
           onPrimary: Colors.white,
@@ -311,26 +396,34 @@ class _MainAppState extends State<MainApp> {
         ),
         snackBarTheme: SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.accentMonochromeLight,
-          elevation: 8,
+          backgroundColor: AppColors.lightModalSurface,
+          actionTextColor: AppColors.accentMonochromeLight,
+          elevation: 6,
           contentTextStyle: const TextStyle(
-            color: Colors.white,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w500,
-            height: 1.3,
+            color: AppColors.lightTextPrimary,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             side: const BorderSide(
-              color: AppColors.darkModalBorder,
-              width: 1,
+              color: AppColors.lightModalBorder,
+              width: 1.2,
             ),
           ),
         ),
-      ),
-      darkTheme: ThemeData(
+      );
+
+  static ThemeData _buildDarkTheme() => ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          },
+        ),
         colorScheme: const ColorScheme.dark(
           primary: AppColors.accentMonochromeDark,
           onPrimary: AppColors.lightTextPrimary,
@@ -472,44 +565,23 @@ class _MainAppState extends State<MainApp> {
         snackBarTheme: SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.darkModalSurface,
-          elevation: 10,
+          actionTextColor: AppColors.accentMonochromeDark,
+          elevation: 8,
           contentTextStyle: const TextStyle(
             color: AppColors.darkTextPrimary,
-            fontSize: 13.5,
-            fontWeight: FontWeight.w500,
-            height: 1.3,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             side: const BorderSide(
               color: AppColors.darkModalBorder,
               width: 1.2,
             ),
           ),
         ),
-      ),
-      home: AppLockWrapper(
-        child: StreamBuilder<User?>(
-          stream: FirebaseAuth.instance.authStateChanges(),
-          initialData: FirebaseAuth.instance.currentUser,
-          builder: (context, snapshot) {
-            if (snapshot.hasData || FirebaseAuth.instance.currentUser != null) {
-              return const SessionValidatorWrapper(
-                child: ResponsiveLayout(
-                  mobileLayout: NavigationScreen(),
-                  desktopLayout: DesktopNavigationScreen(),
-                ),
-              );
-            }
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const SizedBox.shrink();
-            }
-            return const Loginpage();
-          },
-        ),
-      ),
-    );
-  }
+      );
 }
 
 class AppLockWrapper extends StatefulWidget {

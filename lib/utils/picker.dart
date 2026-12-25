@@ -37,6 +37,40 @@ Future<XFile?> pickMediaFile() async {
   return null;
 }
 
+SnackBarType _inferSnackBarType(String message) {
+  final lower = message.toLowerCase();
+  if (lower.contains('error') ||
+      lower.contains('fail') ||
+      lower.contains('not allowed') ||
+      lower.contains('invalid') ||
+      lower.contains('wrong') ||
+      lower.contains('cannot ') ||
+      lower.contains('already exists') ||
+      lower.contains('already taken') ||
+      lower.contains('no user') ||
+      lower.contains('only contain') ||
+      lower.contains('unable') ||
+      lower.contains('denied') ||
+      lower.contains('timed out') ||
+      lower.contains('exception') ||
+      lower.contains('too weak') ||
+      lower.contains('must be')) {
+    return SnackBarType.error;
+  }
+  if (lower.startsWith('please ') ||
+      lower.contains('missing ') ||
+      lower.contains('required')) {
+    return SnackBarType.warning;
+  }
+  if (lower.contains('removed') ||
+      lower.contains('no changes') ||
+      lower.contains('cancelled') ||
+      lower.contains('coming soon')) {
+    return SnackBarType.info;
+  }
+  return SnackBarType.success;
+}
+
 void showSnackBar(
   String content,
   dynamic context, {
@@ -47,25 +81,14 @@ void showSnackBar(
   if (context is BuildContext) {
     if (!context.mounted) return;
 
-    bool isErr = isError;
-    if (!isErr && type == null) {
-      final lower = content.toLowerCase();
-      if (lower.contains('error') ||
-          lower.contains('failed') ||
-          lower.contains('fail') ||
-          lower.contains('not allowed') ||
-          lower.contains('invalid') ||
-          lower.contains('please enter') ||
-          lower.contains('must be')) {
-        isErr = true;
-      }
-    }
+    final resolvedType =
+        type ?? (isError ? SnackBarType.error : _inferSnackBarType(content));
 
     showCustomSnackBar(
       context,
       content,
-      isError: isErr,
-      type: type,
+      isError: resolvedType == SnackBarType.error,
+      type: resolvedType,
       duration: duration,
     );
   }

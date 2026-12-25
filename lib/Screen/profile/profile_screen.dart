@@ -50,11 +50,16 @@ class _ProfileScreenState extends State<ProfileScreen>
   String _bio = '';
   String _selectedProfilePic = '';
   String? _currentCloudinaryPublicId;
+  Stream<DocumentSnapshot>? _userDocStream;
 
   @override
   void initState() {
     super.initState();
-    _name = _auth.currentUser?.displayName ?? '';
+    final user = _auth.currentUser;
+    _name = user?.displayName ?? '';
+    if (user != null) {
+      _userDocStream = _firestore.collection('users').doc(user.uid).snapshots();
+    }
     _loadCachedProfile();
     _loadUserData();
   }
@@ -433,7 +438,11 @@ class _ProfileScreenState extends State<ProfileScreen>
   ImageProvider? _resolveImageProvider(String path) {
     if (path.isEmpty) return null;
     if (path.startsWith('http')) {
-      return CachedNetworkImageProvider(path);
+      return ResizeImage(
+        CachedNetworkImageProvider(path),
+        width: 256,
+        height: 256,
+      );
     }
     return AssetImage(path);
   }
@@ -451,9 +460,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           ? colorScheme.surfaceContainerLowest
           : theme.scaffoldBackgroundColor,
       body: StreamBuilder<DocumentSnapshot>(
-        stream: user != null
-            ? _firestore.collection('users').doc(user.uid).snapshots()
-            : null,
+        stream: _userDocStream,
         builder: (context, snapshot) {
           var displayName = _name;
           var displayUsername = _username;
@@ -485,10 +492,6 @@ class _ProfileScreenState extends State<ProfileScreen>
               ? displayName.trim()
               : 'Cuqter User';
           final initials = effectiveName[0].toUpperCase();
-          final email = user?.email ?? '';
-          final profileSlug = displayUsername.isNotEmpty
-              ? displayUsername
-              : (user?.uid ?? '');
 
           return SafeArea(
             bottom: false,
@@ -663,6 +666,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                       _resolveImageProvider(
                                                         displayPic,
                                                       ),
+                                                  onBackgroundImageError:
+                                                      displayPic.isNotEmpty
+                                                      ? (_, _) {}
+                                                      : null,
                                                   child: displayPic.isEmpty
                                                       ? Text(
                                                           initials,
@@ -750,25 +757,25 @@ class _ProfileScreenState extends State<ProfileScreen>
                                       ),
                                     ),
                                     if (displayUsername.trim().isNotEmpty) ...[
-                                      const SizedBox(height: 8),
+                                      SizedBox(height: context.dp(6)),
                                       InkWell(
                                         onTap: () => _copyToClipboard(
                                           '@${displayUsername.trim()}',
                                           '@${displayUsername.trim()}',
                                         ),
                                         borderRadius: BorderRadius.circular(
-                                          20,
+                                          context.dp(20),
                                         ),
                                         child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 6,
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: context.dp(12),
+                                            vertical: context.dp(5),
                                           ),
                                           decoration: BoxDecoration(
                                             color: colorScheme.primary
                                                 .withValues(alpha: 0.1),
                                             borderRadius: BorderRadius.circular(
-                                              20,
+                                              context.dp(20),
                                             ),
                                           ),
                                           child: Row(
@@ -780,26 +787,26 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                   overflow:
                                                       TextOverflow.ellipsis,
                                                   style: TextStyle(
-                                                    fontSize: 13.5,
+                                                    fontSize: context.sp(13),
                                                     fontWeight: FontWeight.w600,
                                                     color: colorScheme.primary,
                                                   ),
                                                 ),
                                               ),
-                                              const SizedBox(width: 6),
+                                              SizedBox(width: context.dp(6)),
                                               huge.HugeIcon(
                                                 icon: huge
                                                     .HugeIcons
                                                     .strokeRoundedCopy01,
                                                 color: colorScheme.primary,
-                                                size: 14,
+                                                size: context.dp(14),
                                               ),
                                             ],
                                           ),
                                         ),
                                       ),
                                     ],
-                                    const SizedBox(height: 16),
+                                    SizedBox(height: context.dp(12)),
                                     InkWell(
                                       onTap: displayBio.trim().isEmpty
                                           ? () => _navigateToEditProfileScreen(
@@ -811,18 +818,20 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                   displayPublicId,
                                             )
                                           : null,
-                                      borderRadius: BorderRadius.circular(14),
+                                      borderRadius: BorderRadius.circular(
+                                        context.dp(14),
+                                      ),
                                       child: Container(
                                         width: double.infinity,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 12,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: context.dp(14),
+                                          vertical: context.dp(10),
                                         ),
                                         decoration: BoxDecoration(
                                           color: colorScheme.surfaceContainerHigh
                                               .withValues(alpha: 0.65),
                                           borderRadius: BorderRadius.circular(
-                                            16,
+                                            context.dp(14),
                                           ),
                                         ),
                                         child: Text(
@@ -831,8 +840,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                                               : 'Add a short bio so friends know a bit about you.',
                                           textAlign: TextAlign.center,
                                           style: TextStyle(
-                                            fontSize: 14.5,
-                                            height: 1.45,
+                                            fontSize: context.sp(13.5),
+                                            height: 1.4,
                                             fontStyle: displayBio.trim().isEmpty
                                                 ? FontStyle.italic
                                                 : FontStyle.normal,
@@ -844,94 +853,49 @@ class _ProfileScreenState extends State<ProfileScreen>
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: 20),
+                                    SizedBox(height: context.dp(14)),
 
-                                    // Action Buttons Row
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 3,
-                                          child: FilledButton.icon(
-                                            style: FilledButton.styleFrom(
-                                              padding: EdgeInsets.symmetric(
-                                                vertical: context.dp(12),
-                                                horizontal: context.dp(10),
-                                              ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      context.dp(14),
-                                                    ),
-                                              ),
-                                            ),
-                                            onPressed: () =>
-                                                _navigateToEditProfileScreen(
-                                                  name: displayName,
-                                                  username: displayUsername,
-                                                  bio: displayBio,
-                                                  profilePic: displayPic,
-                                                  cloudinaryPublicId:
-                                                      displayPublicId,
-                                                ),
-                                            icon: huge.HugeIcon(
-                                              icon: huge
-                                                  .HugeIcons
-                                                  .strokeRoundedEdit02,
-                                              color: colorScheme.onPrimary,
-                                              size: context.dp(17),
-                                            ),
-                                            label: Text(
-                                              'Edit Profile',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: context.sp(14),
-                                                fontWeight: FontWeight.w700,
-                                              ),
+                                    // Edit Profile Button
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          padding: EdgeInsets.symmetric(
+                                            vertical: context.dp(12),
+                                            horizontal: context.dp(14),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              context.dp(14),
                                             ),
                                           ),
                                         ),
-                                        SizedBox(width: context.dp(8)),
-                                        Expanded(
-                                          flex: 2,
-                                          child: FilledButton.tonalIcon(
-                                            style: FilledButton.styleFrom(
-                                              padding: EdgeInsets.symmetric(
-                                                vertical: context.dp(12),
-                                                horizontal: context.dp(10),
-                                              ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                      context.dp(14),
-                                                    ),
-                                              ),
-                                            ),
-                                            onPressed: () => _showQrCodeDialog(
-                                              name: effectiveName,
+                                        onPressed: () =>
+                                            _navigateToEditProfileScreen(
+                                              name: displayName,
                                               username: displayUsername,
+                                              bio: displayBio,
                                               profilePic: displayPic,
+                                              cloudinaryPublicId:
+                                                  displayPublicId,
                                             ),
-                                            icon: huge.HugeIcon(
-                                              icon: huge
-                                                  .HugeIcons
-                                                  .strokeRoundedQrCode01,
-                                              color: colorScheme
-                                                  .onSecondaryContainer,
-                                              size: context.dp(17),
-                                            ),
-                                            label: Text(
-                                              'Share',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: context.sp(14),
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
+                                        icon: huge.HugeIcon(
+                                          icon: huge
+                                              .HugeIcons
+                                              .strokeRoundedEdit02,
+                                          color: colorScheme.onPrimary,
+                                          size: context.dp(17),
+                                        ),
+                                        label: Text(
+                                          'Edit Profile',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: context.sp(14),
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                      ],
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1006,53 +970,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                       ),
                     ),
 
-                    SliverToBoxAdapter(child: SizedBox(height: context.dp(14))),
-
-                    // Account Details Section
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.dp(16),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const _SectionLabel(label: 'ACCOUNT'),
-                            SizedBox(height: context.dp(6)),
-                            _GroupedCard(
-                              isDark: isDark,
-                              children: [
-                                if (email.isNotEmpty) ...[
-                                  _ProfileInfoTile(
-                                    icon: huge.HugeIcons.strokeRoundedMail01,
-                                    label: 'Email',
-                                    value: email,
-                                    onTap: () =>
-                                        _copyToClipboard(email, 'email'),
-                                  ),
-                                  Divider(
-                                    height: 1,
-                                    indent: context.dp(60),
-                                    color: colorScheme.outlineVariant
-                                        .withValues(alpha: 0.5),
-                                  ),
-                                ],
-                                _ProfileInfoTile(
-                                  icon: huge.HugeIcons.strokeRoundedLink01,
-                                  label: 'Profile Link',
-                                  value: 'cuqter.com/$profileSlug',
-                                  onTap: () => _copyToClipboard(
-                                    'https://cuqter.com/$profileSlug',
-                                    'profile link',
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
                     SliverToBoxAdapter(child: SizedBox(height: context.dp(88))),
                   ],
                 ),
@@ -1109,11 +1026,11 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(left: 4),
+      padding: EdgeInsets.only(left: context.dp(4)),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11.5,
+          fontSize: context.sp(11),
           fontWeight: FontWeight.w800,
           letterSpacing: 1.0,
           color: colorScheme.onSurfaceVariant,
@@ -1135,7 +1052,7 @@ class _GroupedCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(context.dp(18)),
         border: Border.all(
           color: colorScheme.outlineVariant.withValues(
             alpha: isDark ? 0.45 : 0.85,
@@ -1246,85 +1163,6 @@ class _ProfileActionTile extends StatelessWidget {
               icon: huge.HugeIcons.strokeRoundedArrowRight01,
               color: colorScheme.onSurfaceVariant,
               size: context.dp(17),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ProfileInfoTile extends StatelessWidget {
-  final dynamic icon;
-  final String label;
-  final String value;
-  final VoidCallback onTap;
-
-  const _ProfileInfoTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: context.dp(14),
-          vertical: context.dp(10),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: context.dp(36),
-              height: context.dp(36),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(context.dp(10)),
-              ),
-              child: Center(
-                child: huge.HugeIcon(
-                  icon: icon,
-                  color: colorScheme.onSurfaceVariant,
-                  size: context.dp(18),
-                ),
-              ),
-            ),
-            SizedBox(width: context.dp(12)),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: context.sp(11.5),
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: context.sp(14),
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            huge.HugeIcon(
-              icon: huge.HugeIcons.strokeRoundedCopy01,
-              color: colorScheme.onSurfaceVariant,
-              size: context.dp(16),
             ),
           ],
         ),

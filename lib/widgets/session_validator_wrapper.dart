@@ -33,9 +33,11 @@ class _SessionValidatorWrapperState extends State<SessionValidatorWrapper> {
       if (user == null) return;
 
       final deviceId = await SessionService().getDeviceId();
+      if (!mounted) return;
 
       // Ensure session is recorded on startup
       await SessionService().recordLoginSession(user.uid);
+      if (!mounted) return;
 
       // Listen for remote termination of this device's document
       _sessionSub = FirebaseFirestore.instance

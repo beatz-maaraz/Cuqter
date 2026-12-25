@@ -18,6 +18,25 @@ class _SearchScreenState extends State<SearchScreen> {
   String _searchQuery = "";
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  late final Stream<DocumentSnapshot> _currentUserStream;
+  late final Stream<QuerySnapshot> _friendRequestsStream;
+  late final Stream<QuerySnapshot> _usersStream;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = _auth.currentUser?.uid;
+    _currentUserStream = uid != null
+        ? _firestore.collection('users').doc(uid).snapshots()
+        : const Stream.empty();
+    _friendRequestsStream = uid != null
+        ? _firestore
+              .collection('friend_requests')
+              .where('senderId', isEqualTo: uid)
+              .snapshots()
+        : const Stream.empty();
+    _usersStream = _firestore.collection('users').snapshots();
+  }
 
   @override
   void dispose() {
@@ -93,12 +112,7 @@ class _SearchScreenState extends State<SearchScreen> {
             // Search Results Grid
             Expanded(
               child: StreamBuilder<DocumentSnapshot>(
-                stream: _auth.currentUser != null
-                    ? _firestore
-                          .collection('users')
-                          .doc(_auth.currentUser!.uid)
-                          .snapshots()
-                    : const Stream.empty(),
+                stream: _currentUserStream,
                 builder: (context, userSnapshot) {
                   List<dynamic> myContacts = [];
                   if (userSnapshot.hasData &&
@@ -111,15 +125,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   }
 
                   return StreamBuilder<QuerySnapshot>(
-                    stream: _auth.currentUser != null
-                        ? _firestore
-                              .collection('friend_requests')
-                              .where(
-                                'senderId',
-                                isEqualTo: _auth.currentUser!.uid,
-                              )
-                              .snapshots()
-                        : const Stream.empty(),
+                    stream: _friendRequestsStream,
                     builder: (context, requestSnapshot) {
                       Set<String> requestedUserIds = {};
                       if (requestSnapshot.hasData) {
@@ -129,7 +135,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       }
 
                       return StreamBuilder<QuerySnapshot>(
-                        stream: _firestore.collection('users').snapshots(),
+                        stream: _usersStream,
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
                               ConnectionState.waiting) {
@@ -183,6 +189,8 @@ class _SearchScreenState extends State<SearchScreen> {
                           }
 
                           return GridView.builder(
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
                             padding: EdgeInsets.all(context.dp(12)),
                             gridDelegate:
                                 SliverGridDelegateWithMaxCrossAxisExtent(
@@ -200,107 +208,80 @@ class _SearchScreenState extends State<SearchScreen> {
                               String profilePic = userData['profilepic'] ?? '';
                               String bio = userData['bio'] ?? '';
 
-                              return Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  GestureDetector(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        PageRouteBuilder(
-                                          pageBuilder:
-                                              (
-                                                context,
-                                                animation,
-                                                secondaryAnimation,
-                                              ) => UserProfilePage(
-                                                userId: users[index].id,
-                                                name: name,
-                                                username: username,
-                                                bio: bio,
-                                                profilepic: profilePic,
-                                                isFriend:
-                                                    false, // Already filtered out
-                                                isRequested: requestedUserIds
-                                                    .contains(users[index].id),
-                                              ),
-                                          transitionsBuilder:
-                                              (
-                                                context,
-                                                animation,
-                                                secondaryAnimation,
-                                                child,
-                                              ) {
-                                                return FadeTransition(
-                                                  opacity: animation,
-                                                  child: ScaleTransition(
-                                                    scale:
-                                                        Tween<double>(
-                                                          begin: 0.95,
-                                                          end: 1.0,
-                                                        ).animate(
-                                                          CurvedAnimation(
-                                                            parent: animation,
-                                                            curve: Curves
-                                                                .easeOutCubic,
-                                                          ),
-                                                        ),
-                                                    child: child,
-                                                  ),
-                                                );
-                                              },
-                                          transitionDuration: const Duration(
-                                            milliseconds: 250,
+                              return RepaintBoundary(
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    GestureDetector(
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) => UserProfilePage(
+                                              userId: users[index].id,
+                                              name: name,
+                                              username: username,
+                                              bio: bio,
+                                              profilepic: profilePic,
+                                              isFriend:
+                                                  false, // Already filtered out
+                                              isRequested: requestedUserIds
+                                                  .contains(users[index].id),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: context.dp(10),
+                                          vertical: context.dp(12),
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: colorScheme
+                                              .surfaceContainerHighest
+                                              .withValues(alpha: 0.3),
+                                          borderRadius: BorderRadius.circular(
+                                            context.dp(18),
+                                          ),
+                                          border: Border.all(
+                                            color: colorScheme.onSurface
+                                                .withValues(alpha: 0.05),
                                           ),
                                         ),
-                                      );
-                                    },
-                                    child: Container(
-                                      width: double.infinity,
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: context.dp(10),
-                                        vertical: context.dp(12),
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: colorScheme
-                                            .surfaceContainerHighest
-                                            .withValues(alpha: 0.3),
-                                        borderRadius: BorderRadius.circular(
-                                          context.dp(18),
-                                        ),
-                                        border: Border.all(
-                                          color: colorScheme.onSurface
-                                              .withValues(alpha: 0.05),
-                                        ),
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Hero(
-                                            tag: 'profile_pic_hero_$username',
-                                            child: CircleAvatar(
-                                              radius: context.dp(28),
-                                              backgroundColor: colorScheme
-                                                  .primary
-                                                  .withValues(alpha: 0.1),
-                                              backgroundImage:
-                                                  profilePic.isNotEmpty
-                                                  ? (profilePic.startsWith(
-                                                              'http',
-                                                            )
-                                                            ? ResizeImage(
-                                                                CachedNetworkImageProvider(
-                                                                  profilePic,
-                                                                ),
-                                                                width: 160,
-                                                                height: 160,
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Hero(
+                                              tag:
+                                                  'profile_pic_hero_${users[index].id}',
+                                              child: CircleAvatar(
+                                                radius: context.dp(28),
+                                                backgroundColor: colorScheme
+                                                    .primary
+                                                    .withValues(alpha: 0.1),
+                                                backgroundImage:
+                                                    profilePic.isNotEmpty
+                                                    ? (profilePic.startsWith(
+                                                                'http',
                                                               )
-                                                            : AssetImage(
-                                                                profilePic,
-                                                              ))
-                                                        as ImageProvider
-                                                  : null,
+                                                              ? ResizeImage(
+                                                                  CachedNetworkImageProvider(
+                                                                    profilePic,
+                                                                  ),
+                                                                  width: 160,
+                                                                  height: 160,
+                                                                )
+                                                              : AssetImage(
+                                                                  profilePic,
+                                                                ))
+                                                          as ImageProvider
+                                                    : null,
+                                                onBackgroundImageError:
+                                                    profilePic.isNotEmpty
+                                                    ? (_, _) {}
+                                                    : null,
                                               child: !(profilePic.isNotEmpty)
                                                   ? Icon(
                                                       Icons.person,
@@ -508,6 +489,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                     ),
                                   ),
                                 ],
+                              ),
                               );
                             },
                           );

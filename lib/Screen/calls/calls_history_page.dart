@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -49,6 +50,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
 
   String _activeFilter = 'All'; // 'All' or 'Missed'
   bool _isSelectionMode = false;
+  bool _isProgrammaticPageChange = false;
   final Set<String> _selectedDocIds = {};
   late PageController _pageController;
   late final Stream<QuerySnapshot> _usersStream;
@@ -66,6 +68,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
           .doc(uid)
           .collection('call_history')
           .orderBy('timestamp', descending: true)
+          .limit(150)
           .snapshots();
     }
   }
@@ -181,90 +184,102 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       context: context,
       barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogCtx) => Dialog(
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(context.dp(20)),
           side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
         ),
         backgroundColor: AppColors.modalSurface(isDark),
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const huge.HugeIcon(
-                  icon: huge.HugeIcons.strokeRoundedDelete02,
-                  color: Colors.red,
-                  size: 32,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Clear Call History?',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textMain(isDark),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Are you sure you want to delete all call logs? This action cannot be undone.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: AppColors.textMuted(isDark),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        side: BorderSide(color: colorScheme.outlineVariant),
-                      ),
-                      onPressed: () => Navigator.pop(dialogCtx),
-                      child: Text(
-                        'Cancel',
-                        style: TextStyle(color: colorScheme.onSurface),
-                      ),
-                    ),
+        child: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(context.dp(20)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(context.dp(12)),
+                  decoration: BoxDecoration(
+                    color: colorScheme.error.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                  child: huge.HugeIcon(
+                    icon: huge.HugeIcons.strokeRoundedDelete02,
+                    color: colorScheme.error,
+                    size: context.dp(26),
+                  ),
+                ),
+                SizedBox(height: context.dp(14)),
+                Text(
+                  'Clear Call History?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(18),
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textMain(isDark),
+                  ),
+                ),
+                SizedBox(height: context.dp(8)),
+                Text(
+                  'Are you sure you want to delete all call logs? This action cannot be undone.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(13.5),
+                    color: AppColors.textMuted(isDark),
+                  ),
+                ),
+                SizedBox(height: context.dp(20)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.dp(10),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(context.dp(14)),
+                          ),
+                          side: BorderSide(color: colorScheme.outlineVariant),
+                        ),
+                        onPressed: () => Navigator.pop(dialogCtx),
+                        child: Text(
+                          'Cancel',
+                          style: TextStyle(color: colorScheme.onSurface),
                         ),
                       ),
-                      onPressed: () async {
-                        Navigator.pop(dialogCtx);
-                        await _clearAllHistory();
-                      },
-                      child: const Text(
-                        'Clear All',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    SizedBox(width: context.dp(10)),
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colorScheme.error,
+                          foregroundColor: colorScheme.onError,
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.dp(10),
+                          ),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(context.dp(14)),
+                          ),
+                        ),
+                        onPressed: () async {
+                          Navigator.pop(dialogCtx);
+                          await _clearAllHistory();
+                        },
+                        child: const Text(
+                          'Clear All',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -315,8 +330,11 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       isScrollControlled: true,
       barrierColor: AppColors.modalScrim(isDark),
       backgroundColor: AppColors.modalSurface(isDark),
+      constraints: const BoxConstraints(maxWidth: 600),
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.dp(22)),
+        ),
         side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
       ),
       builder: (sheetContext) {
@@ -328,16 +346,16 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
           builder: (_, scrollController) {
             return Column(
               children: [
-                const SizedBox(height: 12),
+                SizedBox(height: context.dp(10)),
                 Container(
-                  width: 36,
-                  height: 4,
+                  width: context.dp(36),
+                  height: context.dp(4),
                   decoration: BoxDecoration(
                     color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: context.dp(10)),
                 GestureDetector(
                   onTap: () {
                     if (profilePic.isNotEmpty) {
@@ -346,14 +364,14 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                         MaterialPageRoute(
                           builder: (context) => FullScreenProfilePicPage(
                             imageUrl: profilePic,
-                            heroTag: 'modal_profile_$peerName',
+                            heroTag: 'modal_profile_${groupedLog.peerId}',
                           ),
                         ),
                       );
                     }
                   },
                   child: Hero(
-                    tag: 'modal_profile_$peerName',
+                    tag: 'modal_profile_${groupedLog.peerId}',
                     child: CircleAvatar(
                       radius: context.dp(30),
                       backgroundColor: colorScheme.primaryContainer,
@@ -363,6 +381,17 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                               CachedNetworkImageProvider(profilePic),
                               width: 160,
                               height: 160,
+                            )
+                          : null,
+                      onBackgroundImageError:
+                          profilePic.isNotEmpty && profilePic.startsWith('http')
+                          ? (_, _) {}
+                          : null,
+                      child: profilePic.isEmpty
+                          ? Icon(
+                              Icons.person,
+                              size: context.dp(26),
+                              color: colorScheme.onPrimaryContainer,
                             )
                           : null,
                     ),
@@ -475,9 +504,11 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                   color: colorScheme.outlineVariant.withValues(alpha: 0.5),
                 ),
                 Expanded(
-                  child: ListView.builder(
-                    controller: scrollController,
-                    itemCount: groupedLog.docs.length,
+                  child: SafeArea(
+                    top: false,
+                    child: ListView.builder(
+                      controller: scrollController,
+                      itemCount: groupedLog.docs.length,
                     itemBuilder: (context, idx) {
                       final doc = groupedLog.docs[idx];
                       final data = doc.data() as Map<String, dynamic>;
@@ -571,7 +602,8 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                     },
                   ),
                 ),
-              ],
+              ),
+            ],
             );
           },
         );
@@ -581,18 +613,54 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
 
   Widget _buildFilterPills() {
     final colorScheme = Theme.of(context).colorScheme;
-    final isAll = _activeFilter == 'All';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pillTrackColor = colorScheme.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.85 : 0.7,
+    );
+
     return Container(
+      width: context.dp(126),
+      height: context.dp(32),
       padding: EdgeInsets.all(context.dp(3)),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(16),
+        color: pillTrackColor,
+        borderRadius: BorderRadius.circular(context.dp(16)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          _buildFilterPillTab('All', isAll, colorScheme),
-          _buildFilterPillTab('Missed', !isAll, colorScheme),
+          AnimatedBuilder(
+            animation: _pageController,
+            builder: (context, child) {
+              final double page =
+                  (_pageController.hasClients &&
+                      _pageController.position.haveDimensions)
+                  ? (_pageController.page ?? (_activeFilter == 'All' ? 0.0 : 1.0))
+                  : (_activeFilter == 'All' ? 0.0 : 1.0);
+              final double alignX = (-1.0 + page * 2.0).clamp(-1.0, 1.0);
+              return Align(alignment: Alignment(alignX, 0), child: child);
+            },
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1.0,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: colorScheme.primary,
+                  borderRadius: BorderRadius.circular(context.dp(13)),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              _buildFilterPillTab('All', _activeFilter == 'All', colorScheme),
+              _buildFilterPillTab(
+                'Missed',
+                _activeFilter == 'Missed',
+                colorScheme,
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -603,39 +671,28 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
     bool isSelected,
     ColorScheme colorScheme,
   ) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _setFilter(label),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.fastOutSlowIn,
-        padding: EdgeInsets.symmetric(
-          horizontal: context.dp(12),
-          vertical: context.dp(5),
-        ),
-        decoration: BoxDecoration(
-          color: isSelected ? colorScheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(13),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: colorScheme.primary.withValues(alpha: 0.25),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          textScaler: context.clampedTextScaler(maxScale: 1.15),
-          style: TextStyle(
-            color: isSelected
-                ? colorScheme.onPrimary
-                : colorScheme.onSurfaceVariant,
-            fontSize: context.sp(12),
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _setFilter(label),
+        child: Center(
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            style: TextStyle(
+              color: isSelected
+                  ? colorScheme.onPrimary
+                  : colorScheme.onSurfaceVariant,
+              fontSize: context.sp(11.5),
+              height: 1.15,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: context.clampedTextScaler(maxScale: 1.1),
+            ),
           ),
         ),
       ),
@@ -643,18 +700,27 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
   }
 
   void _setFilter(String label) {
-    if (_activeFilter != label) {
-      int page = label == 'All' ? 0 : 1;
-      if (_pageController.hasClients) {
-        _pageController.animateToPage(
-          page,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.fastOutSlowIn,
-        );
-      }
-      setState(() {
-        _activeFilter = label;
-      });
+    if (_activeFilter == label) return;
+    HapticFeedback.selectionClick();
+    final page = label == 'All' ? 0 : 1;
+    setState(() {
+      _activeFilter = label;
+      _isProgrammaticPageChange = true;
+    });
+    if (_pageController.hasClients) {
+      _pageController
+          .animateToPage(
+            page,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (mounted) {
+              _isProgrammaticPageChange = false;
+            }
+          });
+    } else {
+      _isProgrammaticPageChange = false;
     }
   }
 
@@ -866,11 +932,18 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
               appBar: _buildAppBar(context, allFilteredDocIdsForAppBar),
               body: PageView(
                 controller: _pageController,
+                allowImplicitScrolling: false,
                 physics: kIsWeb
                     ? const NeverScrollableScrollPhysics()
                     : const BouncingScrollPhysics(),
                 onPageChanged: (index) {
                   final newFilter = index == 0 ? 'All' : 'Missed';
+                  if (_isProgrammaticPageChange) {
+                    if (_activeFilter == newFilter) {
+                      _isProgrammaticPageChange = false;
+                    }
+                    return;
+                  }
                   if (_activeFilter != newFilter) {
                     setState(() {
                       _activeFilter = newFilter;
@@ -878,8 +951,12 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                   }
                 },
                 children: [
-                  _buildCallList(docs, 'All', userMap, colorScheme),
-                  _buildCallList(docs, 'Missed', userMap, colorScheme),
+                  RepaintBoundary(
+                    child: _buildCallList(docs, 'All', userMap, colorScheme),
+                  ),
+                  RepaintBoundary(
+                    child: _buildCallList(docs, 'Missed', userMap, colorScheme),
+                  ),
                 ],
               ),
             );
@@ -906,26 +983,30 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
 
     if (filteredDocs.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            huge.HugeIcon(
-              icon: huge.HugeIcons.strokeRoundedCall02,
-              size: 64,
-              color: colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              filterType == 'Missed'
-                  ? 'No missed calls'
-                  : 'No call history yet',
-              style: TextStyle(
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
+        child: Padding(
+          padding: EdgeInsets.all(context.dp(24)),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedCall02,
+                size: context.dp(52),
+                color: colorScheme.outline,
               ),
-            ),
-          ],
+              SizedBox(height: context.dp(12)),
+              Text(
+                filterType == 'Missed'
+                    ? 'No missed calls'
+                    : 'No call history yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: colorScheme.onSurface.withValues(alpha: 0.6),
+                  fontSize: context.sp(15),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -973,9 +1054,12 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       listItems.addAll(dateGroups[dateLabel]!);
     }
 
-    return ListView.builder(
-      key: ValueKey('list_$filterType'),
-      scrollCacheExtent: const ScrollCacheExtent.pixels(500),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: ListView.builder(
+          key: ValueKey('list_$filterType'),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(300),
       physics: kIsWeb
           ? const ClampingScrollPhysics(
               parent: RangeMaintainingScrollPhysics(),
@@ -1149,7 +1233,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                           MaterialPageRoute(
                             builder: (context) => FullScreenProfilePicPage(
                               imageUrl: profilePic,
-                              heroTag: 'call_profile_pic_$peerId',
+                              heroTag: 'call_profile_pic_${peerId}_$index',
                             ),
                           ),
                         );
@@ -1165,6 +1249,10 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                               width: 160,
                               height: 160,
                             )
+                          : null,
+                      onBackgroundImageError:
+                          profilePic.isNotEmpty && profilePic.startsWith('http')
+                          ? (_, _) {}
                           : null,
                       child: profilePic.isEmpty
                           ? Icon(
@@ -1250,6 +1338,8 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
           ),
         );
       },
+        ),
+      ),
     );
   }
 }

@@ -15,6 +15,8 @@ import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:provider/provider.dart';
+import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:cuqter/Screen/home/notification_screen.dart';
 import 'package:cuqter/Screen/home/search_screen.dart';
@@ -324,34 +326,46 @@ class _HomepageState extends State<Homepage>
       barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(context.dp(20)),
           side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
         ),
         title: Text(
           'Delete conversations?',
           style: TextStyle(
+            fontSize: context.sp(17),
             fontWeight: FontWeight.bold,
             color: AppColors.textMain(isDark),
           ),
         ),
-        content: Text(
-          'Are you sure you want to delete the selected ${_selectedUserIds.length} chat(s) and all their messages? This action cannot be undone.',
-          style: TextStyle(color: AppColors.textMuted(isDark)),
+        content: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: SingleChildScrollView(
+            child: Text(
+              'Are you sure you want to delete the selected ${_selectedUserIds.length} chat(s) and all their messages? This action cannot be undone.',
+              style: TextStyle(
+                fontSize: context.sp(13.5),
+                color: AppColors.textMuted(isDark),
+              ),
+            ),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-            ),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
+              backgroundColor: AppColors.errorFailed,
+              foregroundColor: Colors.white,
+              elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(context.dp(12)),
               ),
             ),
             onPressed: () async {
@@ -584,6 +598,9 @@ class _HomepageState extends State<Homepage>
     super.build(context);
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final statusInNavigation = context.select<ThemeProvider, bool>(
+      (provider) => provider.statusInNavigation,
+    );
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
@@ -816,7 +833,7 @@ class _HomepageState extends State<Homepage>
 
             SizedBox(height: context.dp(8)),
 
-            if (!widget.isDesktop) ...[
+            if (!widget.isDesktop && !statusInNavigation) ...[
               // Status List
               _buildStatusList(context),
 
@@ -1566,7 +1583,7 @@ class _HomepageState extends State<Homepage>
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return SizedBox(
-                height: context.dp(74),
+                height: context.dp(86),
                 child: const Center(child: CircularProgressIndicator()),
               );
             }
@@ -1607,7 +1624,7 @@ class _HomepageState extends State<Homepage>
             }
 
             return SizedBox(
-              height: context.dp(76),
+              height: context.dp(88),
               child: ListView.builder(
                 padding: EdgeInsets.symmetric(horizontal: context.dp(16)),
                 scrollDirection: Axis.horizontal,
@@ -1664,7 +1681,7 @@ class _HomepageState extends State<Homepage>
       child: Padding(
         padding: EdgeInsets.only(right: context.dp(12)),
         child: SizedBox(
-          width: context.dp(56),
+          width: context.dp(64),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1682,7 +1699,7 @@ class _HomepageState extends State<Homepage>
                       ),
                     ),
                     child: CircleAvatar(
-                      radius: context.dp(22),
+                      radius: context.dp(26),
                       backgroundColor: colorScheme.surfaceContainerHighest,
                       backgroundImage: profilePic.isNotEmpty
                           ? (profilePic.startsWith('http')
@@ -1700,7 +1717,7 @@ class _HomepageState extends State<Homepage>
                           ? Icon(
                               Icons.person,
                               color: Colors.grey,
-                              size: context.dp(20),
+                              size: context.dp(23),
                             )
                           : null,
                     ),
@@ -1722,7 +1739,7 @@ class _HomepageState extends State<Homepage>
                           padding: const EdgeInsets.all(2.0),
                           child: Icon(
                             Icons.add,
-                            size: context.dp(14),
+                            size: context.dp(15),
                             color: colorScheme.onPrimary,
                           ),
                         ),
@@ -1730,7 +1747,7 @@ class _HomepageState extends State<Homepage>
                     ),
                 ],
               ),
-              SizedBox(height: context.dp(3)),
+              SizedBox(height: context.dp(4)),
               Text(
                 'My status',
                 maxLines: 1,
@@ -1738,7 +1755,7 @@ class _HomepageState extends State<Homepage>
                 textAlign: TextAlign.center,
                 textScaler: context.clampedTextScaler(maxScale: 1.15),
                 style: TextStyle(
-                  fontSize: context.sp(11),
+                  fontSize: context.sp(11.5),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMain(
                     Theme.of(context).brightness == Brightness.dark,
@@ -1785,7 +1802,7 @@ class _HomepageState extends State<Homepage>
       child: Padding(
         padding: EdgeInsets.only(right: context.dp(12)),
         child: SizedBox(
-          width: context.dp(56),
+          width: context.dp(64),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -1796,7 +1813,7 @@ class _HomepageState extends State<Homepage>
                   border: Border.all(color: ringColor, width: 2),
                 ),
                 child: CircleAvatar(
-                  radius: context.dp(22),
+                  radius: context.dp(26),
                   backgroundImage: latestStatus.profilePic.isNotEmpty
                       ? (latestStatus.profilePic.startsWith('http')
                                 ? ResizeImage(
@@ -1813,12 +1830,12 @@ class _HomepageState extends State<Homepage>
                       ? Icon(
                           Icons.person,
                           color: Colors.grey,
-                          size: context.dp(20),
+                          size: context.dp(23),
                         )
                       : null,
                 ),
               ),
-              SizedBox(height: context.dp(3)),
+              SizedBox(height: context.dp(4)),
               Text(
                 latestStatus.username,
                 maxLines: 1,
@@ -1826,7 +1843,7 @@ class _HomepageState extends State<Homepage>
                 textAlign: TextAlign.center,
                 textScaler: context.clampedTextScaler(maxScale: 1.15),
                 style: TextStyle(
-                  fontSize: context.sp(11),
+                  fontSize: context.sp(11.5),
                   fontWeight: FontWeight.w500,
                   color: AppColors.textMain(
                     Theme.of(context).brightness == Brightness.dark,

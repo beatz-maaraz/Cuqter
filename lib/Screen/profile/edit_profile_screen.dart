@@ -186,7 +186,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         !isUsernameChanged &&
         !isBioChanged &&
         !isPhotoChanged) {
-      _showSnackBar('No changes to save.');
+      _showSnackBar('No changes to save.', type: SnackBarType.info);
       Navigator.pop(context, false);
       return;
     }
@@ -297,8 +297,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
-  void _showSnackBar(String message, {bool isError = false}) {
-    showCustomSnackBar(context, message, isError: isError);
+  void _showSnackBar(
+    String message, {
+    bool isError = false,
+    SnackBarType? type,
+  }) {
+    showCustomSnackBar(context, message, isError: isError, type: type);
   }
 
   void _removeProfilePicture() {
@@ -306,7 +310,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       _selectedProfilePic = '';
       _currentCloudinaryPublicId = null;
     });
-    _showSnackBar('Photo removed from preview. Tap Save Changes to apply.');
+    _showSnackBar(
+      'Photo removed from preview. Tap Save Changes to apply.',
+      type: SnackBarType.info,
+    );
   }
 
   Future<void> _pickAndUploadCustomImage(
@@ -501,19 +508,41 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   Future<bool> _confirmDiscardChanges() async {
     if (!_hasUnsavedChanges) return true;
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final shouldDiscard = await showDialog<bool>(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: colorScheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          'Discard changes?',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
         ),
-        content: Text(
-          'You have unsaved profile edits. Leaving now will discard them.',
-          style: TextStyle(color: colorScheme.onSurfaceVariant),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(20)),
+          side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+        ),
+        title: Text(
+          'Discard changes?',
+          style: TextStyle(
+            fontSize: context.sp(17),
+            fontWeight: FontWeight.w800,
+            color: AppColors.textMain(isDark),
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: SingleChildScrollView(
+            child: Text(
+              'You have unsaved profile edits. Leaving now will discard them.',
+              style: TextStyle(
+                fontSize: context.sp(13.5),
+                color: AppColors.textMuted(isDark),
+              ),
+            ),
+          ),
         ),
         actions: [
           TextButton(

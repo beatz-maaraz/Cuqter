@@ -16,22 +16,23 @@ class AIChatScreen extends StatefulWidget {
 class _AIChatScreenState extends State<AIChatScreen> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  ChatProvider? _chatProvider;
 
   @override
   void initState() {
     super.initState();
     // Listen to changes in the provider to scroll to bottom
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final chatProvider = Provider.of<ChatProvider>(context, listen: false);
-      chatProvider.addListener(_scrollToBottom);
+      if (!mounted) return;
+      _chatProvider = Provider.of<ChatProvider>(context, listen: false);
+      _chatProvider?.addListener(_scrollToBottom);
     });
   }
 
   @override
   void dispose() {
-    // Remove listener when screen is disposed to avoid memory leaks
-    final chatProvider = Provider.of<ChatProvider>(context, listen: false);
-    chatProvider.removeListener(_scrollToBottom);
+    // Remove listener via cached reference (context lookup inside dispose is unsafe)
+    _chatProvider?.removeListener(_scrollToBottom);
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();

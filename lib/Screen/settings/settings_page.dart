@@ -46,10 +46,12 @@ class _SettingsPageState extends State<SettingsPage> {
   String? _cloudinaryPublicId;
   final bool _isLoading = false;
   int _selectedSettingIndex = 4; // Default to Appearance
+  late final Future<PackageInfo> _packageInfoFuture;
 
   @override
   void initState() {
     super.initState();
+    _packageInfoFuture = PackageInfo.fromPlatform();
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       _name = user.displayName ?? 'User';
@@ -300,7 +302,7 @@ class _SettingsPageState extends State<SettingsPage> {
         SizedBox(height: context.dp(14)),
         Center(
           child: FutureBuilder<PackageInfo>(
-            future: PackageInfo.fromPlatform(),
+            future: _packageInfoFuture,
             builder: (context, snapshot) {
               final version = (snapshot.hasData && snapshot.data != null)
                   ? snapshot.data!.version

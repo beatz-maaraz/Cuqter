@@ -189,7 +189,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
           },
         );
       },
-    );
+    ).whenComplete(pinController.dispose);
   }
 
   @override

@@ -1,6 +1,5 @@
 import 'dart:io';
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:camera/camera.dart';
@@ -427,67 +426,64 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
       top: 0,
       left: 0,
       right: 0,
-      child: ClipRRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            padding: EdgeInsets.only(
-              top: MediaQuery.of(context).padding.top + 8,
-              bottom: 12,
-              left: 16,
-              right: 16,
-            ),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.3),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                ValueListenableBuilder<bool>(
-                  valueListenable: _isRecordingNotifier,
-                  builder: (context, isRec, _) {
-                    if (isRec) {
-                      return ValueListenableBuilder<int>(
-                        valueListenable: _recordDurationNotifier,
-                        builder: (context, duration, _) {
-                          return Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: const BoxDecoration(
-                                  color: Colors.red,
-                                  shape: BoxShape.circle,
-                                ),
+      child: RepaintBoundary(
+        child: Container(
+          padding: EdgeInsets.only(
+            top: MediaQuery.of(context).padding.top + 8,
+            bottom: 12,
+            left: 16,
+            right: 16,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.58),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              ValueListenableBuilder<bool>(
+                valueListenable: _isRecordingNotifier,
+                builder: (context, isRec, _) {
+                  if (isRec) {
+                    return ValueListenableBuilder<int>(
+                      valueListenable: _recordDurationNotifier,
+                      builder: (context, duration, _) {
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: Colors.red,
+                                shape: BoxShape.circle,
                               ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _formatDuration(duration),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _formatDuration(duration),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
                               ),
-                            ],
-                          );
-                        },
-                      );
-                    }
-                    return const SizedBox(height: 24);
-                  },
-                ),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  }
+                  return const SizedBox(height: 24);
+                },
+              ),
 
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: IconButton(
-                    icon: _getFlashIcon(),
-                    onPressed: _toggleFlash,
-                  ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  icon: _getFlashIcon(),
+                  onPressed: _toggleFlash,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -549,20 +545,18 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
                   ),
 
                   // Control Bar
-                  ClipRRect(
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                      child: Container(
-                        padding: const EdgeInsets.only(
-                          bottom: 40,
-                          top: 20,
-                          left: 30,
-                          right: 30,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
-                        ),
-                        child: Row(
+                  RepaintBoundary(
+                    child: Container(
+                      padding: const EdgeInsets.only(
+                        bottom: 40,
+                        top: 20,
+                        left: 30,
+                        right: 30,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.62),
+                      ),
+                      child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             // Gallery Button
@@ -693,7 +687,6 @@ class _CustomCameraScreenState extends State<CustomCameraScreen>
                         ),
                       ),
                     ),
-                  ),
                 ],
               );
             },

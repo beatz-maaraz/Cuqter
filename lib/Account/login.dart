@@ -5,10 +5,12 @@ import 'package:cuqter/services/session_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cuqter/utils/picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:cuqter/widgets/google_logo_icon.dart';
 import 'package:cuqter/Screen/home/navigation_screen.dart';
 import 'package:cuqter/Screen/home/desktop_navigation_screen.dart';
 import 'package:cuqter/responsive/responsive_layout.dart';
+import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 
 class Loginpage extends StatefulWidget {
@@ -24,6 +26,13 @@ class _LoginpageState extends State<Loginpage> {
   TextEditingController passwordController = TextEditingController();
   bool isPasswordVisible = false;
   bool _isLoading = false;
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
 
   void loginuser() async {
     final String emailOrUsername = emailController.text.trim();
@@ -104,52 +113,44 @@ class _LoginpageState extends State<Loginpage> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final textPrimary = AppColors.textMain(isDark);
+    final textSecondary = AppColors.textMuted(isDark);
+    final borderColor = AppColors.dividerColor(isDark);
+    final fieldFill = AppColors.elevatedSurface(isDark);
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          // Background Gradient
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: isDark
-                    ? const LinearGradient(
-                        colors: [
-                          Color(0xFF0F172A), // Soft dark slate
-                          Color(0xFF1E293B),
-                          Color(0xFF0F172A),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      )
-                    : const LinearGradient(
-                        colors: [
-                          Color(0xFFF8FAFC), // Soft slate light
-                          Color(0xFFE2E8F0),
-                          Color(0xFFF1F5F9),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-              ),
-            ),
-          ),
-
-          // Main Content
-          Center(
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(
-                context,
-              ).copyWith(scrollbars: false),
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: EdgeInsets.symmetric(
-                  horizontal: context.dp(16),
-                  vertical: context.dp(20),
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: context.clampedTextScaler(),
+      ),
+      child: Scaffold(
+        backgroundColor: AppColors.primaryBg(isDark),
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, viewportConstraints) {
+              return ScrollConfiguration(
+                behavior: ScrollConfiguration.of(
+                  context,
+                ).copyWith(scrollbars: false),
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.dp(16),
+                    vertical: context.dp(20),
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: (viewportConstraints.maxHeight -
+                              context.dp(40))
+                          .clamp(0.0, double.infinity),
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 400),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -158,8 +159,9 @@ class _LoginpageState extends State<Loginpage> {
                       Container(
                         padding: EdgeInsets.all(context.dp(10)),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0057C3).withValues(alpha: 0.1),
+                          color: fieldFill,
                           shape: BoxShape.circle,
+                          border: Border.all(color: borderColor, width: 1.2),
                         ),
                         child: Image.asset(
                           'assets/icon/icon.png',
@@ -168,24 +170,19 @@ class _LoginpageState extends State<Loginpage> {
                           filterQuality: FilterQuality.high,
                           errorBuilder: (context, error, stackTrace) => Icon(
                             Icons.chat_bubble_rounded,
-                            size: context.dp(36),
-                            color: const Color(0xFF0057C3),
+                            size: context.dp(34),
+                            color: colorScheme.primary,
                           ),
                         ),
                       ),
                       SizedBox(height: context.dp(10)),
-                      ShaderMask(
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [Color(0xFF0057C3), Color(0xFF883CA6)],
-                        ).createShader(bounds),
-                        child: Text(
-                          'Cuqter',
-                          style: TextStyle(
-                            fontSize: context.sp(28),
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: -0.5,
-                          ),
+                      Text(
+                        'Cuqter',
+                        style: TextStyle(
+                          fontSize: context.sp(28),
+                          fontWeight: FontWeight.w800,
+                          color: textPrimary,
+                          letterSpacing: -0.5,
                         ),
                       ),
                       SizedBox(height: context.dp(4)),
@@ -195,97 +192,123 @@ class _LoginpageState extends State<Loginpage> {
                         style: TextStyle(
                           fontSize: context.sp(13.5),
                           fontWeight: FontWeight.w500,
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF424754),
+                          color: textSecondary,
                         ),
                       ),
                       SizedBox(height: context.dp(20)),
 
-                      // Glassmorphic Card
-                      Container(
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.black.withValues(alpha: 0.5)
-                              : Colors.white.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(context.dp(24)),
-                          border: Border.all(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.1)
-                                : Colors.white.withValues(alpha: 0.7),
-                            width: 1.5,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(
-                                0xFF0057C3,
-                              ).withValues(alpha: 0.12),
-                              blurRadius: 25,
-                              offset: const Offset(0, 10),
+                      // Monochrome Card
+                      RepaintBoundary(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceCard(isDark),
+                            borderRadius: BorderRadius.circular(context.dp(22)),
+                            border: Border.all(
+                              color: borderColor,
+                              width: 1.2,
                             ),
-                          ],
-                        ),
-                        padding: EdgeInsets.all(context.dp(20)),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Email Label
-                            const Text(
-                              'EMAIL OR USERNAME',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.1,
-                                color: Color(0xFF424754),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? 0.45 : 0.07,
+                                ),
+                                blurRadius: 20,
+                                offset: const Offset(0, 8),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            TextField(
-                              controller: emailController,
+                            ],
+                          ),
+                          padding: EdgeInsets.all(context.dp(20)),
+                          child: AutofillGroup(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Email Label
+                                Text(
+                                  'EMAIL OR USERNAME',
+                                  style: TextStyle(
+                                    fontSize: context.sp(10.5),
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.1,
+                                    color: textSecondary,
+                                  ),
+                                ),
+                                SizedBox(height: context.dp(6)),
+                                TextField(
+                                  controller: emailController,
+                                  textInputAction: TextInputAction.next,
+                                  keyboardType: TextInputType.emailAddress,
+                                  autofillHints: const [
+                                    AutofillHints.username,
+                                    AutofillHints.email,
+                                  ],
                               style: TextStyle(
-                                color: isDark ? Colors.white : Colors.black,
+                                color: textPrimary,
+                                fontSize: context.sp(14.5),
                               ),
                               decoration: InputDecoration(
-                                prefixIcon: const Icon(
+                                prefixIcon: Icon(
                                   Icons.mail_outline_rounded,
-                                  color: Color(0xFF727786),
+                                  size: context.dp(20),
+                                  color: textSecondary,
+                                ),
+                                prefixIconConstraints: BoxConstraints(
+                                  minWidth: context.dp(42),
+                                  minHeight: context.dp(40),
                                 ),
                                 hintText: "hello@example.com",
                                 hintStyle: TextStyle(
-                                  color: isDark
-                                      ? Colors.white38
-                                      : Colors.grey.shade400,
+                                  fontSize: context.sp(14),
+                                  color: textSecondary.withValues(alpha: 0.65),
                                 ),
                                 filled: true,
-                                fillColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.05)
-                                    : const Color(0xFFF3F3F6),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 16,
+                                fillColor: fieldFill,
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: context.dp(16),
+                                  vertical: context.dp(13),
                                 ),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide.none,
+                                  borderRadius: BorderRadius.circular(
+                                    context.dp(24),
+                                  ),
+                                  borderSide: BorderSide(color: borderColor),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    context.dp(24),
+                                  ),
+                                  borderSide: BorderSide(color: borderColor),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    context.dp(24),
+                                  ),
+                                  borderSide: BorderSide(
+                                    color: colorScheme.primary,
+                                    width: 1.4,
+                                  ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 20),
+                            SizedBox(height: context.dp(16)),
 
                             // Password Row Label + Forgot
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text(
-                                  'PASSWORD',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.1,
-                                    color: Color(0xFF424754),
+                                Flexible(
+                                  child: Text(
+                                    'PASSWORD',
+                                    style: TextStyle(
+                                      fontSize: context.sp(10.5),
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.1,
+                                      color: textSecondary,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
                                   onTap: () {
                                     Navigator.push(
                                       context,
@@ -295,35 +318,58 @@ class _LoginpageState extends State<Loginpage> {
                                       ),
                                     );
                                   },
-                                  child: const Text(
-                                    'Forgot?',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF0057C3),
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: context.dp(4),
+                                      vertical: context.dp(2),
+                                    ),
+                                    child: Text(
+                                      'Forgot?',
+                                      style: TextStyle(
+                                        fontSize: context.sp(12),
+                                        fontWeight: FontWeight.w700,
+                                        color: textPrimary,
+                                        decoration: TextDecoration.underline,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
+                            SizedBox(height: context.dp(6)),
                             TextField(
                               controller: passwordController,
                               obscureText: !isPasswordVisible,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.password],
+                              onSubmitted: (_) {
+                                if (!_isLoading) loginuser();
+                              },
                               style: TextStyle(
-                                color: isDark ? Colors.white : Colors.black,
+                                color: textPrimary,
+                                fontSize: context.sp(14.5),
                               ),
                               decoration: InputDecoration(
-                                prefixIcon: const Icon(
+                                prefixIcon: Icon(
                                   Icons.lock_outline_rounded,
-                                  color: Color(0xFF727786),
+                                  size: context.dp(20),
+                                  color: textSecondary,
+                                ),
+                                prefixIconConstraints: BoxConstraints(
+                                  minWidth: context.dp(42),
+                                  minHeight: context.dp(40),
+                                ),
+                                suffixIconConstraints: BoxConstraints(
+                                  minWidth: context.dp(42),
+                                  minHeight: context.dp(40),
                                 ),
                                 suffixIcon: IconButton(
                                   icon: Icon(
                                     isPasswordVisible
                                         ? Icons.visibility_rounded
                                         : Icons.visibility_off_rounded,
-                                    color: const Color(0xFF727786),
+                                    size: context.dp(20),
+                                    color: textSecondary,
                                   ),
                                   onPressed: () {
                                     setState(() {
@@ -333,79 +379,80 @@ class _LoginpageState extends State<Loginpage> {
                                 ),
                                 hintText: "••••••••",
                                 hintStyle: TextStyle(
-                                  color: isDark
-                                      ? Colors.white38
-                                      : Colors.grey.shade400,
+                                  fontSize: context.sp(14),
+                                  color: textSecondary.withValues(alpha: 0.65),
                                 ),
                                 filled: true,
-                                fillColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.05)
-                                    : const Color(0xFFF3F3F6),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 16,
+                                fillColor: fieldFill,
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: context.dp(16),
+                                  vertical: context.dp(13),
                                 ),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(30),
-                                  borderSide: BorderSide.none,
+                                  borderRadius: BorderRadius.circular(
+                                    context.dp(24),
+                                  ),
+                                  borderSide: BorderSide(color: borderColor),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    context.dp(24),
+                                  ),
+                                  borderSide: BorderSide(color: borderColor),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    context.dp(24),
+                                  ),
+                                  borderSide: BorderSide(
+                                    color: colorScheme.primary,
+                                    width: 1.4,
+                                  ),
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            SizedBox(height: context.dp(20)),
 
-                            // Login Gradient Action Button
+                            // Login Primary Monochrome Action Button
                             SizedBox(
                               width: double.infinity,
-                              height: 52,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(30),
-                                  gradient: const LinearGradient(
-                                    colors: [
-                                      Color(0xFF0057C3),
-                                      Color(0xFF883CA6),
-                                    ],
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(
-                                        0xFF0057C3,
-                                      ).withValues(alpha: 0.35),
-                                      blurRadius: 18,
-                                      offset: const Offset(0, 8),
+                              height: context.dp(48),
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: colorScheme.primary,
+                                  foregroundColor: colorScheme.onPrimary,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      context.dp(24),
                                     ),
-                                  ],
+                                  ),
                                 ),
-                                child: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(30),
-                                    ),
-                                  ),
-                                  onPressed: _isLoading ? null : loginuser,
-                                  child: _isLoading
-                                      ? const SizedBox(
-                                          width: 24,
-                                          height: 24,
-                                          child: CircularProgressIndicator(
-                                            color: Colors.white,
-                                            strokeWidth: 2.5,
-                                          ),
-                                        )
-                                      : const Text(
-                                          'Login',
-                                          style: TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
+                                onPressed: _isLoading
+                                    ? null
+                                    : () {
+                                        HapticFeedback.selectionClick();
+                                        loginuser();
+                                      },
+                                child: _isLoading
+                                    ? SizedBox(
+                                        width: context.dp(20),
+                                        height: context.dp(20),
+                                        child: CircularProgressIndicator(
+                                          color: colorScheme.onPrimary,
+                                          strokeWidth: 2.2,
                                         ),
-                                ),
+                                      )
+                                    : Text(
+                                        'Login',
+                                        style: TextStyle(
+                                          fontSize: context.sp(16),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            SizedBox(height: context.dp(20)),
 
                             // Social Divider
                             Row(
@@ -413,63 +460,69 @@ class _LoginpageState extends State<Loginpage> {
                                 Expanded(
                                   child: Container(
                                     height: 1,
-                                    color: isDark
-                                        ? Colors.white12
-                                        : Colors.black12,
+                                    color: borderColor,
                                   ),
                                 ),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(horizontal: 12),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: context.dp(12),
+                                  ),
                                   child: Text(
                                     'OR CONTINUE WITH',
                                     style: TextStyle(
-                                      fontSize: 10,
+                                      fontSize: context.sp(10),
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 1.2,
-                                      color: Color(0xFF727786),
+                                      color: textSecondary,
                                     ),
                                   ),
                                 ),
                                 Expanded(
                                   child: Container(
                                     height: 1,
-                                    color: isDark
-                                        ? Colors.white12
-                                        : Colors.black12,
+                                    color: borderColor,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 20),
+                            SizedBox(height: context.dp(16)),
 
                             // Full-width Google Sign-In Button
                             SizedBox(
                               width: double.infinity,
-                              height: 50,
+                              height: context.dp(46),
                               child: OutlinedButton(
                                 style: OutlinedButton.styleFrom(
+                                  foregroundColor: textPrimary,
+                                  backgroundColor: AppColors.primaryBg(isDark),
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(30),
+                                    borderRadius: BorderRadius.circular(
+                                      context.dp(24),
+                                    ),
                                   ),
                                   side: BorderSide(
-                                    color: isDark
-                                        ? Colors.white24
-                                        : Colors.grey.shade300,
+                                    color: borderColor,
+                                    width: 1.2,
                                   ),
                                 ),
-                                onPressed: _isLoading ? null : loginWithGoogle,
-                                child: const Row(
+                                onPressed: _isLoading
+                                    ? null
+                                    : () {
+                                        HapticFeedback.selectionClick();
+                                        loginWithGoogle();
+                                      },
+                                child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    GoogleLogoIcon(size: 20),
-                                    SizedBox(width: 10),
+                                    GoogleLogoIcon(size: context.dp(18)),
+                                    SizedBox(width: context.dp(10)),
                                     Flexible(
                                       child: Text(
                                         'Continue with Google',
                                         style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: context.sp(14.5),
                                         ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -478,7 +531,9 @@ class _LoginpageState extends State<Loginpage> {
                                 ),
                               ),
                             ),
-                          ],
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                       SizedBox(height: context.dp(20)),
@@ -491,14 +546,13 @@ class _LoginpageState extends State<Loginpage> {
                           Text(
                             "Don't have an account? ",
                             style: TextStyle(
-                              color: isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF424754),
+                              color: textSecondary,
                               fontSize: context.sp(13.5),
                               fontWeight: FontWeight.w500,
                             ),
                           ),
                           GestureDetector(
+                            behavior: HitTestBehavior.opaque,
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -507,12 +561,19 @@ class _LoginpageState extends State<Loginpage> {
                                 ),
                               );
                             },
-                            child: Text(
-                              "Sign Up",
-                              style: TextStyle(
-                                color: const Color(0xFF0057C3),
-                                fontWeight: FontWeight.bold,
-                                fontSize: context.sp(13.5),
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.dp(4),
+                                vertical: context.dp(4),
+                              ),
+                              child: Text(
+                                "Sign Up",
+                                style: TextStyle(
+                                  color: textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  decoration: TextDecoration.underline,
+                                  fontSize: context.sp(13.5),
+                                ),
                               ),
                             ),
                           ),
@@ -524,7 +585,10 @@ class _LoginpageState extends State<Loginpage> {
               ),
             ),
           ),
-        ],
+        );
+            },
+          ),
+        ),
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cuqter/utils/colors.dart';
@@ -5,6 +6,9 @@ import 'package:cuqter/utils/colors.dart';
 class ThemeProvider extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
   Color _primaryColor = AppColors.accentMonochromeLight;
+  bool _statusInNavigation = false;
+  SharedPreferences? _prefs;
+  int _persistGen = 0;
 
   ThemeProvider() {
     _loadTheme();
@@ -12,12 +16,46 @@ class ThemeProvider extends ChangeNotifier {
 
   ThemeMode get themeMode => _themeMode;
   Color get primaryColor => _primaryColor;
+  bool get statusInNavigation => _statusInNavigation;
 
   bool get isDarkMode => _themeMode == ThemeMode.dark;
 
+  Future<SharedPreferences> _getPrefs() async =>
+      _prefs ??= await SharedPreferences.getInstance();
+
+  void _schedulePersistInt(String key, int value) {
+    final gen = ++_persistGen;
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 340), () async {
+        if (gen != _persistGen) return;
+        try {
+          final prefs = await _getPrefs();
+          await prefs.setInt(key, value);
+        } catch (_) {}
+      }),
+    );
+  }
+
+  void _schedulePersistBool(String key, bool value) {
+    final gen = ++_persistGen;
+    unawaited(
+      Future<void>.delayed(const Duration(milliseconds: 340), () async {
+        if (gen != _persistGen) return;
+        try {
+          final prefs = await _getPrefs();
+          await prefs.setBool(key, value);
+        } catch (_) {}
+      }),
+    );
+  }
+
   Future<void> _loadTheme() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await _getPrefs();
+      final prevMode = _themeMode;
+      final prevColor = _primaryColor;
+      final prevStatusInNav = _statusInNavigation;
+
       final themeIndex = prefs.getInt('theme_mode');
       if (themeIndex != null &&
           themeIndex >= 0 &&
@@ -31,36 +69,44 @@ class ThemeProvider extends ChangeNotifier {
         _primaryColor = Color(colorHex);
       }
 
-      notifyListeners();
+      final statusInNav = prefs.getBool('status_in_navigation');
+      if (statusInNav != null) {
+        _statusInNavigation = statusInNav;
+      }
+
+      if (_themeMode != prevMode ||
+          _primaryColor != prevColor ||
+          _statusInNavigation != prevStatusInNav) {
+        notifyListeners();
+      }
     } catch (e) {
       // SharedPreferences might fail to initialize in some environments, ignore gracefully
     }
   }
 
-  Future<void> toggleTheme(bool isOn) async {
-    _themeMode = isOn ? ThemeMode.dark : ThemeMode.light;
+  Future<void> setStatusInNavigation(bool value) async {
+    if (_statusInNavigation == value) return;
+    _statusInNavigation = value;
     notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('theme_mode', _themeMode.index);
-    } catch (_) {}
+    _schedulePersistBool('status_in_navigation', value);
+  }
+
+  Future<void> toggleTheme(bool isOn) async {
+    final nextMode = isOn ? ThemeMode.dark : ThemeMode.light;
+    await setThemeMode(nextMode);
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
+    if (_themeMode == mode) return;
     _themeMode = mode;
     notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('theme_mode', _themeMode.index);
-    } catch (_) {}
+    _schedulePersistInt('theme_mode', mode.index);
   }
 
   Future<void> updatePrimaryColor(Color color) async {
+    if (_primaryColor == color) return;
     _primaryColor = color;
     notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('theme_primary_color', color.toARGB32());
-    } catch (_) {}
+    _schedulePersistInt('theme_primary_color', color.toARGB32());
   }
 }
