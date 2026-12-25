@@ -21,6 +21,7 @@ import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
+import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -441,8 +442,13 @@ class _SettingsPageState extends State<SettingsPage> {
       child: Container(
         padding: EdgeInsets.all(context.dp(14)),
         decoration: BoxDecoration(
-          color: colorScheme.onSurface.withValues(alpha: 0.05),
+          color: colorScheme.surfaceContainer,
           borderRadius: BorderRadius.circular(context.dp(18)),
+          border: Border.all(
+            color: AppColors.dividerColor(
+              Theme.of(context).brightness == Brightness.dark,
+            ),
+          ),
         ),
         child: Row(
           children: [
@@ -555,6 +561,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _showQrCodeDialog(BuildContext context, ColorScheme colorScheme) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     // Use username-based URL if available, fallback to uid
     final profileSlug = _username.isNotEmpty ? _username : uid;
@@ -562,268 +569,335 @@ class _SettingsPageState extends State<SettingsPage> {
     final GlobalKey qrKey = GlobalKey();
     UniqueKey refreshKey = UniqueKey();
 
+    final qrSize = (MediaQuery.sizeOf(context).shortestSide * 0.44).clamp(
+      140.0,
+      200.0,
+    );
+
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (context) => StatefulBuilder(
         builder: (context, setState) {
           return Dialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'My QR Code',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.refresh),
-                        onPressed: () {
-                          setState(() {
-                            refreshKey = UniqueKey();
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Scan this code to add me on Cuqter',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.onSurface.withValues(alpha: 0.5),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  // QR Code container
-                  RepaintBoundary(
-                    key: qrKey,
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+            backgroundColor: AppColors.modalSurface(isDark),
+            insetPadding: EdgeInsets.symmetric(
+              horizontal: context.dp(20),
+              vertical: context.dp(24),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(context.dp(22)),
+              side: BorderSide(
+                color: AppColors.modalBorder(isDark),
+                width: 1.25,
+              ),
+            ),
+            child: ConstrainedBox(
+              constraints: Responsive.dialogConstraints(context, maxWidth: 400),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(context.dp(20)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'My QR Code',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: context.sp(18),
+                              fontWeight: FontWeight.bold,
+                              color: colorScheme.onSurface,
+                            ),
                           ),
-                        ],
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.refresh, size: context.dp(20)),
+                          onPressed: () {
+                            setState(() {
+                              refreshKey = UniqueKey();
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: context.dp(6)),
+                    Text(
+                      'Scan this code to add me on Cuqter',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: context.sp(12),
+                        color: colorScheme.onSurface.withValues(alpha: 0.5),
                       ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: SizedBox(
-                          key: refreshKey,
-                          width: 200,
-                          height: 200,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              PrettyQrView.data(
-                                data: qrData,
-                                errorCorrectLevel: QrErrorCorrectLevel.H,
-                                decoration: PrettyQrDecoration(
-                                  shape: PrettyQrSmoothSymbol(
-                                    color: colorScheme.primary,
+                    ),
+                    SizedBox(height: context.dp(16)),
+                    // QR Code container
+                    RepaintBoundary(
+                      key: qrKey,
+                      child: Container(
+                        padding: EdgeInsets.all(context.dp(12)),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(context.dp(20)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.05),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(context.dp(12)),
+                          child: SizedBox(
+                            key: refreshKey,
+                            width: qrSize,
+                            height: qrSize,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                PrettyQrView.data(
+                                  data: qrData,
+                                  errorCorrectLevel: QrErrorCorrectLevel.H,
+                                  decoration: PrettyQrDecoration(
+                                    shape: PrettyQrSmoothSymbol(
+                                      color: colorScheme.primary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              if (_profilepic.isNotEmpty)
-                                Container(
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Colors.white,
+                                if (_profilepic.isNotEmpty)
+                                  Container(
+                                    decoration: const BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white,
+                                    ),
+                                    padding: EdgeInsets.all(context.dp(3)),
+                                    child: CircleAvatar(
+                                      radius: context.dp(18),
+                                      backgroundImage:
+                                          _profilepic.startsWith('http')
+                                          ? CachedNetworkImageProvider(
+                                              _profilepic,
+                                            )
+                                          : AssetImage(_profilepic)
+                                                as ImageProvider,
+                                    ),
                                   ),
-                                  padding: const EdgeInsets.all(4),
-                                  child: CircleAvatar(
-                                    radius: 20,
-                                    backgroundImage: _profilepic.startsWith('http')
-                                        ? CachedNetworkImageProvider(_profilepic)
-                                        : AssetImage(_profilepic) as ImageProvider,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: context.dp(10)),
+                    // Profile link
+                    GestureDetector(
+                      onTap: () async {
+                        try {
+                          final boundary =
+                              qrKey.currentContext?.findRenderObject()
+                                  as RenderRepaintBoundary?;
+                          if (boundary != null) {
+                            final image = await boundary.toImage(
+                              pixelRatio: 3.0,
+                            );
+                            final byteData = await image.toByteData(
+                              format: ui.ImageByteFormat.png,
+                            );
+                            final pngBytes = byteData!.buffer.asUint8List();
+
+                            final tempDir = await getTemporaryDirectory();
+                            final file = File('${tempDir.path}/cuqter_qr.png');
+                            await file.writeAsBytes(pngBytes);
+
+                            await SharePlus.instance.share(
+                              ShareParams(
+                                files: [XFile(file.path)],
+                                text: 'Add me on Cuqter! $qrData',
+                              ),
+                            );
+                          } else {
+                            SharePlus.instance.share(
+                              ShareParams(text: 'Add me on Cuqter! $qrData'),
+                            );
+                          }
+                        } catch (e) {
+                          SharePlus.instance.share(
+                            ShareParams(text: 'Add me on Cuqter! $qrData'),
+                          );
+                        }
+                      },
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(12),
+                          vertical: context.dp(8),
+                        ),
+                        decoration: BoxDecoration(
+                          color: colorScheme.onSurface.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(context.dp(14)),
+                          border: Border.all(
+                            color: colorScheme.outline.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedLink01,
+                              color: colorScheme.primary,
+                              size: context.dp(15),
+                            ),
+                            SizedBox(width: context.dp(6)),
+                            Flexible(
+                              child: Text(
+                                qrData.replaceFirst('https://', ''),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: context.sp(12),
+                                  color: colorScheme.primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: context.dp(14)),
+                    // Profile summary
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircleAvatar(
+                          radius: context.dp(18),
+                          backgroundColor: colorScheme.primaryContainer,
+                          backgroundImage: _profilepic.isNotEmpty
+                              ? (_profilepic.startsWith('http')
+                                    ? CachedNetworkImageProvider(_profilepic)
+                                    : AssetImage(_profilepic) as ImageProvider)
+                              : null,
+                          child: _profilepic.isEmpty
+                              ? Text(
+                                  _name.isNotEmpty
+                                      ? _name[0].toUpperCase()
+                                      : '?',
+                                  style: TextStyle(
+                                    fontSize: context.sp(12),
+                                    fontWeight: FontWeight.bold,
+                                    color: colorScheme.onPrimaryContainer,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        SizedBox(width: context.dp(10)),
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: context.sp(14),
+                                ),
+                              ),
+                              if (_username.isNotEmpty)
+                                Text(
+                                  '@$_username',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: context.sp(12),
+                                    color: colorScheme.primary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                )
+                              else
+                                Text(
+                                  _email,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: context.sp(12),
+                                    color: colorScheme.onSurface.withValues(
+                                      alpha: 0.5,
+                                    ),
                                   ),
                                 ),
                             ],
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Profile link
-                  GestureDetector(
-                    onTap: () async {
-                      try {
-                        final boundary = qrKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-                        if (boundary != null) {
-                          final image = await boundary.toImage(pixelRatio: 3.0);
-                          final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-                          final pngBytes = byteData!.buffer.asUint8List();
-                          
-                          final tempDir = await getTemporaryDirectory();
-                          final file = File('${tempDir.path}/cuqter_qr.png');
-                          await file.writeAsBytes(pngBytes);
-                          
-                          await SharePlus.instance.share(
-                            ShareParams(
-                              files: [XFile(file.path)],
-                              text: 'Add me on Cuqter! $qrData',
-                            ),
-                          );
-                        } else {
-                          SharePlus.instance.share(ShareParams(text: 'Add me on Cuqter! $qrData'));
-                        }
-                      } catch (e) {
-                        SharePlus.instance.share(ShareParams(text: 'Add me on Cuqter! $qrData'));
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.onSurface.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: colorScheme.outline.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          huge.HugeIcon(
-                            icon: huge.HugeIcons.strokeRoundedLink01,
-                            color: colorScheme.primary,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            qrData.replaceFirst('https://', ''),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: colorScheme.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  // Profile summary
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      CircleAvatar(
-                        radius: 20,
-                        backgroundColor: colorScheme.primaryContainer,
-                        backgroundImage: _profilepic.isNotEmpty
-                            ? (_profilepic.startsWith('http')
-                                  ? CachedNetworkImageProvider(_profilepic)
-                                  : AssetImage(_profilepic) as ImageProvider)
-                            : null,
-                        child: _profilepic.isEmpty
-                            ? Text(
-                                _name.isNotEmpty ? _name[0].toUpperCase() : '?',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: colorScheme.onPrimaryContainer,
+                    SizedBox(height: context.dp(18)),
+                    // Action buttons
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: EdgeInsets.symmetric(
+                                vertical: context.dp(10),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  context.dp(24),
                                 ),
-                              )
-                            : null,
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _name,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                          if (_username.isNotEmpty)
-                            Text(
-                              '@$_username',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colorScheme.primary,
-                                fontWeight: FontWeight.w500,
                               ),
-                            )
-                          else
-                            Text(
-                              _email,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: colorScheme.onSurface.withValues(alpha: 0.5),
+                              side: BorderSide(
+                                color: colorScheme.outline.withValues(
+                                  alpha: 0.3,
+                                ),
                               ),
                             ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  // Action buttons
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30),
+                            onPressed: () => Navigator.pop(context),
+                            icon: Icon(Icons.close, size: context.dp(16)),
+                            label: const Text(
+                              'Close',
+                              style: TextStyle(fontWeight: FontWeight.bold),
                             ),
-                            side: BorderSide(
-                              color: colorScheme.outline.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          onPressed: () => Navigator.pop(context),
-                          icon: const Icon(Icons.close, size: 16),
-                          label: const Text(
-                            'Close',
-                            style: TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colorScheme.primary,
-                            foregroundColor: colorScheme.onPrimary,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(30),
+                        SizedBox(width: context.dp(10)),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: colorScheme.primary,
+                              foregroundColor: colorScheme.onPrimary,
+                              padding: EdgeInsets.symmetric(
+                                vertical: context.dp(10),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  context.dp(24),
+                                ),
+                              ),
+                            ),
+                            onPressed: () {
+                              Navigator.pop(context);
+                              SharePlus.instance.share(
+                                ShareParams(text: 'Add me on Cuqter! $qrData'),
+                              );
+                            },
+                            icon: Icon(
+                              Icons.share_rounded,
+                              size: context.dp(16),
+                            ),
+                            label: const Text(
+                              'Share',
+                              style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                           ),
-                          onPressed: () {
-                            Navigator.pop(context);
-                            SharePlus.instance.share(
-                              ShareParams(text: 'Add me on Cuqter! $qrData'),
-                            );
-                          },
-                          icon: const Icon(Icons.share_rounded, size: 16),
-                          label: const Text(
-                            'Share',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -834,13 +908,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildSectionLabel(BuildContext context, String label) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4),
+      padding: EdgeInsets.only(left: context.dp(4)),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: context.sp(11),
           fontWeight: FontWeight.bold,
-          letterSpacing: 1.1,
+          letterSpacing: 0.9,
           color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
         ),
       ),
@@ -849,12 +923,13 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildGroupedSection({required List<Widget> children}) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
-        color: colorScheme.onSurface.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(24),
+        color: colorScheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: colorScheme.onSurface.withValues(alpha: 0.08),
+          color: AppColors.dividerColor(isDark),
         ),
       ),
       child: Column(children: children),
@@ -963,20 +1038,23 @@ class _SettingsPageState extends State<SettingsPage> {
           backgroundColor: colorScheme.errorContainer.withValues(alpha: 0.3),
           foregroundColor: colorScheme.error,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: EdgeInsets.symmetric(vertical: context.dp(12)),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(context.dp(14)),
           ),
         ),
         onPressed: () => _showSignOutDialog(context),
         icon: huge.HugeIcon(
           icon: huge.HugeIcons.strokeRoundedLogout01,
           color: colorScheme.error,
-          size: 20,
+          size: context.dp(18),
         ),
-        label: const Text(
+        label: Text(
           'Sign Out',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: context.sp(14),
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
@@ -985,100 +1063,118 @@ class _SettingsPageState extends State<SettingsPage> {
   void _showSignOutDialog(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: colorScheme.errorContainer.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: huge.HugeIcon(
-                  icon: huge.HugeIcons.strokeRoundedLogout01,
-                  color: colorScheme.error,
-                  size: 32,
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Sign Out?',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'You\'re about to end your session. You\'ll need to enter your credentials again to access your account.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colorScheme.onSurface.withValues(alpha: 0.6),
-                ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(
-                      0xFF8B2D26,
-                    ), // Matching the red from design
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(22)),
+          side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+        ),
+        child: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(context.dp(20)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(context.dp(12)),
+                  decoration: BoxDecoration(
+                    color: colorScheme.errorContainer.withValues(alpha: 0.25),
+                    shape: BoxShape.circle,
                   ),
-                  onPressed: () async {
-                    Navigator.of(context).popUntil((route) => route.isFirst);
+                  child: huge.HugeIcon(
+                    icon: huge.HugeIcons.strokeRoundedLogout01,
+                    color: colorScheme.error,
+                    size: context.dp(26),
+                  ),
+                ),
+                SizedBox(height: context.dp(16)),
+                Text(
+                  'Sign Out?',
+                  style: TextStyle(
+                    fontSize: context.sp(19),
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textMain(isDark),
+                  ),
+                ),
+                SizedBox(height: context.dp(8)),
+                Text(
+                  'You\'re about to end your session. You\'ll need to enter your credentials again to access your account.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(13),
+                    color: AppColors.textMuted(isDark),
+                  ),
+                ),
+                SizedBox(height: context.dp(20)),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(
+                        0xFF8B2D26,
+                      ), // Matching the red from design
+                      foregroundColor: Colors.white,
+                      padding: EdgeInsets.symmetric(vertical: context.dp(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.dp(24)),
+                      ),
+                    ),
+                    onPressed: () async {
+                      Navigator.of(context).popUntil((route) => route.isFirst);
 
-                    final user = FirebaseAuth.instance.currentUser;
-                    if (user != null) {
-                      await FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(user.uid)
-                          .update({
-                            'isOnline': false,
-                            'lastSeen': FieldValue.serverTimestamp(),
-                          })
-                          .catchError((_) {});
-                    }
+                      final user = FirebaseAuth.instance.currentUser;
+                      if (user != null) {
+                        await FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(user.uid)
+                            .update({
+                              'isOnline': false,
+                              'lastSeen': FieldValue.serverTimestamp(),
+                            })
+                            .catchError((_) {});
+                      }
 
-                    await AuthMethod().signOut();
-                  },
-                  child: const Text(
-                    'Sign Out',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    backgroundColor: colorScheme.onSurface.withValues(
-                      alpha: 0.05,
-                    ),
-                    foregroundColor: colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                      await AuthMethod().signOut();
+                    },
+                    child: const Text(
+                      'Sign Out',
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: context.dp(8)),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: colorScheme.onSurface.withValues(
+                        alpha: 0.05,
+                      ),
+                      foregroundColor: colorScheme.onSurface,
+                      padding: EdgeInsets.symmetric(vertical: context.dp(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.dp(24)),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

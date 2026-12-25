@@ -4,7 +4,7 @@ import 'package:cuqter/utils/colors.dart';
 
 class ThemeProvider extends ChangeNotifier {
   ThemeMode _themeMode = ThemeMode.system;
-  Color _primaryColor = AppColors.interactiveFocus;
+  Color _primaryColor = AppColors.accentMonochromeLight;
 
   ThemeProvider() {
     _loadTheme();
@@ -26,7 +26,8 @@ class ThemeProvider extends ChangeNotifier {
       }
 
       final colorHex = prefs.getInt('theme_primary_color');
-      if (colorHex != null) {
+      // Migrate legacy violet accent (0xFF8B5CF6) to refined monochrome
+      if (colorHex != null && colorHex != 0xFF8B5CF6) {
         _primaryColor = Color(colorHex);
       }
 

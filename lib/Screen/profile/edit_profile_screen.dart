@@ -8,6 +8,7 @@ import 'package:cuqter/media.dart';
 import 'package:cuqter/services/cloudinary_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -701,18 +702,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
         body: SafeArea(
           top: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: SingleChildScrollView(
-                physics: kIsWeb
-                    ? const ClampingScrollPhysics(
-                        parent: RangeMaintainingScrollPhysics(),
-                      )
-                    : const BouncingScrollPhysics(
-                        parent: AlwaysScrollableScrollPhysics(),
-                      ),
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          child: SingleChildScrollView(
+            physics: kIsWeb
+                ? const ClampingScrollPhysics(
+                    parent: RangeMaintainingScrollPhysics(),
+                  )
+                : const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+            padding: EdgeInsets.fromLTRB(
+              context.dp(16),
+              context.dp(10),
+              context.dp(16),
+              context.dp(24),
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

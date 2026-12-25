@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/services/biometric_service.dart';
+import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class AppLockScreen extends StatefulWidget {
   final VoidCallback onUnlocked;
@@ -59,67 +61,92 @@ class _AppLockScreenState extends State<AppLockScreen> {
   void _showPinUnlockDialog() {
     final pinController = TextEditingController();
     String? pinError;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showDialog(
       context: context,
       barrierDismissible: false,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             final colorScheme = Theme.of(context).colorScheme;
             return AlertDialog(
+              backgroundColor: AppColors.modalSurface(isDark),
+              insetPadding: EdgeInsets.symmetric(
+                horizontal: context.dp(20),
+                vertical: context.dp(24),
+              ),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(context.dp(20)),
+                side: BorderSide(color: AppColors.modalBorder(isDark)),
               ),
               title: Row(
                 children: [
                   huge.HugeIcon(
                     icon: huge.HugeIcons.strokeRoundedLockPassword,
                     color: colorScheme.primary,
-                    size: 24,
+                    size: context.dp(22),
                   ),
-                  const SizedBox(width: 12),
-                  const Text('Enter Security PIN'),
+                  SizedBox(width: context.dp(10)),
+                  Expanded(
+                    child: Text(
+                      'Enter Security PIN',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: context.sp(17),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Enter your 6-digit Security PIN to unlock the app.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: colorScheme.onSurface.withValues(alpha: 0.7),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: pinController,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
-                    obscureText: true,
-                    autofocus: true,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      letterSpacing: 8,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    decoration: InputDecoration(
-                      counterText: '',
-                      hintText: '••••••',
-                      errorText: pinError,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
+              content: ConstrainedBox(
+                constraints: Responsive.dialogConstraints(
+                  context,
+                  maxWidth: 360,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Enter your 6-digit Security PIN to unlock the app.',
+                        style: TextStyle(
+                          fontSize: context.sp(13),
+                          color: colorScheme.onSurface.withValues(alpha: 0.7),
+                        ),
                       ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        vertical: 12,
-                        horizontal: 16,
+                      SizedBox(height: context.dp(14)),
+                      TextField(
+                        controller: pinController,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        obscureText: true,
+                        autofocus: true,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: context.sp(20),
+                          letterSpacing: context.dp(6),
+                          fontWeight: FontWeight.bold,
+                        ),
+                        decoration: InputDecoration(
+                          counterText: '',
+                          hintText: '••••••',
+                          errorText: pinError,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(context.dp(14)),
+                          ),
+                          contentPadding: EdgeInsets.symmetric(
+                            vertical: context.dp(10),
+                            horizontal: context.dp(14),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
               actions: [
                 TextButton(
@@ -131,7 +158,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                     backgroundColor: colorScheme.primary,
                     foregroundColor: colorScheme.onPrimary,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(context.dp(10)),
                     ),
                   ),
                   onPressed: () async {
@@ -174,131 +201,158 @@ class _AppLockScreenState extends State<AppLockScreen> {
       child: Scaffold(
         backgroundColor: colorScheme.surface,
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Spacer(),
-
-                // Logo or Lock Icon
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer.withValues(alpha: 0.3),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: colorScheme.primary.withValues(alpha: 0.2),
-                      width: 2,
-                    ),
-                  ),
-                  child: huge.HugeIcon(
-                    icon: huge.HugeIcons.strokeRoundedSecurityValidation,
-                    size: 64,
-                    color: colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 32),
-
-                Text(
-                  'Cuqter Locked',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: -0.5,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                Text(
-                  'Use your fingerprint, Face ID, or Security PIN to unlock your application.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                if (_errorMessage.isNotEmpty) ...[
-                  Text(
-                    _errorMessage,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: colorScheme.error,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-
-                const Spacer(),
-
-                // Unlock with Biometrics Button
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colorScheme.primary,
-                      foregroundColor: colorScheme.onPrimary,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                    ),
-                    onPressed: _isAuthenticating ? null : _authenticate,
-                    icon: _isAuthenticating
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: colorScheme.onPrimary,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(24),
+                          vertical: context.dp(20),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            // Logo or Lock Icon
+                            Container(
+                              padding: EdgeInsets.all(context.dp(18)),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primaryContainer.withValues(
+                                  alpha: 0.3,
+                                ),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: colorScheme.primary.withValues(
+                                    alpha: 0.2,
+                                  ),
+                                  width: 2,
+                                ),
+                              ),
+                              child: huge.HugeIcon(
+                                icon: huge.HugeIcons
+                                    .strokeRoundedSecurityValidation,
+                                size: context.dp(50),
+                                color: colorScheme.primary,
+                              ),
                             ),
-                          )
-                        : huge.HugeIcon(
-                            icon:
-                                huge.HugeIcons.strokeRoundedSecurityValidation,
-                            size: 24,
-                            color: colorScheme.onPrimary,
-                          ),
-                    label: Text(
-                      _isAuthenticating ? 'Authenticating...' : 'Unlock Now',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                            SizedBox(height: context.dp(22)),
+
+                            Text(
+                              'Cuqter Locked',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: context.sp(24),
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: -0.5,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                            SizedBox(height: context.dp(8)),
+
+                            Text(
+                              'Use your fingerprint, Face ID, or Security PIN to unlock your application.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: context.sp(13),
+                                color: colorScheme.onSurface.withValues(
+                                  alpha: 0.6,
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: context.dp(18)),
+
+                            if (_errorMessage.isNotEmpty) ...[
+                              Text(
+                                _errorMessage,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: context.sp(13),
+                                  fontWeight: FontWeight.w600,
+                                  color: colorScheme.error,
+                                ),
+                              ),
+                              SizedBox(height: context.dp(14)),
+                            ],
+
+                            SizedBox(height: context.dp(20)),
+
+                            // Unlock with Biometrics Button
+                            SizedBox(
+                              width: double.infinity,
+                              height: context.dp(48),
+                              child: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: colorScheme.primary,
+                                  foregroundColor: colorScheme.onPrimary,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      context.dp(24),
+                                    ),
+                                  ),
+                                ),
+                                onPressed:
+                                    _isAuthenticating ? null : _authenticate,
+                                icon: _isAuthenticating
+                                    ? SizedBox(
+                                        width: context.dp(18),
+                                        height: context.dp(18),
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: colorScheme.onPrimary,
+                                        ),
+                                      )
+                                    : huge.HugeIcon(
+                                        icon: huge.HugeIcons
+                                            .strokeRoundedSecurityValidation,
+                                        size: context.dp(20),
+                                        color: colorScheme.onPrimary,
+                                      ),
+                                label: Text(
+                                  _isAuthenticating
+                                      ? 'Authenticating...'
+                                      : 'Unlock Now',
+                                  style: TextStyle(
+                                    fontSize: context.sp(15),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            ),
+
+                            if (_hasPin) ...[
+                              SizedBox(height: context.dp(10)),
+                              TextButton.icon(
+                                onPressed: _showPinUnlockDialog,
+                                icon: huge.HugeIcon(
+                                  icon:
+                                      huge.HugeIcons.strokeRoundedLockPassword,
+                                  size: context.dp(18),
+                                  color: colorScheme.primary,
+                                ),
+                                label: Text(
+                                  'Unlock with Security PIN',
+                                  style: TextStyle(
+                                    fontSize: context.sp(14),
+                                    fontWeight: FontWeight.w600,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-
-                if (_hasPin) ...[
-                  const SizedBox(height: 12),
-                  TextButton.icon(
-                    onPressed: _showPinUnlockDialog,
-                    icon: huge.HugeIcon(
-                      icon: huge.HugeIcons.strokeRoundedLockPassword,
-                      size: 20,
-                      color: colorScheme.primary,
-                    ),
-                    label: Text(
-                      'Unlock with Security PIN',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 32),
-              ],
-            ),
+              );
+            },
           ),
         ),
       ),

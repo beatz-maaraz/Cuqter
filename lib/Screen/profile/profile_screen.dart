@@ -226,11 +226,16 @@ class _ProfileScreenState extends State<ProfileScreen>
     final qrData = 'https://cuqter.com/$profileSlug';
     final qrKey = GlobalKey();
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogContext) => Dialog(
-        backgroundColor: colorScheme.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        backgroundColor: AppColors.modalSurface(isDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+        ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: Padding(
@@ -554,9 +559,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                             color: colorScheme.surfaceContainer,
                             borderRadius: BorderRadius.circular(context.dp(22)),
                             border: Border.all(
-                              color: colorScheme.outlineVariant.withValues(
-                                alpha: isDark ? 0.45 : 0.85,
-                              ),
+                              color: AppColors.dividerColor(isDark),
                             ),
                             boxShadow: [
                               BoxShadow(
@@ -585,15 +588,15 @@ class _ProfileScreenState extends State<ProfileScreen>
                                       gradient: LinearGradient(
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
-                                        colors: [
-                                          colorScheme.primary.withValues(
-                                            alpha: isDark ? 0.28 : 0.16,
-                                          ),
-                                          colorScheme.primaryContainer
-                                              .withValues(
-                                                alpha: isDark ? 0.22 : 0.55,
-                                              ),
-                                        ],
+                                        colors: isDark
+                                            ? [
+                                                AppColors.darkSurfaceContainerHigh,
+                                                AppColors.darkChatListSurface,
+                                              ]
+                                            : [
+                                                AppColors.lightSurfaceContainerHighest,
+                                                AppColors.lightChatListSurface,
+                                              ],
                                       ),
                                     ),
                                   ),
@@ -850,13 +853,15 @@ class _ProfileScreenState extends State<ProfileScreen>
                                           flex: 3,
                                           child: FilledButton.icon(
                                             style: FilledButton.styleFrom(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 14,
-                                                  ),
+                                              padding: EdgeInsets.symmetric(
+                                                vertical: context.dp(12),
+                                                horizontal: context.dp(10),
+                                              ),
                                               shape: RoundedRectangleBorder(
                                                 borderRadius:
-                                                    BorderRadius.circular(16),
+                                                    BorderRadius.circular(
+                                                      context.dp(14),
+                                                    ),
                                               ),
                                             ),
                                             onPressed: () =>
@@ -873,29 +878,33 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                   .HugeIcons
                                                   .strokeRoundedEdit02,
                                               color: colorScheme.onPrimary,
-                                              size: 18,
+                                              size: context.dp(17),
                                             ),
-                                            label: const Text(
+                                            label: Text(
                                               'Edit Profile',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                fontSize: 14.5,
+                                                fontSize: context.sp(14),
                                                 fontWeight: FontWeight.w700,
                                               ),
                                             ),
                                           ),
                                         ),
-                                        const SizedBox(width: 10),
+                                        SizedBox(width: context.dp(8)),
                                         Expanded(
                                           flex: 2,
                                           child: FilledButton.tonalIcon(
                                             style: FilledButton.styleFrom(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 14,
-                                                  ),
+                                              padding: EdgeInsets.symmetric(
+                                                vertical: context.dp(12),
+                                                horizontal: context.dp(10),
+                                              ),
                                               shape: RoundedRectangleBorder(
                                                 borderRadius:
-                                                    BorderRadius.circular(16),
+                                                    BorderRadius.circular(
+                                                      context.dp(14),
+                                                    ),
                                               ),
                                             ),
                                             onPressed: () => _showQrCodeDialog(
@@ -909,12 +918,14 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                   .strokeRoundedQrCode01,
                                               color: colorScheme
                                                   .onSecondaryContainer,
-                                              size: 18,
+                                              size: context.dp(17),
                                             ),
-                                            label: const Text(
+                                            label: Text(
                                               'Share',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                fontSize: 14.5,
+                                                fontSize: context.sp(14),
                                                 fontWeight: FontWeight.w700,
                                               ),
                                             ),

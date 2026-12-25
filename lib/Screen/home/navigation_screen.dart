@@ -203,8 +203,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final unselectedColor = isDark
-        ? AppColors.textSecondary
-        : const Color(0xFF4B5563);
+        ? AppColors.darkTextSecondary
+        : AppColors.lightTextSecondary;
 
     return Expanded(
       child: Material(
@@ -279,8 +279,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final unselectedColor = isDark
-        ? AppColors.textSecondary
-        : const Color(0xFF4B5563);
+        ? AppColors.darkTextSecondary
+        : AppColors.lightTextSecondary;
 
     return Expanded(
       child: Material(
@@ -401,11 +401,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
       ),
       decoration: BoxDecoration(
         color: isDark
-            ? AppColors.persistentBar.withValues(alpha: 0.96)
-            : const Color(0xFFF3F4F6).withValues(alpha: 0.97),
+            ? AppColors.darkChatListSurface.withValues(alpha: 0.97)
+            : AppColors.lightChatListSurface.withValues(alpha: 0.97),
         borderRadius: BorderRadius.circular(context.dp(28)),
         border: Border.all(
-          color: isDark ? AppColors.divider : const Color(0xFFE5E7EB),
+          color: isDark ? AppColors.darkDivider : AppColors.lightDivider,
           width: 1.25,
         ),
         boxShadow: [
@@ -444,8 +444,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
     ColorScheme colorScheme,
   ) {
     final unselectedColor = isDark
-        ? AppColors.textSecondary
-        : const Color(0xFF4B5563);
+        ? AppColors.darkTextSecondary
+        : AppColors.lightTextSecondary;
 
     return StreamBuilder<DocumentSnapshot>(
       stream: _currentUserStream,
@@ -507,35 +507,35 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   selectedIndex: _selectedIndex,
                   onDestinationSelected: _onTabSelected,
                   backgroundColor: isDark
-                      ? AppColors.persistentBar
-                      : const Color(0xFFF3F4F6),
+                      ? AppColors.darkChatListSurface
+                      : AppColors.lightChatListSurface,
                   indicatorColor: isDark
-                      ? AppColors.interactiveContainer
-                      : colorScheme.primary.withValues(alpha: 0.12),
+                      ? AppColors.darkSurfaceContainerHigh
+                      : AppColors.lightSurfaceContainerHighest,
                   labelType: NavigationRailLabelType.all,
                   minWidth: 72,
                   selectedIconTheme: IconThemeData(
-                    color: isDark ? AppColors.textPrimary : colorScheme.primary,
+                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                     size: 22,
                   ),
                   unselectedIconTheme: IconThemeData(
                     color: isDark
-                        ? AppColors.textSecondary
-                        : const Color(0xFF4B5563),
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary,
                     size: 22,
                   ),
                   selectedLabelTextStyle: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.textPrimary : colorScheme.primary,
+                    color: isDark ? AppColors.darkTextPrimary : AppColors.lightTextPrimary,
                     letterSpacing: 0.3,
                   ),
                   unselectedLabelTextStyle: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w500,
                     color: isDark
-                        ? AppColors.textSecondary
-                        : const Color(0xFF4B5563),
+                        ? AppColors.darkTextSecondary
+                        : AppColors.lightTextSecondary,
                     letterSpacing: 0.3,
                   ),
                   destinations: [
@@ -543,15 +543,15 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       icon: huge.HugeIcon(
                         icon: huge.HugeIcons.strokeRoundedChat01,
                         color: isDark
-                            ? AppColors.textSecondary
-                            : const Color(0xFF4B5563),
+                            ? AppColors.darkTextSecondary
+                            : AppColors.lightTextSecondary,
                         size: 22,
                       ),
                       selectedIcon: huge.HugeIcon(
                         icon: huge.HugeIcons.strokeRoundedBubbleChat,
                         color: isDark
-                            ? AppColors.textPrimary
-                            : colorScheme.primary,
+                            ? AppColors.darkTextPrimary
+                            : AppColors.lightTextPrimary,
                         size: 22,
                       ),
                       label: const Text('CHATS'),
@@ -560,15 +560,15 @@ class _NavigationScreenState extends State<NavigationScreen> {
                       icon: huge.HugeIcon(
                         icon: huge.HugeIcons.strokeRoundedCall,
                         color: isDark
-                            ? AppColors.textSecondary
-                            : const Color(0xFF4B5563),
+                            ? AppColors.darkTextSecondary
+                            : AppColors.lightTextSecondary,
                         size: 22,
                       ),
                       selectedIcon: huge.HugeIcon(
                         icon: huge.HugeIcons.strokeRoundedCalling,
                         color: isDark
-                            ? AppColors.textPrimary
-                            : colorScheme.primary,
+                            ? AppColors.darkTextPrimary
+                            : AppColors.lightTextPrimary,
                         size: 22,
                       ),
                       label: const Text('CALLS'),
@@ -584,8 +584,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
                   width: 1,
                   thickness: 1,
                   color: isDark
-                      ? AppColors.divider
-                      : const Color(0xFFE5E7EB),
+                      ? AppColors.darkDivider
+                      : AppColors.lightDivider,
                 ),
                 // Expanded widget on the right to display active screen content dynamically
                 Expanded(

@@ -3,7 +3,9 @@ import 'package:cuqter/services/session_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
+import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class ActiveSessionsPage extends StatefulWidget {
   const ActiveSessionsPage({super.key});
@@ -36,14 +38,34 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
   Future<void> _logoutAllOtherDevices(List<DocumentSnapshot> devices) async {
     final user = _auth.currentUser;
     if (user == null || _currentDeviceId == null) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final confirm = await showDialog<bool>(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Log out of all other devices?'),
-        content: const Text(
-          'This will immediately disconnect your account from all other logged-in devices and sessions.',
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(20)),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        title: Text(
+          'Log out of all other devices?',
+          style: TextStyle(
+            fontSize: context.sp(17),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: Text(
+            'This will immediately disconnect your account from all other logged-in devices and sessions.',
+            style: TextStyle(fontSize: context.sp(13)),
+          ),
         ),
         actions: [
           TextButton(
@@ -55,7 +77,7 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
               backgroundColor: Theme.of(context).colorScheme.error,
               foregroundColor: Theme.of(context).colorScheme.onError,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(context.dp(10)),
               ),
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -76,14 +98,34 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
   Future<void> _logoutSingleDevice(String targetDeviceId) async {
     final user = _auth.currentUser;
     if (user == null) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final confirm = await showDialog<bool>(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text('Log out this device?'),
-        content: const Text(
-          'This session will be remotely terminated immediately.',
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(20)),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        title: Text(
+          'Log out this device?',
+          style: TextStyle(
+            fontSize: context.sp(17),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: Text(
+            'This session will be remotely terminated immediately.',
+            style: TextStyle(fontSize: context.sp(13)),
+          ),
         ),
         actions: [
           TextButton(
@@ -95,7 +137,7 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
               backgroundColor: Theme.of(context).colorScheme.error,
               foregroundColor: Theme.of(context).colorScheme.onError,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(context.dp(10)),
               ),
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -127,13 +169,14 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
           icon: huge.HugeIcon(
             icon: huge.HugeIcons.strokeRoundedArrowLeft01,
             color: colorScheme.onSurface,
-            size: 24,
+            size: context.dp(22),
           ),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Active Devices',
           style: TextStyle(
+            fontSize: context.sp(18),
             fontWeight: FontWeight.bold,
             color: colorScheme.onSurface,
           ),
@@ -162,63 +205,79 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
                     .where((doc) => doc.id != _currentDeviceId)
                     .toList();
 
-                return ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: Text(
-                        'These are the devices currently logged into your account. You can log out of any unfamiliar devices.',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 680),
+                    child: ListView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(12),
+                        vertical: context.dp(10),
                       ),
-                    ),
-                    if (otherDevices.isNotEmpty) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: ElevatedButton.icon(
-                          onPressed: () => _logoutAllOtherDevices(devices),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: colorScheme.errorContainer,
-                            foregroundColor: colorScheme.onErrorContainer,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.only(bottom: context.dp(12)),
+                          child: Text(
+                            'These are the devices currently logged into your account. You can log out of any unfamiliar devices.',
+                            style: TextStyle(
+                              fontSize: context.sp(13),
+                              color: colorScheme.onSurfaceVariant,
                             ),
                           ),
-                          icon: const Icon(Icons.logout, size: 20),
-                          label: const Text(
-                            'Log out of all other devices',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
                         ),
-                      ),
-                    ],
-                    _buildSectionHeader('THIS DEVICE', colorScheme),
-                    ...devices
-                        .where((doc) => doc.id == _currentDeviceId)
-                        .map(
-                          (doc) => _buildDeviceTile(
-                            doc,
-                            isCurrent: true,
-                            colorScheme: colorScheme,
+                        if (otherDevices.isNotEmpty) ...[
+                          Padding(
+                            padding: EdgeInsets.only(bottom: context.dp(12)),
+                            child: ElevatedButton.icon(
+                              onPressed: () => _logoutAllOtherDevices(devices),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: colorScheme.errorContainer,
+                                foregroundColor: colorScheme.onErrorContainer,
+                                padding: EdgeInsets.symmetric(
+                                  vertical: context.dp(10),
+                                  horizontal: context.dp(14),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    context.dp(14),
+                                  ),
+                                ),
+                              ),
+                              icon: Icon(Icons.logout, size: context.dp(18)),
+                              label: Text(
+                                'Log out of all other devices',
+                                style: TextStyle(
+                                  fontSize: context.sp(13),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
+                        _buildSectionHeader('THIS DEVICE', colorScheme),
+                        ...devices
+                            .where((doc) => doc.id == _currentDeviceId)
+                            .map(
+                              (doc) => _buildDeviceTile(
+                                doc,
+                                isCurrent: true,
+                                colorScheme: colorScheme,
+                              ),
+                            ),
 
-                    if (otherDevices.isNotEmpty) ...[
-                      const SizedBox(height: 24),
-                      _buildSectionHeader('OTHER DEVICES', colorScheme),
-                      ...otherDevices.map(
-                        (doc) => _buildDeviceTile(
-                          doc,
-                          isCurrent: false,
-                          colorScheme: colorScheme,
-                        ),
-                      ),
-                    ],
-                  ],
+                        if (otherDevices.isNotEmpty) ...[
+                          SizedBox(height: context.dp(16)),
+                          _buildSectionHeader('OTHER DEVICES', colorScheme),
+                          ...otherDevices.map(
+                            (doc) => _buildDeviceTile(
+                              doc,
+                              isCurrent: false,
+                              colorScheme: colorScheme,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 );
               },
             ),
@@ -228,13 +287,13 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
   Widget _buildSectionHeader(String title, ColorScheme colorScheme) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      padding: EdgeInsets.only(left: context.dp(4), bottom: context.dp(6)),
       child: Text(
         title,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: context.sp(11),
           fontWeight: FontWeight.bold,
-          letterSpacing: 1.1,
+          letterSpacing: 0.9,
           color: isDark
               ? colorScheme.onSurface.withValues(alpha: 0.6)
               : colorScheme.onSurface.withValues(alpha: 0.75),
@@ -286,10 +345,10 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
             : colorScheme.outlineVariant.withValues(alpha: 0.7));
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: EdgeInsets.only(bottom: context.dp(8)),
       decoration: BoxDecoration(
         color: cardBg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(context.dp(16)),
         border: Border.all(
           color: borderColor,
           width: isCurrent ? 1.5 : 1.0,
@@ -299,15 +358,20 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
             color: isDark
                 ? Colors.black.withValues(alpha: 0.2)
                 : Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
+            blurRadius: 6,
             offset: const Offset(0, 2),
           ),
         ],
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -1),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(12),
+          vertical: context.dp(4),
+        ),
         leading: Container(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.all(context.dp(8)),
           decoration: BoxDecoration(
             color: isCurrent
                 ? colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.12)
@@ -334,6 +398,7 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
                 : deviceOs.toLowerCase().contains('windows')
                 ? Icons.desktop_windows
                 : Icons.devices,
+            size: context.dp(19),
             color: isCurrent
                 ? colorScheme.primary
                 : colorScheme.onSurfaceVariant,
@@ -341,30 +406,34 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
         ),
         title: Row(
           children: [
-            Expanded(
+            Flexible(
               child: Text(
                 deviceModel,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   color: colorScheme.onSurface,
-                  fontSize: 15,
+                  fontSize: context.sp(14),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
             if (isCurrent)
               Container(
-                margin: const EdgeInsets.only(left: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                margin: EdgeInsets.only(left: context.dp(6)),
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.dp(7),
+                  vertical: context.dp(2),
+                ),
                 decoration: BoxDecoration(
                   color: colorScheme.primary,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(context.dp(8)),
                 ),
                 child: Text(
                   'This device',
+                  textScaler: context.clampedTextScaler(maxScale: 1.15),
                   style: TextStyle(
                     color: colorScheme.onPrimary,
-                    fontSize: 11,
+                    fontSize: context.sp(10),
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -374,23 +443,27 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 4),
+            SizedBox(height: context.dp(2)),
             Text(
               deviceOs,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: colorScheme.onSurfaceVariant,
-                fontSize: 13,
+                fontSize: context.sp(12),
                 fontWeight: FontWeight.w500,
               ),
             ),
-            const SizedBox(height: 2),
+            SizedBox(height: context.dp(1)),
             Text(
               lastActiveText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: isDark
                     ? colorScheme.onSurface.withValues(alpha: 0.6)
                     : colorScheme.onSurface.withValues(alpha: 0.7),
-                fontSize: 12,
+                fontSize: context.sp(11),
               ),
             ),
           ],
@@ -400,12 +473,21 @@ class _ActiveSessionsPageState extends State<ActiveSessionsPage> {
             : TextButton.icon(
                 style: TextButton.styleFrom(
                   foregroundColor: colorScheme.error,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.dp(8),
+                    vertical: context.dp(6),
+                  ),
                 ),
-                icon: const Icon(Icons.logout, size: 18),
-                label: const Text(
+                icon: Icon(Icons.logout, size: context.dp(16)),
+                label: Text(
                   'Log out',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  textScaler: context.clampedTextScaler(maxScale: 1.15),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: context.sp(12),
+                  ),
                 ),
                 onPressed: () => _logoutSingleDevice(doc.id),
               ),

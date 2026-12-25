@@ -85,7 +85,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           icon: huge.HugeIcon(
             icon: huge.HugeIcons.strokeRoundedArrowLeft01,
             color: colorScheme.onSurface,
-            size: 24,
+            size: context.dp(22),
           ),
           onPressed: () => Navigator.pop(context),
         ),
@@ -94,7 +94,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           style: TextStyle(
             color: colorScheme.onSurface,
             fontWeight: FontWeight.bold,
-            fontSize: context.sp(20),
+            fontSize: context.sp(18),
             letterSpacing: -0.3,
           ),
         ),
@@ -163,11 +163,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
                     if (combinedNotifications.isEmpty) {
                       return Center(
-                        child: Text(
-                          'No new notifications',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: colorScheme.onSurface.withValues(alpha: 0.5),
+                        child: Padding(
+                          padding: EdgeInsets.all(context.dp(24)),
+                          child: Text(
+                            'No new notifications',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: context.sp(15),
+                              color: colorScheme.onSurface.withValues(alpha: 0.5),
+                            ),
                           ),
                         ),
                       );
@@ -212,49 +216,70 @@ class _NotificationScreenState extends State<NotificationScreen> {
                           : const BouncingScrollPhysics(
                               parent: AlwaysScrollableScrollPhysics(),
                             ),
-                      padding: EdgeInsets.all(context.dp(14)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (friendRequests.isNotEmpty) ...[
-                            _buildSectionHeader('Friend Requests', colorScheme),
-                            SizedBox(height: context.dp(8)),
-                            _buildNotificationCard(
-                              context,
-                              notifications: friendRequests.map((item) {
-                                return _buildFriendRequestItem(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(12),
+                        vertical: context.dp(10),
+                      ),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 680),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (friendRequests.isNotEmpty) ...[
+                                _buildSectionHeader(
+                                  'Friend Requests',
+                                  colorScheme,
+                                ),
+                                SizedBox(height: context.dp(6)),
+                                _buildNotificationCard(
                                   context,
-                                  item: item,
-                                );
-                              }).toList(),
-                            ),
-                            SizedBox(height: context.dp(16)),
-                          ],
-                          if (statusLikes.isNotEmpty) ...[
-                            _buildSectionHeader('Status Likes', colorScheme),
-                            SizedBox(height: context.dp(8)),
-                            _buildNotificationCard(
-                              context,
-                              notifications: statusLikes.map((item) {
-                                return _buildStatusLikeItem(
+                                  notifications: friendRequests.map((item) {
+                                    return _buildFriendRequestItem(
+                                      context,
+                                      item: item,
+                                    );
+                                  }).toList(),
+                                ),
+                                SizedBox(height: context.dp(14)),
+                              ],
+                              if (statusLikes.isNotEmpty) ...[
+                                _buildSectionHeader(
+                                  'Status Likes',
+                                  colorScheme,
+                                ),
+                                SizedBox(height: context.dp(6)),
+                                _buildNotificationCard(
                                   context,
-                                  item: item,
-                                );
-                              }).toList(),
-                            ),
-                            SizedBox(height: context.dp(16)),
-                          ],
-                          if (otherNotifs.isNotEmpty) ...[
-                            _buildSectionHeader('Other Activity', colorScheme),
-                            SizedBox(height: context.dp(8)),
-                            _buildNotificationCard(
-                              context,
-                              notifications: otherNotifs.map((item) {
-                                return _buildGenericItem(context, item: item);
-                              }).toList(),
-                            ),
-                          ],
-                        ],
+                                  notifications: statusLikes.map((item) {
+                                    return _buildStatusLikeItem(
+                                      context,
+                                      item: item,
+                                    );
+                                  }).toList(),
+                                ),
+                                SizedBox(height: context.dp(14)),
+                              ],
+                              if (otherNotifs.isNotEmpty) ...[
+                                _buildSectionHeader(
+                                  'Other Activity',
+                                  colorScheme,
+                                ),
+                                SizedBox(height: context.dp(6)),
+                                _buildNotificationCard(
+                                  context,
+                                  notifications: otherNotifs.map((item) {
+                                    return _buildGenericItem(
+                                      context,
+                                      item: item,
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -270,9 +295,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
       child: Text(
         title,
         style: TextStyle(
-          fontSize: context.sp(15),
+          fontSize: context.sp(13),
           fontWeight: FontWeight.w600,
-          color: colorScheme.onSurface,
+          color: colorScheme.onSurface.withValues(alpha: 0.7),
         ),
       ),
     );
@@ -283,16 +308,32 @@ class _NotificationScreenState extends State<NotificationScreen> {
     required List<Widget> notifications,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final children = <Widget>[];
+    for (int i = 0; i < notifications.length; i++) {
+      if (i > 0) {
+        children.add(
+          Divider(
+            height: 1,
+            indent: context.dp(58),
+            color: colorScheme.onSurface.withValues(alpha: 0.06),
+          ),
+        );
+      }
+      children.add(notifications[i]);
+    }
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(context.dp(18)),
+        borderRadius: BorderRadius.circular(context.dp(16)),
         border: Border.all(
           color: colorScheme.onSurface.withValues(alpha: 0.05),
           width: 1,
         ),
       ),
-      child: Column(children: notifications),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(context.dp(16)),
+        child: Column(children: children),
+      ),
     );
   }
 
@@ -314,12 +355,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: context.dp(12),
-          vertical: context.dp(10),
+          vertical: context.dp(8),
         ),
         child: Row(
           children: [
             CircleAvatar(
-              radius: context.dp(20),
+              radius: context.dp(18),
               backgroundImage: imageUrl.isNotEmpty
                   ? CachedNetworkImageProvider(imageUrl) as ImageProvider
                   : null,
@@ -328,11 +369,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   ? Icon(
                       Icons.person,
                       color: colorScheme.onSurfaceVariant,
-                      size: context.dp(18),
+                      size: context.dp(17),
                     )
                   : null,
             ),
-            SizedBox(width: context.dp(12)),
+            SizedBox(width: context.dp(10)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -343,7 +384,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: context.sp(14.5),
+                      fontSize: context.sp(14),
                       color: colorScheme.onSurface,
                     ),
                   ),
@@ -353,7 +394,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: context.sp(13),
+                      fontSize: context.sp(12.5),
                       color: colorScheme.onSurface.withValues(alpha: 0.6),
                     ),
                   ),
@@ -370,6 +411,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ],
               ),
             ),
+            SizedBox(width: context.dp(6)),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -448,14 +490,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: context.dp(12),
-          vertical: context.dp(10),
+          vertical: context.dp(8),
         ),
         child: Row(
           children: [
             Stack(
               children: [
                 CircleAvatar(
-                  radius: context.dp(20),
+                  radius: context.dp(18),
                   backgroundImage: imageUrl.isNotEmpty
                       ? CachedNetworkImageProvider(imageUrl) as ImageProvider
                       : null,
@@ -464,7 +506,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       ? huge.HugeIcon(
                           icon: huge.HugeIcons.strokeRoundedUser,
                           color: colorScheme.onSurfaceVariant,
-                          size: context.dp(18),
+                          size: context.dp(17),
                         )
                       : null,
                 ),
@@ -472,21 +514,21 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   right: 0,
                   bottom: 0,
                   child: Container(
-                    padding: const EdgeInsets.all(2.5),
+                    padding: EdgeInsets.all(context.dp(2)),
                     decoration: const BoxDecoration(
                       color: Colors.redAccent,
                       shape: BoxShape.circle,
                     ),
-                    child: const huge.HugeIcon(
+                    child: huge.HugeIcon(
                       icon: huge.HugeIcons.strokeRoundedFavourite,
-                      size: 9,
+                      size: context.dp(8),
                       color: Colors.white,
                     ),
                   ),
                 ),
               ],
             ),
-            SizedBox(width: context.dp(12)),
+            SizedBox(width: context.dp(10)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,7 +539,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: context.sp(14.5),
+                      fontSize: context.sp(14),
                       color: colorScheme.onSurface,
                     ),
                   ),
@@ -507,7 +549,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: context.sp(13),
+                      fontSize: context.sp(12.5),
                       color: colorScheme.onSurface.withValues(alpha: 0.6),
                     ),
                   ),
@@ -524,6 +566,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ],
               ),
             ),
+            SizedBox(width: context.dp(6)),
             _buildActionButton(
               context,
               icon: huge.HugeIcons.strokeRoundedDelete02,
@@ -563,12 +606,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: context.dp(12),
-          vertical: context.dp(10),
+          vertical: context.dp(8),
         ),
         child: Row(
           children: [
             CircleAvatar(
-              radius: context.dp(20),
+              radius: context.dp(18),
               backgroundImage: imageUrl.isNotEmpty
                   ? CachedNetworkImageProvider(imageUrl) as ImageProvider
                   : null,
@@ -577,11 +620,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   ? huge.HugeIcon(
                       icon: huge.HugeIcons.strokeRoundedNotification01,
                       color: colorScheme.onSurfaceVariant,
-                      size: context.dp(18),
+                      size: context.dp(17),
                     )
                   : null,
             ),
-            SizedBox(width: context.dp(12)),
+            SizedBox(width: context.dp(10)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -592,7 +635,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      fontSize: context.sp(14.5),
+                      fontSize: context.sp(14),
                       color: colorScheme.onSurface,
                     ),
                   ),
@@ -603,7 +646,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: context.sp(13),
+                        fontSize: context.sp(12.5),
                         color: colorScheme.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
@@ -621,6 +664,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ],
               ),
             ),
+            SizedBox(width: context.dp(6)),
             _buildActionButton(
               context,
               icon: huge.HugeIcons.strokeRoundedDelete02,
@@ -675,15 +719,20 @@ class _NotificationScreenState extends State<NotificationScreen> {
     required Color color,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
+      customBorder: const CircleBorder(),
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.all(context.dp(7)),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
           shape: BoxShape.circle,
         ),
-        child: huge.HugeIcon(icon: icon, color: color, size: 20),
+        child: huge.HugeIcon(
+          icon: icon,
+          color: color,
+          size: context.dp(17),
+        ),
       ),
     );
   }

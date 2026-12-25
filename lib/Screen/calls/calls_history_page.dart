@@ -10,6 +10,7 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:cuqter/Screen/calls/call_screen.dart';
 import 'package:cuqter/services/message_service.dart';
+import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 
 class GroupedCallLog {
@@ -174,12 +175,17 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
 
   void _showClearAllConfirmDialog() {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogCtx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        backgroundColor: colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+        ),
+        backgroundColor: AppColors.modalSurface(isDark),
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
@@ -198,9 +204,13 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                 ),
               ),
               const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Clear Call History?',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textMain(isDark),
+                ),
               ),
               const SizedBox(height: 10),
               Text(
@@ -208,7 +218,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
-                  color: colorScheme.onSurfaceVariant,
+                  color: AppColors.textMuted(isDark),
                 ),
               ),
               const SizedBox(height: 24),
@@ -298,13 +308,16 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
     String profilePic,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      barrierColor: AppColors.modalScrim(isDark),
+      backgroundColor: AppColors.modalSurface(isDark),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
       ),
       builder: (sheetContext) {
         return DraggableScrollableSheet(
@@ -495,7 +508,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                             : 'Outgoing Voice Call';
                       } else {
                         iconData = Icons.call_received;
-                        iconColor = Colors.blue;
+                        iconColor = colorScheme.onSurfaceVariant;
                         statusLabel = isVideo
                             ? 'Incoming Video Call'
                             : 'Incoming Voice Call';
@@ -735,6 +748,19 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       actions: [
         PopupMenuButton<String>(
           icon: Icon(Icons.more_vert, color: colorScheme.onSurface),
+          color: AppColors.modalSurface(
+            Theme.of(context).brightness == Brightness.dark,
+          ),
+          elevation: 12,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: AppColors.modalBorder(
+                Theme.of(context).brightness == Brightness.dark,
+              ),
+              width: 1.2,
+            ),
+          ),
           onSelected: (value) {
             if (value == 'select') {
               setState(() {
@@ -1012,7 +1038,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
           statusColor = Colors.green;
         } else {
           statusIcon = Icons.call_received;
-          statusColor = Colors.blue;
+          statusColor = colorScheme.onSurfaceVariant;
         }
 
         return RepaintBoundary(

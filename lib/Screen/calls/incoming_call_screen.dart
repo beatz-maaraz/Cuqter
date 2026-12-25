@@ -199,9 +199,11 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF1E293B),
+      barrierColor: const Color(0xB8000000),
+      backgroundColor: const Color(0xFF1E1E22),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: Color(0xFF3F3F46), width: 1.25),
       ),
       isScrollControlled: true,
       builder: (context) {
@@ -320,11 +322,11 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFF0A0A0B),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+            colors: [Color(0xFF161618), Color(0xFF0A0A0B)],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
           ),

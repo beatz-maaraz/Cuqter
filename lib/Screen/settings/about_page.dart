@@ -4,6 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Screen/settings/faq_page.dart';
 import 'package:cuqter/Screen/settings/report_problem_page.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -36,270 +37,277 @@ class AboutPage extends StatelessWidget {
         iconTheme: IconThemeData(color: colorScheme.onSurface),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const SizedBox(height: 10),
-            // Logo / Header with Glowing Gradients (3D look)
-            Center(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Outer glowing 3D-styled ring
-                  Container(
-                    width: 140,
-                    height: 140,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [
-                          colorScheme.primary,
-                          colorScheme.primary.withValues(alpha: 0.5),
-                          colorScheme.primaryContainer,
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
+        padding: EdgeInsets.symmetric(
+          horizontal: context.dp(16),
+          vertical: context.dp(14),
+        ),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(height: context.dp(6)),
+                // Logo / Header with Glowing Gradients (3D look)
+                Center(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Outer glowing 3D-styled ring
+                      Container(
+                        width: context.dp(106).clamp(88.0, 128.0),
+                        height: context.dp(106).clamp(88.0, 128.0),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [
+                              colorScheme.primary,
+                              colorScheme.primary.withValues(alpha: 0.5),
+                              colorScheme.primaryContainer,
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: colorScheme.primary.withValues(alpha: 0.3),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                              spreadRadius: 2,
+                            ),
+                          ],
+                        ),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: colorScheme.primary.withValues(alpha: 0.3),
-                          blurRadius: 25,
-                          offset: const Offset(0, 12),
-                          spreadRadius: 2,
+                      // Inner container showing official brand icon cleanly clipped
+                      Container(
+                        width: context.dp(88).clamp(72.0, 108.0),
+                        height: context.dp(88).clamp(72.0, 108.0),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surface,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/icon/icon.png',
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Icon(
+                              Icons.chat_bubble_rounded,
+                              size: context.dp(42),
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  // Inner container showing official brand icon cleanly clipped
-                  Container(
-                    width: 116,
-                    height: 116,
-                    decoration: BoxDecoration(
-                      color: colorScheme.surface,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        'assets/icon/icon.png',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Icon(
-                          Icons.chat_bubble_rounded,
-                          size: 56,
+                ),
+                SizedBox(height: context.dp(16)),
+                Text(
+                  'Cuqter Messenger',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(22),
+                    fontWeight: FontWeight.bold,
+                    color: colorScheme.onSurface,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                SizedBox(height: context.dp(6)),
+                FutureBuilder<PackageInfo>(
+                  future: PackageInfo.fromPlatform(),
+                  builder: (context, snapshot) {
+                    final versionText =
+                        (snapshot.hasData && snapshot.data != null)
+                            ? 'Version ${snapshot.data!.version} (${snapshot.data!.buildNumber})'
+                            : 'Version 1.4.21'; // Fallback
+                    return Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(10),
+                        vertical: context.dp(4),
+                      ),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(context.dp(16)),
+                      ),
+                      child: Text(
+                        versionText,
+                        textScaler: context.clampedTextScaler(maxScale: 1.15),
+                        style: TextStyle(
+                          fontSize: context.sp(11),
+                          fontWeight: FontWeight.bold,
                           color: colorScheme.primary,
                         ),
                       ),
-                    ),
+                    );
+                  },
+                ),
+                SizedBox(height: context.dp(16)),
+                Text(
+                  'Cuqter is a next-generation messaging platform built to prioritize your privacy, comfort, and interactive styling. Connect seamlessly with friends, personalize your chat experience, and explore built-in AI generators.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(13),
+                    height: 1.5,
+                    color: colorScheme.onSurface.withValues(alpha: 0.65),
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Cuqter Messenger',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onSurface,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 8),
-            FutureBuilder<PackageInfo>(
-              future: PackageInfo.fromPlatform(),
-              builder: (context, snapshot) {
-                final versionText =
-                    (snapshot.hasData && snapshot.data != null)
-                        ? 'Version ${snapshot.data!.version} (${snapshot.data!.buildNumber})'
-                        : 'Version 1.4.21'; // Fallback
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
+                ),
+                SizedBox(height: context.dp(22)),
+
+                // Key Features Section
+                Align(
+                  alignment: Alignment.centerLeft,
                   child: Text(
-                    versionText,
+                    'CORE FEATURES',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: context.sp(11),
                       fontWeight: FontWeight.bold,
-                      color: colorScheme.primary,
+                      letterSpacing: 1.0,
+                      color: colorScheme.onSurface.withValues(alpha: 0.45),
                     ),
                   ),
-                );
-              },
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Cuqter is a next-generation messaging platform built to prioritize your privacy, comfort, and interactive styling. Connect seamlessly with friends, personalize your chat experience, and explore built-in AI generators.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.6,
-                color: colorScheme.onSurface.withValues(alpha: 0.65),
-              ),
-            ),
-            const SizedBox(height: 36),
-
-            // Key Features Section
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'CORE FEATURES',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                  color: colorScheme.onSurface.withValues(alpha: 0.4),
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _buildFeatureCard(
-              context,
-              icon: huge.HugeIcons.strokeRoundedBubbleChat,
-              title: 'Cozy Interface',
-              description:
-                  'Highly customized theme system with light/dark options and rich chat wallpapers.',
-            ),
-            const SizedBox(height: 12),
-            _buildFeatureCard(
-              context,
-              icon: huge.HugeIcons.strokeRoundedSecurityValidation,
-              title: 'Secure Delivery',
-              description:
-                  'Real-time database updates with message seen/unseen tick statuses.',
-            ),
-            const SizedBox(height: 12),
-            _buildFeatureCard(
-              context,
-              icon: huge.HugeIcons.strokeRoundedAiBrain01,
-              title: 'AI Image Generator',
-              description:
-                  'Create and generate artwork directly into your conversations.',
-            ),
-            const SizedBox(height: 36),
+                SizedBox(height: context.dp(8)),
+                _buildFeatureCard(
+                  context,
+                  icon: huge.HugeIcons.strokeRoundedBubbleChat,
+                  title: 'Cozy Interface',
+                  description:
+                      'Highly customized theme system with light/dark options and rich chat wallpapers.',
+                ),
+                SizedBox(height: context.dp(8)),
+                _buildFeatureCard(
+                  context,
+                  icon: huge.HugeIcons.strokeRoundedSecurityValidation,
+                  title: 'Secure Delivery',
+                  description:
+                      'Real-time database updates with message seen/unseen tick statuses.',
+                ),
+                SizedBox(height: context.dp(8)),
+                _buildFeatureCard(
+                  context,
+                  icon: huge.HugeIcons.strokeRoundedAiBrain01,
+                  title: 'AI Image Generator',
+                  description:
+                      'Create and generate artwork directly into your conversations.',
+                ),
+                SizedBox(height: context.dp(22)),
 
-            // Support, Legal & Policy links
-            Table(
-              columnWidths: const {
-                0: FlexColumnWidth(1),
-                1: FixedColumnWidth(16),
-                2: FlexColumnWidth(1),
-              },
-              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              children: [
-                TableRow(
+                // Support, Legal & Policy links
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: context.dp(8),
+                  runSpacing: context.dp(2),
                   children: [
-                    Align(
-                      alignment: Alignment.center,
-                      child: TextButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const FaqPage(),
-                            ),
-                          );
-                        },
-                        child: Text(
-                          'FAQ',
-                          style: TextStyle(
-                            color: colorScheme.primary,
-                            fontWeight: FontWeight.w600,
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(10),
+                          vertical: context.dp(6),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const FaqPage(),
                           ),
+                        );
+                      },
+                      child: Text(
+                        'FAQ',
+                        style: TextStyle(
+                          fontSize: context.sp(13),
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    Center(
-                      child: Container(
-                        width: 1,
-                        height: 16,
-                        color: colorScheme.onSurface.withValues(alpha: 0.2),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(10),
+                          vertical: context.dp(6),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ReportProblemPage(),
+                          ),
+                        );
+                      },
+                      child: Text(
+                        'Send Feedback',
+                        style: TextStyle(
+                          fontSize: context.sp(13),
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    Align(
-                      alignment: Alignment.center,
-                      child: TextButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const ReportProblemPage(),
-                            ),
-                          );
-                        },
-                        child: Text(
-                          'Send Feedback',
-                          style: TextStyle(
-                            color: colorScheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(10),
+                          vertical: context.dp(6),
+                        ),
+                      ),
+                      onPressed: () => _launchUrl('https://cuqter.com/terms'),
+                      child: Text(
+                        'Terms of Service',
+                        style: TextStyle(
+                          fontSize: context.sp(13),
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(10),
+                          vertical: context.dp(6),
+                        ),
+                      ),
+                      onPressed: () =>
+                          _launchUrl('https://cuqter.com/privacy'),
+                      child: Text(
+                        'Privacy Policy',
+                        style: TextStyle(
+                          fontSize: context.sp(13),
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ],
                 ),
-                TableRow(
-                  children: [
-                    Align(
-                      alignment: Alignment.center,
-                      child: TextButton(
-                        onPressed: () => _launchUrl('https://cuqter.com/terms'),
-                        child: Text(
-                          'Terms of Service',
-                          style: TextStyle(
-                            color: colorScheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Center(
-                      child: Container(
-                        width: 1,
-                        height: 16,
-                        color: colorScheme.onSurface.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.center,
-                      child: TextButton(
-                        onPressed: () =>
-                            _launchUrl('https://cuqter.com/privacy'),
-                        child: Text(
-                          'Privacy Policy',
-                          style: TextStyle(
-                            color: colorScheme.primary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                SizedBox(height: context.dp(14)),
+                Text(
+                  '© 2026 Cuqter UI. All rights reserved.',
+                  style: TextStyle(
+                    fontSize: context.sp(11),
+                    color: colorScheme.onSurface.withValues(alpha: 0.4),
+                  ),
                 ),
+                SizedBox(height: context.dp(16)),
               ],
             ),
-            const SizedBox(height: 24),
-            Text(
-              '© 2026 Cuqter UI. All rights reserved.',
-              style: TextStyle(
-                fontSize: 12,
-                color: colorScheme.onSurface.withValues(alpha: 0.4),
-              ),
-            ),
-            const SizedBox(height: 20),
-          ],
+          ),
         ),
       ),
     );
@@ -315,10 +323,10 @@ class AboutPage extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(context.dp(12)),
       decoration: BoxDecoration(
         color: colorScheme.onSurface.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(context.dp(16)),
         border: Border.all(
           color: colorScheme.onSurface.withValues(alpha: 0.06),
         ),
@@ -327,36 +335,36 @@ class AboutPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: EdgeInsets.all(context.dp(8)),
             decoration: BoxDecoration(
               color: colorScheme.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: huge.HugeIcon(
               icon: icon,
-              size: 22,
+              size: context.dp(19),
               color: colorScheme.primary,
             ),
           ),
-          const SizedBox(width: 16),
+          SizedBox(width: context.dp(12)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 16,
+                  style: TextStyle(
+                    fontSize: context.sp(14),
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: context.dp(2)),
                 Text(
                   description,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: context.sp(12),
                     color: colorScheme.onSurface.withValues(alpha: 0.6),
-                    height: 1.4,
+                    height: 1.35,
                   ),
                 ),
               ],

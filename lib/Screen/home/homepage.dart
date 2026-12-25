@@ -318,16 +318,26 @@ class _HomepageState extends State<Homepage>
   }
 
   void _showDeleteConfirmDialog() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
+        backgroundColor: AppColors.modalSurface(isDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+        ),
+        title: Text(
           'Delete conversations?',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            color: AppColors.textMain(isDark),
+          ),
         ),
         content: Text(
           'Are you sure you want to delete the selected ${_selectedUserIds.length} chat(s) and all their messages? This action cannot be undone.',
+          style: TextStyle(color: AppColors.textMuted(isDark)),
         ),
         actions: [
           TextButton(
@@ -414,12 +424,16 @@ class _HomepageState extends State<Homepage>
     final profilePic = userData['profilepic']?.toString();
     final isOnline = userData['isOnline'] == true;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showMenu(
       context: context,
       position: position,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      color: colorScheme.surfaceContainerHighest,
-      elevation: 6,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+      ),
+      color: AppColors.modalSurface(isDark),
+      elevation: 12,
       items: <PopupMenuEntry<dynamic>>[
         PopupMenuItem(
           height: 38,
@@ -595,9 +609,7 @@ class _HomepageState extends State<Homepage>
                               IconButton(
                                 icon: huge.HugeIcon(
                                   icon: huge.HugeIcons.strokeRoundedCancel01,
-                                  color: isDark
-                                      ? AppColors.textSecondary
-                                      : const Color(0xFF111827),
+                                  color: AppColors.textMain(isDark),
                                   size: context.dp(22),
                                 ),
                                 onPressed: () {
@@ -616,9 +628,7 @@ class _HomepageState extends State<Homepage>
                                   style: TextStyle(
                                     fontSize: context.sp(19),
                                     fontWeight: FontWeight.bold,
-                                    color: isDark
-                                        ? AppColors.textPrimary
-                                        : const Color(0xFF111827),
+                                    color: AppColors.textMain(isDark),
                                   ),
                                 ),
                               ),
@@ -631,9 +641,7 @@ class _HomepageState extends State<Homepage>
                             IconButton(
                               icon: huge.HugeIcon(
                                 icon: huge.HugeIcons.strokeRoundedPin02,
-                                color: isDark
-                                    ? AppColors.textSecondary
-                                    : const Color(0xFF111827),
+                                color: AppColors.textMain(isDark),
                                 size: context.dp(22),
                               ),
                               onPressed: () async {
@@ -668,9 +676,7 @@ class _HomepageState extends State<Homepage>
                           style: TextStyle(
                             fontSize: context.sp(22),
                             fontWeight: FontWeight.bold,
-                            color: isDark
-                                ? AppColors.textPrimary
-                                : const Color(0xFF111827),
+                            color: AppColors.textMain(isDark),
                             letterSpacing: -0.5,
                           ),
                         ),
@@ -721,9 +727,7 @@ class _HomepageState extends State<Homepage>
                                 );
                               },
                               icon: AnimatedNotificationBell(
-                                color: isDark
-                                    ? AppColors.textSecondary
-                                    : const Color(0xFF111827),
+                                color: AppColors.textMain(isDark),
                                 size: context.dp(22),
                               ),
                             ),
@@ -738,22 +742,18 @@ class _HomepageState extends State<Homepage>
               padding: EdgeInsets.symmetric(horizontal: context.dp(16)),
               child: Container(
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.persistentBar
-                      : const Color(0xFFF3F4F6),
+                  color: AppColors.surfaceCard(isDark),
                   borderRadius: BorderRadius.circular(context.dp(18)),
                   border: Border.all(
-                    color: isDark
-                        ? AppColors.divider
-                        : const Color(0xFFE5E7EB),
+                    color: AppColors.dividerColor(isDark),
                     width: 1.0,
                   ),
                   boxShadow: isDark
                       ? null
                       : [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 8,
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
                         ],
@@ -793,17 +793,13 @@ class _HomepageState extends State<Homepage>
                     isDense: true,
                     hintText: 'Search users...',
                     hintStyle: TextStyle(
-                      color: isDark
-                          ? AppColors.textSecondary
-                          : const Color(0xFF4B5563),
+                      color: AppColors.textMuted(isDark),
                       fontSize: context.sp(14),
                     ),
                     prefixIcon: Icon(
                       Icons.search,
                       size: context.dp(20),
-                      color: isDark
-                          ? AppColors.textSecondary
-                          : const Color(0xFF4B5563),
+                      color: AppColors.textMuted(isDark),
                     ),
                     filled: false,
                     border: InputBorder.none,
@@ -965,9 +961,7 @@ class _HomepageState extends State<Homepage>
                           separatorBuilder: (context, index) => Divider(
                             height: 1,
                             thickness: 1,
-                            color: isDark
-                                ? AppColors.divider
-                                : const Color(0xFFF3F4F6),
+                            color: AppColors.dividerColor(isDark),
                             indent: context.dp(68),
                             endIndent: context.dp(12),
                           ),
@@ -1165,7 +1159,15 @@ class _HomepageState extends State<Homepage>
                                               if (widget.isDesktop) {
                                                 showDialog(
                                                   context: context,
+                                                  barrierColor:
+                                                      AppColors.modalScrim(
+                                                        isDark,
+                                                      ),
                                                   builder: (context) => Dialog(
+                                                    backgroundColor:
+                                                        AppColors.modalSurface(
+                                                          isDark,
+                                                        ),
                                                     clipBehavior:
                                                         Clip.antiAlias,
                                                     shape: RoundedRectangleBorder(
@@ -1173,6 +1175,13 @@ class _HomepageState extends State<Homepage>
                                                           BorderRadius.circular(
                                                             context.dp(20),
                                                           ),
+                                                      side: BorderSide(
+                                                        color:
+                                                            AppColors.modalBorder(
+                                                              isDark,
+                                                            ),
+                                                        width: 1.25,
+                                                      ),
                                                     ),
                                                     child: ConstrainedBox(
                                                       constraints:
@@ -1287,11 +1296,9 @@ class _HomepageState extends State<Homepage>
                                                   style: TextStyle(
                                                     fontWeight: FontWeight.w600,
                                                     fontSize: context.sp(15.5),
-                                                    color: isDark
-                                                        ? AppColors.textPrimary
-                                                        : const Color(
-                                                            0xFF111827,
-                                                          ),
+                                                    color: AppColors.textMain(
+                                                      isDark,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
@@ -1306,10 +1313,9 @@ class _HomepageState extends State<Homepage>
                                                       icon: huge
                                                           .HugeIcons
                                                           .strokeRoundedPin02,
-                                                      color: isDark
-                                                          ? AppColors
-                                                                .interactiveFocus
-                                                          : colorScheme.primary,
+                                                      color: AppColors.textMain(
+                                                        isDark,
+                                                      ),
                                                       size: context.dp(13),
                                                     ),
                                                     SizedBox(
@@ -1322,12 +1328,9 @@ class _HomepageState extends State<Homepage>
                                                       fontSize: context.sp(
                                                         11.5,
                                                       ),
-                                                      color: isDark
-                                                          ? AppColors
-                                                                .textSecondary
-                                                          : const Color(
-                                                              0xFF4B5563,
-                                                            ),
+                                                      color: AppColors.textMuted(
+                                                        isDark,
+                                                      ),
                                                     ),
                                                   ),
                                                 ],
@@ -1349,13 +1352,12 @@ class _HomepageState extends State<Homepage>
                                                             : Icons.done,
                                                         size: context.dp(15),
                                                         color: lastMsg.isRead
-                                                            ? Colors.blue
-                                                            : (isDark
-                                                                  ? AppColors
-                                                                        .textSecondary
-                                                                  : const Color(
-                                                                      0xFF4B5563,
-                                                                    )),
+                                                            ? AppColors.textMain(
+                                                                isDark,
+                                                              )
+                                                            : AppColors.textMuted(
+                                                                isDark,
+                                                              ),
                                                       ),
                                                       SizedBox(
                                                         width: context.dp(4),
@@ -1368,12 +1370,9 @@ class _HomepageState extends State<Homepage>
                                                         overflow: TextOverflow
                                                             .ellipsis,
                                                         style: TextStyle(
-                                                          color: isDark
-                                                              ? AppColors
-                                                                    .textSecondary
-                                                              : const Color(
-                                                                  0xFF4B5563,
-                                                                ),
+                                                          color: AppColors.textMuted(
+                                                            isDark,
+                                                          ),
                                                           fontSize: context.sp(
                                                             13.5,
                                                           ),
@@ -1413,11 +1412,8 @@ class _HomepageState extends State<Homepage>
                                                                 .dp(18),
                                                           ),
                                                       decoration: BoxDecoration(
-                                                        color: isDark
-                                                            ? AppColors
-                                                                  .interactiveFocus
-                                                            : colorScheme
-                                                                  .primary,
+                                                        color:
+                                                            colorScheme.primary,
                                                         borderRadius:
                                                             BorderRadius.circular(
                                                               context.dp(10),
@@ -1433,10 +1429,8 @@ class _HomepageState extends State<Homepage>
                                                                 maxScale: 1.15,
                                                               ),
                                                           style: TextStyle(
-                                                            color: isDark
-                                                                ? AppColors
-                                                                      .textPrimary
-                                                                : Colors.white,
+                                                            color: colorScheme
+                                                                .onPrimary,
                                                             fontSize: context
                                                                 .sp(10.5),
                                                             fontWeight:
@@ -1746,9 +1740,9 @@ class _HomepageState extends State<Homepage>
                 style: TextStyle(
                   fontSize: context.sp(11),
                   fontWeight: FontWeight.w500,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? colorScheme.onSurface
-                      : const Color(0xFF111827),
+                  color: AppColors.textMain(
+                    Theme.of(context).brightness == Brightness.dark,
+                  ),
                 ),
               ),
             ],
@@ -1834,9 +1828,9 @@ class _HomepageState extends State<Homepage>
                 style: TextStyle(
                   fontSize: context.sp(11),
                   fontWeight: FontWeight.w500,
-                  color: Theme.of(context).brightness == Brightness.dark
-                      ? colorScheme.onSurface
-                      : const Color(0xFF111827),
+                  color: AppColors.textMain(
+                    Theme.of(context).brightness == Brightness.dark,
+                  ),
                 ),
               ),
             ],

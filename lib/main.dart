@@ -176,88 +176,143 @@ class _MainAppState extends State<MainApp> {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: themeProvider.primaryColor,
-          brightness: Brightness.light,
-        ).copyWith(
-          primary: themeProvider.primaryColor,
+        colorScheme: const ColorScheme.light(
+          primary: AppColors.accentMonochromeLight,
           onPrimary: Colors.white,
-          primaryContainer: const Color(0xFFEDE9FE),
-          onPrimaryContainer: const Color(0xFF5B21B6),
-          secondary: themeProvider.primaryColor,
+          primaryContainer: AppColors.lightSurfaceContainerHighest,
+          onPrimaryContainer: AppColors.lightTextPrimary,
+          secondary: Color(0xFF3F3F46),
           onSecondary: Colors.white,
-          secondaryContainer: const Color(0xFFF3E8FF),
-          onSecondaryContainer: const Color(0xFF6B21A8),
-          surface: AppColors.lightChatListSurface, // crisp white chat list surface #FFFFFF
-          surfaceDim: const Color(0xFFF1F5F9),
-          surfaceBright: AppColors.lightChatListSurface,
-          surfaceContainerLowest: AppColors.lightBackground, // clean off-white background #F8FAFC
-          surfaceContainerLow: AppColors.lightBackground,
-          surfaceContainer: AppColors.lightChatListSurface, // crisp white chat list surface #FFFFFF
-          surfaceContainerHigh: const Color(0xFFF1F5F9),
-          surfaceContainerHighest: const Color(0xFFE2E8F0),
+          secondaryContainer: AppColors.lightChatListSurface,
+          onSecondaryContainer: AppColors.lightTextPrimary,
+          tertiary: Color(0xFF52525B),
+          onTertiary: Colors.white,
+          error: AppColors.errorFailed,
+          onError: Colors.white,
+          errorContainer: Color(0xFFFEE2E2),
+          onErrorContainer: Color(0xFF7F1D1D),
+          surface: AppColors.lightBackground,
+          surfaceDim: AppColors.lightSurfaceContainerHigh,
+          surfaceBright: AppColors.lightBackground,
+          surfaceContainerLowest: AppColors.lightBackground,
+          surfaceContainerLow: Color(0xFFFAFAFA),
+          surfaceContainer: AppColors.lightChatListSurface,
+          surfaceContainerHigh: AppColors.lightSurfaceContainerHigh,
+          surfaceContainerHighest: AppColors.lightSurfaceContainerHighest,
           onSurface: AppColors.lightTextPrimary,
           onSurfaceVariant: AppColors.lightTextSecondary,
-          outline: const Color(0xFFCBD5E1),
+          outline: AppColors.lightModalBorder,
           outlineVariant: AppColors.lightDivider,
+          scrim: AppColors.lightScrim,
         ),
-        scaffoldBackgroundColor: AppColors.lightBackground, // clean off-white background #F8FAFC
+        scaffoldBackgroundColor: AppColors.lightBackground,
         dividerColor: AppColors.lightDivider,
         dividerTheme: const DividerThemeData(
           color: AppColors.lightDivider,
           thickness: 1,
         ),
-        navigationRailTheme: NavigationRailThemeData(
+        navigationRailTheme: const NavigationRailThemeData(
           backgroundColor: AppColors.lightBackground,
-          indicatorColor: const Color(0xFFEDE9FE),
-          minWidth: 78,
+          indicatorColor: AppColors.lightSurfaceContainerHighest,
+          minWidth: 72,
           selectedIconTheme: IconThemeData(
-            color: themeProvider.primaryColor,
+            color: AppColors.lightTextPrimary,
             size: 21,
           ),
-          unselectedIconTheme: const IconThemeData(
-            color: Color(0xFF64748B),
+          unselectedIconTheme: IconThemeData(
+            color: AppColors.lightTextSecondary,
             size: 21,
           ),
           selectedLabelTextStyle: TextStyle(
-            color: themeProvider.primaryColor,
+            color: AppColors.lightTextPrimary,
             fontWeight: FontWeight.w700,
             fontSize: 10.5,
             letterSpacing: 0.2,
           ),
-          unselectedLabelTextStyle: const TextStyle(
-            color: Color(0xFF64748B),
+          unselectedLabelTextStyle: TextStyle(
+            color: AppColors.lightTextSecondary,
             fontWeight: FontWeight.w500,
             fontSize: 10.5,
             letterSpacing: 0.2,
           ),
           useIndicator: true,
-          indicatorShape: const StadiumBorder(),
+          indicatorShape: StadiumBorder(),
         ),
         appBarTheme: const AppBarTheme(
           backgroundColor: AppColors.lightBackground,
           foregroundColor: AppColors.lightTextPrimary,
           elevation: 0,
           scrolledUnderElevation: 0,
-          iconTheme: IconThemeData(color: AppColors.lightTextSecondary),
+          iconTheme: IconThemeData(color: AppColors.lightTextPrimary),
         ),
         listTileTheme: const ListTileThemeData(
           horizontalTitleGap: 12,
           minVerticalPadding: 6,
           contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: AppColors.lightModalSurface,
+          surfaceTintColor: Colors.transparent,
+          barrierColor: AppColors.lightScrim,
+          elevation: 16,
+          shadowColor: Colors.black.withValues(alpha: 0.28),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(
+              color: AppColors.lightModalBorder,
+              width: 1.25,
+            ),
+          ),
+          titleTextStyle: const TextStyle(
+            color: AppColors.lightTextPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+          contentTextStyle: const TextStyle(
+            color: AppColors.lightTextSecondary,
+            fontSize: 14,
+          ),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          backgroundColor: AppColors.lightModalSurface,
+          modalBackgroundColor: AppColors.lightModalSurface,
+          modalBarrierColor: AppColors.lightScrim,
+          surfaceTintColor: Colors.transparent,
+          elevation: 16,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            side: BorderSide(color: AppColors.lightModalBorder, width: 1.2),
+          ),
+        ),
+        popupMenuTheme: PopupMenuThemeData(
+          color: AppColors.lightModalSurface,
+          surfaceTintColor: Colors.transparent,
+          elevation: 12,
+          shadowColor: Colors.black.withValues(alpha: 0.22),
+          textStyle: const TextStyle(
+            color: AppColors.lightTextPrimary,
+            fontSize: 14,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(
+              color: AppColors.lightModalBorder,
+              width: 1.2,
+            ),
+          ),
+        ),
         cardTheme: CardThemeData(
           color: AppColors.lightChatListSurface,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(18),
             side: const BorderSide(color: AppColors.lightDivider),
           ),
         ),
         snackBarTheme: SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF1E293B),
-          elevation: 6,
+          backgroundColor: AppColors.accentMonochromeLight,
+          elevation: 8,
           contentTextStyle: const TextStyle(
             color: Colors.white,
             fontSize: 13.5,
@@ -266,8 +321,8 @@ class _MainAppState extends State<MainApp> {
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(
-              color: Colors.white.withValues(alpha: 0.15),
+            side: const BorderSide(
+              color: AppColors.darkModalBorder,
               width: 1,
             ),
           ),
@@ -276,70 +331,74 @@ class _MainAppState extends State<MainApp> {
       darkTheme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: themeProvider.primaryColor,
-          brightness: Brightness.dark,
-        ).copyWith(
-          primary: themeProvider.primaryColor,
-          onPrimary: Colors.white,
-          primaryContainer: const Color(0xFF6D28D9),
-          onPrimaryContainer: const Color(0xFFEDE9FE),
-          secondary: themeProvider.primaryColor,
-          onSecondary: Colors.white,
-          secondaryContainer: const Color(0xFF4C1D95),
-          onSecondaryContainer: const Color(0xFFDDD6FE),
-          surface: AppColors.darkChatListSurface, // distinct chat list surface #1E293B
+        colorScheme: const ColorScheme.dark(
+          primary: AppColors.accentMonochromeDark,
+          onPrimary: AppColors.lightTextPrimary,
+          primaryContainer: AppColors.outgoingMessageDark,
+          onPrimaryContainer: AppColors.darkTextPrimary,
+          secondary: AppColors.darkTextSecondary,
+          onSecondary: AppColors.lightTextPrimary,
+          secondaryContainer: AppColors.darkSurfaceContainerHigh,
+          onSecondaryContainer: AppColors.darkTextPrimary,
+          tertiary: Color(0xFFD4D4D8),
+          onTertiary: AppColors.lightTextPrimary,
+          error: AppColors.errorFailed,
+          onError: Colors.white,
+          errorContainer: Color(0xFF450A0A),
+          onErrorContainer: Color(0xFFFCA5A5),
+          surface: AppColors.darkBackground,
           surfaceDim: AppColors.darkBackground,
           surfaceBright: AppColors.darkSurfaceContainerHigh,
-          surfaceContainerLowest: AppColors.darkBackground, // primary background #0F172A
-          surfaceContainerLow: AppColors.darkBackground,
-          surfaceContainer: AppColors.darkChatListSurface, // distinct chat list surface #1E293B
+          surfaceContainerLowest: AppColors.darkBackground,
+          surfaceContainerLow: Color(0xFF121214),
+          surfaceContainer: AppColors.darkChatListSurface,
           surfaceContainerHigh: AppColors.darkSurfaceContainerHigh,
           surfaceContainerHighest: AppColors.darkSurfaceContainerHighest,
           onSurface: AppColors.darkTextPrimary,
           onSurfaceVariant: AppColors.darkTextSecondary,
-          outline: AppColors.darkSurfaceContainerHighest,
+          outline: AppColors.darkModalBorder,
           outlineVariant: AppColors.darkDivider,
+          scrim: AppColors.darkScrim,
         ),
-        scaffoldBackgroundColor: AppColors.darkBackground, // primary background #0F172A
+        scaffoldBackgroundColor: AppColors.darkBackground,
         dividerColor: AppColors.darkDivider,
         dividerTheme: const DividerThemeData(
           color: AppColors.darkDivider,
           thickness: 1,
         ),
-        navigationRailTheme: NavigationRailThemeData(
+        navigationRailTheme: const NavigationRailThemeData(
           backgroundColor: AppColors.darkBackground,
-          indicatorColor: const Color(0xFF4C1D95),
-          minWidth: 78,
+          indicatorColor: AppColors.darkSurfaceContainerHigh,
+          minWidth: 72,
           selectedIconTheme: IconThemeData(
-            color: themeProvider.primaryColor,
+            color: AppColors.darkTextPrimary,
             size: 21,
           ),
-          unselectedIconTheme: const IconThemeData(
-            color: Color(0xFF94A3B8),
+          unselectedIconTheme: IconThemeData(
+            color: AppColors.darkTextSecondary,
             size: 21,
           ),
           selectedLabelTextStyle: TextStyle(
-            color: themeProvider.primaryColor,
+            color: AppColors.darkTextPrimary,
             fontWeight: FontWeight.w700,
             fontSize: 10.5,
             letterSpacing: 0.2,
           ),
-          unselectedLabelTextStyle: const TextStyle(
-            color: Color(0xFF94A3B8),
+          unselectedLabelTextStyle: TextStyle(
+            color: AppColors.darkTextSecondary,
             fontWeight: FontWeight.w500,
             fontSize: 10.5,
             letterSpacing: 0.2,
           ),
           useIndicator: true,
-          indicatorShape: const StadiumBorder(),
+          indicatorShape: StadiumBorder(),
         ),
         appBarTheme: const AppBarTheme(
           backgroundColor: AppColors.darkBackground,
           foregroundColor: AppColors.darkTextPrimary,
           elevation: 0,
           scrolledUnderElevation: 0,
-          iconTheme: IconThemeData(color: AppColors.darkTextSecondary),
+          iconTheme: IconThemeData(color: AppColors.darkTextPrimary),
         ),
         listTileTheme: const ListTileThemeData(
           horizontalTitleGap: 12,
@@ -351,50 +410,80 @@ class _MainAppState extends State<MainApp> {
           selectedItemColor: AppColors.darkTextPrimary,
           unselectedItemColor: AppColors.darkTextSecondary,
         ),
-        dialogTheme: const DialogThemeData(
-          backgroundColor: AppColors.darkChatListSurface,
+        dialogTheme: DialogThemeData(
+          backgroundColor: AppColors.darkModalSurface,
           surfaceTintColor: Colors.transparent,
-          titleTextStyle: TextStyle(
+          barrierColor: AppColors.darkScrim,
+          elevation: 18,
+          shadowColor: Colors.black.withValues(alpha: 0.65),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(
+              color: AppColors.darkModalBorder,
+              width: 1.25,
+            ),
+          ),
+          titleTextStyle: const TextStyle(
             color: AppColors.darkTextPrimary,
             fontSize: 18,
             fontWeight: FontWeight.bold,
           ),
-          contentTextStyle: TextStyle(
-            color: AppColors.darkTextPrimary,
+          contentTextStyle: const TextStyle(
+            color: AppColors.darkTextSecondary,
             fontSize: 14,
           ),
         ),
         bottomSheetTheme: const BottomSheetThemeData(
-          backgroundColor: AppColors.darkChatListSurface,
+          backgroundColor: AppColors.darkModalSurface,
+          modalBackgroundColor: AppColors.darkModalSurface,
+          modalBarrierColor: AppColors.darkScrim,
           surfaceTintColor: Colors.transparent,
+          elevation: 18,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            side: BorderSide(color: AppColors.darkModalBorder, width: 1.2),
+          ),
         ),
-        popupMenuTheme: const PopupMenuThemeData(
-          color: AppColors.darkChatListSurface,
+        popupMenuTheme: PopupMenuThemeData(
+          color: AppColors.darkModalSurface,
           surfaceTintColor: Colors.transparent,
+          elevation: 14,
+          shadowColor: Colors.black.withValues(alpha: 0.55),
+          textStyle: const TextStyle(
+            color: AppColors.darkTextPrimary,
+            fontSize: 14,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: const BorderSide(
+              color: AppColors.darkModalBorder,
+              width: 1.2,
+            ),
+          ),
         ),
         cardTheme: CardThemeData(
           color: AppColors.darkChatListSurface,
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(18),
             side: const BorderSide(color: AppColors.darkDivider),
           ),
         ),
         snackBarTheme: SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF1E293B),
-          elevation: 6,
+          backgroundColor: AppColors.darkModalSurface,
+          elevation: 10,
           contentTextStyle: const TextStyle(
-            color: Colors.white,
+            color: AppColors.darkTextPrimary,
             fontSize: 13.5,
             fontWeight: FontWeight.w500,
             height: 1.3,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
-            side: BorderSide(
-              color: Colors.white.withValues(alpha: 0.15),
-              width: 1,
+            side: const BorderSide(
+              color: AppColors.darkModalBorder,
+              width: 1.2,
             ),
           ),
         ),

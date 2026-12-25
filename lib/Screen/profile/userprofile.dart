@@ -4,6 +4,7 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
+import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 
@@ -35,11 +36,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
   void _confirmAndBlockUser(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogContext) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        backgroundColor: AppColors.modalSurface(isDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+        ),
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -172,18 +179,24 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   void _showCallComingSoon(BuildContext context, {required bool isVideo}) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) {
         return Container(
           decoration: BoxDecoration(
-            color: colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+            color: AppColors.modalSurface(isDark),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border.all(
+              color: AppColors.modalBorder(isDark),
+              width: 1.25,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.18),
+                color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.2),
                 blurRadius: 32,
                 offset: const Offset(0, -8),
               ),
@@ -328,21 +341,18 @@ class _UserProfilePageState extends State<UserProfilePage> {
       ),
       body: Stack(
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width > 600
-                    ? 600
-                    : MediaQuery.sizeOf(context).width,
-              ),
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  context.dp(18),
-                  context.dp(16),
-                  context.dp(18),
-                  context.dp(90),
-                ),
-            child: Column(
+          SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              context.dp(18),
+              context.dp(16),
+              context.dp(18),
+              context.dp(90),
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640),
+                child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(

@@ -5,7 +5,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/services/local_storage_service.dart';
+import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class StorageDetails {
   final int size;
@@ -213,52 +215,68 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
   Future<void> _clearLocalDownloads() async {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     final confirm = await showDialog<bool>(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: colorScheme.errorContainer.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(22)),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        child: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(context.dp(20)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(context.dp(12)),
+                  decoration: BoxDecoration(
+                    color: colorScheme.errorContainer.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: huge.HugeIcon(
+                    icon: huge.HugeIcons.strokeRoundedDelete02,
+                    color: colorScheme.error,
+                    size: context.dp(26),
+                  ),
                 ),
-                child: huge.HugeIcon(
-                  icon: huge.HugeIcons.strokeRoundedDelete02,
-                  color: colorScheme.error,
-                  size: 32,
+                SizedBox(height: context.dp(16)),
+                Text(
+                  'Delete downloaded media?',
+                  style: TextStyle(
+                    fontSize: context.sp(18),
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Delete downloaded media?',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'This will permanently delete all downloaded files (photos, videos, audio, and documents) saved by Cuqter on your device. You can download them again from chats at any time.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
+                SizedBox(height: context.dp(8)),
+                Text(
+                  'This will permanently delete all downloaded files (photos, videos, audio, and documents) saved by Cuqter on your device. You can download them again from chats at any time.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(13),
                   color: colorScheme.onSurface.withValues(alpha: 0.6),
                 ),
               ),
-              const SizedBox(height: 32),
+              SizedBox(height: context.dp(18)),
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colorScheme.error,
                     foregroundColor: colorScheme.onError,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: EdgeInsets.symmetric(vertical: context.dp(12)),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                      borderRadius: BorderRadius.circular(context.dp(24)),
                     ),
                   ),
                   onPressed: () => Navigator.pop(context, true),
@@ -268,7 +286,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: context.dp(8)),
               SizedBox(
                 width: double.infinity,
                 child: TextButton(
@@ -276,9 +294,9 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
                     backgroundColor: colorScheme.surfaceContainerHighest
                         .withValues(alpha: 0.5),
                     foregroundColor: colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    padding: EdgeInsets.symmetric(vertical: context.dp(12)),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                      borderRadius: BorderRadius.circular(context.dp(24)),
                     ),
                   ),
                   onPressed: () => Navigator.pop(context, false),
@@ -290,6 +308,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -350,6 +369,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
         title: Text(
           'Storage & Data',
           style: TextStyle(
+            fontSize: context.sp(18),
             fontWeight: FontWeight.bold,
             color: colorScheme.onSurface,
           ),
@@ -361,110 +381,119 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                const SizedBox(height: 20),
-                _buildUsageCard(colorScheme),
-                const SizedBox(height: 30),
-                _buildSectionLabel('STORAGE BREAKDOWN'),
-                const SizedBox(height: 10),
-                _buildGroupedSection(
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: ListView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.dp(12),
+                    vertical: context.dp(8),
+                  ),
                   children: [
-                    _buildStorageBreakdownTile(
-                      icon: huge.HugeIcons.strokeRoundedImage01,
-                      title: 'Photos',
-                      size: _photoSize,
-                      fileCount: _photoCount,
-                      color: Colors.blueAccent,
+                    SizedBox(height: context.dp(4)),
+                    _buildUsageCard(colorScheme),
+                    SizedBox(height: context.dp(16)),
+                    _buildSectionLabel('STORAGE BREAKDOWN'),
+                    SizedBox(height: context.dp(6)),
+                    _buildGroupedSection(
+                      children: [
+                        _buildStorageBreakdownTile(
+                          icon: huge.HugeIcons.strokeRoundedImage01,
+                          title: 'Photos',
+                          size: _photoSize,
+                          fileCount: _photoCount,
+                          color: Colors.blueAccent,
+                        ),
+                        _buildStorageBreakdownTile(
+                          icon: huge.HugeIcons.strokeRoundedVideo01,
+                          title: 'Videos',
+                          size: _videoSize,
+                          fileCount: _videoCount,
+                          color: Colors.redAccent,
+                        ),
+                        _buildStorageBreakdownTile(
+                          icon: huge.HugeIcons.strokeRoundedCall,
+                          title: 'Voice & Audio',
+                          size: _audioSize,
+                          fileCount: _audioCount,
+                          color: Colors.greenAccent,
+                        ),
+                        _buildStorageBreakdownTile(
+                          icon: huge.HugeIcons.strokeRoundedDocumentCode,
+                          title: 'Documents & Files',
+                          size: _docSize,
+                          fileCount: _docCount,
+                          color: Colors.orangeAccent,
+                        ),
+                        _buildStorageBreakdownTile(
+                          icon: huge.HugeIcons.strokeRoundedDatabase,
+                          title: 'Cached Data',
+                          size: _cacheSize,
+                          fileCount: _cacheCount,
+                          color: Colors.purpleAccent,
+                        ),
+                      ],
                     ),
-                    _buildStorageBreakdownTile(
-                      icon: huge.HugeIcons.strokeRoundedVideo01,
-                      title: 'Videos',
-                      size: _videoSize,
-                      fileCount: _videoCount,
-                      color: Colors.redAccent,
+                    SizedBox(height: context.dp(16)),
+                    _buildSectionLabel('NETWORK & DATA CONTROLS'),
+                    SizedBox(height: context.dp(6)),
+                    _buildGroupedSection(
+                      children: [
+                        _buildSwitchTile(
+                          icon: huge.HugeIcons.strokeRoundedDownload02,
+                          title: 'Auto-Download Media',
+                          subtitle:
+                              'Automatically save incoming media to local storage',
+                          value: _autoDownloadMedia,
+                          onChanged: (val) {
+                            setState(() {
+                              _autoDownloadMedia = val;
+                            });
+                            _savePreference('storage_auto_download_media', val);
+                          },
+                        ),
+                        _buildSwitchTile(
+                          icon: huge.HugeIcons.strokeRoundedDatabase,
+                          title: 'Use Less Data',
+                          subtitle:
+                              'Optimize media upload quality for poor connections',
+                          value: _useLessData,
+                          onChanged: (val) {
+                            setState(() {
+                              _useLessData = val;
+                            });
+                            _savePreference('storage_use_less_data', val);
+                          },
+                        ),
+                      ],
                     ),
-                    _buildStorageBreakdownTile(
-                      icon: huge.HugeIcons.strokeRoundedCall,
-                      title: 'Voice & Audio',
-                      size: _audioSize,
-                      fileCount: _audioCount,
-                      color: Colors.greenAccent,
+                    SizedBox(height: context.dp(16)),
+                    _buildSectionLabel('MANAGEMENT ACTIONS'),
+                    SizedBox(height: context.dp(6)),
+                    _buildGroupedSection(
+                      children: [
+                        _buildActionTile(
+                          icon: huge.HugeIcons.strokeRoundedClean,
+                          title: 'Clear Temporary Cache',
+                          subtitle:
+                              'Free up local space without deleting downloaded files',
+                          onTap: _clearCache,
+                          textColor: colorScheme.primary,
+                        ),
+                        _buildActionTile(
+                          icon: huge.HugeIcons.strokeRoundedDelete02,
+                          title: 'Delete All Downloaded Media',
+                          subtitle:
+                              'Permanently remove downloads from your device',
+                          onTap: _clearLocalDownloads,
+                          textColor: colorScheme.error,
+                        ),
+                      ],
                     ),
-                    _buildStorageBreakdownTile(
-                      icon: huge.HugeIcons.strokeRoundedDocumentCode,
-                      title: 'Documents & Files',
-                      size: _docSize,
-                      fileCount: _docCount,
-                      color: Colors.orangeAccent,
-                    ),
-                    _buildStorageBreakdownTile(
-                      icon: huge.HugeIcons.strokeRoundedDatabase,
-                      title: 'Cached Data',
-                      size: _cacheSize,
-                      fileCount: _cacheCount,
-                      color: Colors.purpleAccent,
-                    ),
+                    SizedBox(height: context.dp(24)),
                   ],
                 ),
-                const SizedBox(height: 30),
-                _buildSectionLabel('NETWORK & DATA CONTROLS'),
-                const SizedBox(height: 10),
-                _buildGroupedSection(
-                  children: [
-                    _buildSwitchTile(
-                      icon: huge.HugeIcons.strokeRoundedDownload02,
-                      title: 'Auto-Download Media',
-                      subtitle:
-                          'Automatically save incoming media to local storage',
-                      value: _autoDownloadMedia,
-                      onChanged: (val) {
-                        setState(() {
-                          _autoDownloadMedia = val;
-                        });
-                        _savePreference('storage_auto_download_media', val);
-                      },
-                    ),
-                    _buildSwitchTile(
-                      icon: huge.HugeIcons.strokeRoundedDatabase,
-                      title: 'Use Less Data',
-                      subtitle:
-                          'Optimize media upload quality for poor connections',
-                      value: _useLessData,
-                      onChanged: (val) {
-                        setState(() {
-                          _useLessData = val;
-                        });
-                        _savePreference('storage_use_less_data', val);
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 30),
-                _buildSectionLabel('MANAGEMENT ACTIONS'),
-                const SizedBox(height: 10),
-                _buildGroupedSection(
-                  children: [
-                    _buildActionTile(
-                      icon: huge.HugeIcons.strokeRoundedClean,
-                      title: 'Clear Temporary Cache',
-                      subtitle:
-                          'Free up local space without deleting downloaded files',
-                      onTap: _clearCache,
-                      textColor: colorScheme.primary,
-                    ),
-                    _buildActionTile(
-                      icon: huge.HugeIcons.strokeRoundedDelete02,
-                      title: 'Delete All Downloaded Media',
-                      subtitle: 'Permanently remove downloads from your device',
-                      onTap: _clearLocalDownloads,
-                      textColor: colorScheme.error,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 40),
-              ],
+              ),
             ),
     );
   }
@@ -472,14 +501,14 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
   Widget _buildSectionLabel(String label) {
     final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(left: 8.0),
+      padding: EdgeInsets.only(left: context.dp(4)),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 12,
+          fontSize: context.sp(11),
           fontWeight: FontWeight.bold,
           color: colorScheme.primary,
-          letterSpacing: 1.0,
+          letterSpacing: 0.9,
         ),
       ),
     );
@@ -490,13 +519,13 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(context.dp(18)),
         border: Border.all(
           color: colorScheme.onSurface.withValues(alpha: 0.05),
         ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(context.dp(18)),
         child: Column(children: children),
       ),
     );
@@ -504,7 +533,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
 
   Widget _buildUsageCard(ColorScheme colorScheme) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(context.dp(16)),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -514,7 +543,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(context.dp(20)),
         border: Border.all(
           color: colorScheme.primary.withValues(alpha: 0.2),
           width: 1.5,
@@ -525,29 +554,35 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
           huge.HugeIcon(
             icon: huge.HugeIcons.strokeRoundedHardDrive,
             color: colorScheme.primary,
-            size: 40,
+            size: context.dp(30),
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Total Storage Used',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
+          SizedBox(height: context.dp(8)),
           Text(
-            _formatBytes(_totalSize),
+            'Total Storage Used',
             style: TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w900,
-              color: colorScheme.primary,
-              letterSpacing: -1.0,
+              fontSize: context.sp(14),
+              fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: context.dp(4)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              _formatBytes(_totalSize),
+              style: TextStyle(
+                fontSize: context.sp(28),
+                fontWeight: FontWeight.w900,
+                color: colorScheme.primary,
+                letterSpacing: -0.8,
+              ),
+            ),
+          ),
+          SizedBox(height: context.dp(6)),
           Text(
             'Keep your storage clean to maintain app performance.',
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: context.sp(11),
               color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
             ),
           ),
@@ -569,9 +604,9 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 20),
+        SizedBox(height: context.dp(14)),
         ClipRRect(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(context.dp(8)),
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: 0.0, end: 1.0),
             duration: const Duration(milliseconds: 1000),
@@ -584,7 +619,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
               );
             },
             child: Container(
-              height: 10,
+              height: context.dp(8),
               width: double.infinity,
               color: colorScheme.onSurface.withValues(alpha: 0.1),
               child: Row(
@@ -599,7 +634,7 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: context.dp(10)),
         _buildLegend(colorScheme),
       ],
     );
@@ -615,8 +650,8 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
 
   Widget _buildLegend(ColorScheme colorScheme) {
     return Wrap(
-      spacing: 12,
-      runSpacing: 8,
+      spacing: context.dp(10),
+      runSpacing: context.dp(6),
       alignment: WrapAlignment.center,
       children: [
         _buildLegendItem('Photos', _photoSize, Colors.blueAccent),
@@ -637,15 +672,16 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 8,
-          height: 8,
+          width: context.dp(7),
+          height: context.dp(7),
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 6),
+        SizedBox(width: context.dp(5)),
         Text(
           '$label ($percentage%)',
+          textScaler: context.clampedTextScaler(maxScale: 1.15),
           style: TextStyle(
-            fontSize: 11,
+            fontSize: context.sp(11),
             fontWeight: FontWeight.bold,
             color: Theme.of(
               context,
@@ -673,19 +709,28 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
         ),
       ),
       child: ListTile(
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -1),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(12),
+          vertical: context.dp(2),
+        ),
         onTap: () =>
             _showBreakdownDetailSheet(title, icon, size, fileCount, color),
         leading: Container(
-          padding: const EdgeInsets.all(10),
+          padding: EdgeInsets.all(context.dp(7)),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.15),
             shape: BoxShape.circle,
           ),
-          child: huge.HugeIcon(icon: icon, color: color, size: 20),
+          child: huge.HugeIcon(icon: icon, color: color, size: context.dp(18)),
         ),
         title: Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: context.sp(13),
+          ),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -695,13 +740,13 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 color: colorScheme.onSurface.withValues(alpha: 0.7),
-                fontSize: 14,
+                fontSize: context.sp(13),
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: context.dp(6)),
             huge.HugeIcon(
               icon: huge.HugeIcons.strokeRoundedArrowRight01,
-              size: 16,
+              size: context.dp(15),
               color: colorScheme.onSurface.withValues(alpha: 0.3),
             ),
           ],
@@ -719,163 +764,200 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
   ) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final percentage = _totalSize > 0 ? (size / _totalSize) : 0.0;
+    final ringSize = context.dp(116).clamp(92.0, 140.0);
 
     showModalBottomSheet(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (context) {
-        return Container(
-          padding: const EdgeInsets.all(28),
-          decoration: BoxDecoration(
-            color: colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 20,
-                offset: const Offset(0, -5),
+        return SafeArea(
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: Responsive.dialogConstraints(
+                context,
+                maxWidth: 480,
+                maxHeightFraction: 0.88,
               ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 5,
-                  margin: const EdgeInsets.only(bottom: 24),
-                  decoration: BoxDecoration(
-                    color: colorScheme.onSurface.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: EdgeInsets.all(context.dp(20)),
+                decoration: BoxDecoration(
+                  color: AppColors.modalSurface(isDark),
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(context.dp(24)),
                   ),
-                ),
-              ),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.modalBorder(isDark)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.15),
+                      blurRadius: 20,
+                      offset: const Offset(0, -5),
                     ),
-                    child: huge.HugeIcon(icon: icon, color: color, size: 28),
-                  ),
-                  const SizedBox(width: 16),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  ],
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        'Storage breakdown details',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.onSurface.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
-              TweenAnimationBuilder<double>(
-                tween: Tween<double>(begin: 0.0, end: percentage),
-                duration: const Duration(milliseconds: 1200),
-                curve: Curves.fastOutSlowIn,
-                builder: (context, value, child) {
-                  return Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      SizedBox(
-                        width: 140,
-                        height: 140,
-                        child: CircularProgressIndicator(
-                          value: value,
-                          strokeWidth: 12,
-                          backgroundColor: colorScheme.onSurface.withValues(
-                            alpha: 0.05,
+                      Center(
+                        child: Container(
+                          width: context.dp(36),
+                          height: context.dp(4),
+                          margin: EdgeInsets.only(bottom: context.dp(16)),
+                          decoration: BoxDecoration(
+                            color: colorScheme.onSurface.withValues(
+                              alpha: 0.15,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          valueColor: AlwaysStoppedAnimation<Color>(color),
-                          strokeCap: StrokeCap.round,
                         ),
                       ),
-                      Column(
-                        mainAxisSize: MainAxisSize.min,
+                      Row(
                         children: [
-                          Text(
-                            '${(value * 100).toStringAsFixed(1)}%',
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                              color: colorScheme.onSurface,
+                          Container(
+                            padding: EdgeInsets.all(context.dp(10)),
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: 0.15),
+                              shape: BoxShape.circle,
+                            ),
+                            child: huge.HugeIcon(
+                              icon: icon,
+                              color: color,
+                              size: context.dp(24),
                             ),
                           ),
-                          Text(
-                            'of total app space',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: colorScheme.onSurface.withValues(
-                                alpha: 0.5,
-                              ),
+                          SizedBox(width: context.dp(12)),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: context.sp(18),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  'Storage breakdown details',
+                                  style: TextStyle(
+                                    fontSize: context.sp(12),
+                                    color: colorScheme.onSurface.withValues(
+                                      alpha: 0.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
+                      SizedBox(height: context.dp(20)),
+                      TweenAnimationBuilder<double>(
+                        tween: Tween<double>(begin: 0.0, end: percentage),
+                        duration: const Duration(milliseconds: 1200),
+                        curve: Curves.fastOutSlowIn,
+                        builder: (context, value, child) {
+                          return Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              SizedBox(
+                                width: ringSize,
+                                height: ringSize,
+                                child: CircularProgressIndicator(
+                                  value: value,
+                                  strokeWidth: context.dp(10),
+                                  backgroundColor: colorScheme.onSurface
+                                      .withValues(alpha: 0.05),
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    color,
+                                  ),
+                                  strokeCap: StrokeCap.round,
+                                ),
+                              ),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${(value * 100).toStringAsFixed(1)}%',
+                                    style: TextStyle(
+                                      fontSize: context.sp(22),
+                                      fontWeight: FontWeight.w900,
+                                      color: colorScheme.onSurface,
+                                    ),
+                                  ),
+                                  Text(
+                                    'of total app space',
+                                    style: TextStyle(
+                                      fontSize: context.sp(10),
+                                      color: colorScheme.onSurface.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      SizedBox(height: context.dp(20)),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildDetailCard(
+                              label: 'Storage Used',
+                              value: _formatBytes(size),
+                              icon: huge.HugeIcons.strokeRoundedHardDrive,
+                              colorScheme: colorScheme,
+                            ),
+                          ),
+                          SizedBox(width: context.dp(12)),
+                          Expanded(
+                            child: _buildDetailCard(
+                              label: 'Total Files',
+                              value: '$fileCount files',
+                              icon: huge.HugeIcons.strokeRoundedFolder01,
+                              colorScheme: colorScheme,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: context.dp(16)),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colorScheme.primary,
+                            foregroundColor: colorScheme.onPrimary,
+                            padding: EdgeInsets.symmetric(
+                              vertical: context.dp(12),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                context.dp(24),
+                              ),
+                            ),
+                          ),
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text(
+                            'Done',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ),
                     ],
-                  );
-                },
-              ),
-              const SizedBox(height: 32),
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildDetailCard(
-                      label: 'Storage Used',
-                      value: _formatBytes(size),
-                      icon: huge.HugeIcons.strokeRoundedHardDrive,
-                      colorScheme: colorScheme,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _buildDetailCard(
-                      label: 'Total Files',
-                      value: '$fileCount files',
-                      icon: huge.HugeIcons.strokeRoundedFolder01,
-                      colorScheme: colorScheme,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colorScheme.primary,
-                    foregroundColor: colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Done',
-                    style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-            ],
+            ),
           ),
         );
       },
@@ -889,10 +971,10 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
     required ColorScheme colorScheme,
   }) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(context.dp(12)),
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(context.dp(16)),
         border: Border.all(
           color: colorScheme.onSurface.withValues(alpha: 0.05),
         ),
@@ -900,20 +982,31 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          huge.HugeIcon(icon: icon, color: colorScheme.primary, size: 20),
-          const SizedBox(height: 12),
+          huge.HugeIcon(
+            icon: icon,
+            color: colorScheme.primary,
+            size: context.dp(18),
+          ),
+          SizedBox(height: context.dp(8)),
           Text(
             label,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: context.sp(11),
               fontWeight: FontWeight.bold,
               color: colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          SizedBox(height: context.dp(2)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: context.sp(15),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -937,8 +1030,14 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
         ),
       ),
       child: SwitchListTile(
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -1),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(12),
+          vertical: context.dp(2),
+        ),
         secondary: Container(
-          padding: const EdgeInsets.all(10),
+          padding: EdgeInsets.all(context.dp(7)),
           decoration: BoxDecoration(
             color: colorScheme.primary.withValues(alpha: 0.1),
             shape: BoxShape.circle,
@@ -946,17 +1045,20 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
           child: huge.HugeIcon(
             icon: icon,
             color: colorScheme.primary,
-            size: 20,
+            size: context.dp(18),
           ),
         ),
         title: Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: context.sp(13),
+          ),
         ),
         subtitle: Text(
           subtitle,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: context.sp(11),
             color: colorScheme.onSurface.withValues(alpha: 0.5),
           ),
         ),
@@ -984,26 +1086,36 @@ class _StorageSettingsPageState extends State<StorageSettingsPage> {
         ),
       ),
       child: ListTile(
+        dense: true,
+        visualDensity: const VisualDensity(vertical: -1),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(12),
+          vertical: context.dp(2),
+        ),
         leading: Container(
-          padding: const EdgeInsets.all(10),
+          padding: EdgeInsets.all(context.dp(7)),
           decoration: BoxDecoration(
             color: textColor.withValues(alpha: 0.1),
             shape: BoxShape.circle,
           ),
-          child: huge.HugeIcon(icon: icon, color: textColor, size: 20),
+          child: huge.HugeIcon(
+            icon: icon,
+            color: textColor,
+            size: context.dp(18),
+          ),
         ),
         title: Text(
           title,
           style: TextStyle(
             fontWeight: FontWeight.bold,
-            fontSize: 14,
+            fontSize: context.sp(13),
             color: textColor,
           ),
         ),
         subtitle: Text(
           subtitle,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: context.sp(11),
             color: colorScheme.onSurface.withValues(alpha: 0.5),
           ),
         ),

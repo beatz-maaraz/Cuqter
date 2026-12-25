@@ -227,14 +227,16 @@ class _ChatScreenState extends State<ChatScreen>
           Rect.fromPoints(tapPosition, tapPosition),
           Offset.zero & overlay.size,
         );
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         showMenu(
           context: context,
           position: position,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
           ),
-          color: colorScheme.surfaceContainerHighest,
-          elevation: 8,
+          color: AppColors.modalSurface(isDark),
+          elevation: 12,
           items: <PopupMenuEntry<dynamic>>[
             PopupMenuItem(
               enabled: false,
@@ -437,9 +439,11 @@ class _ChatScreenState extends State<ChatScreen>
       );
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
       isScrollControlled: true,
       useRootNavigator: true,
       builder: (ctx) {
@@ -458,16 +462,9 @@ class _ChatScreenState extends State<ChatScreen>
                         horizontal: 16,
                         vertical: 12,
                       ),
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(30),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
+                      decoration: AppColors.modalDecoration(
+                        ctx,
+                        borderRadius: 30,
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -491,9 +488,9 @@ class _ChatScreenState extends State<ChatScreen>
 
                     // 2. Core Action Group
                     Container(
-                      decoration: BoxDecoration(
-                        color: colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(20),
+                      decoration: AppColors.modalDecoration(
+                        ctx,
+                        borderRadius: 20,
                       ),
                       child: Column(
                         children: [
@@ -551,9 +548,9 @@ class _ChatScreenState extends State<ChatScreen>
                     // 3. Isolated Destructive Action
                     if (isMe)
                       Container(
-                        decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(20),
+                        decoration: AppColors.modalDecoration(
+                          ctx,
+                          borderRadius: 20,
                         ),
                         child: buildActionItem(
                           ctx,
@@ -600,18 +597,17 @@ class _ChatScreenState extends State<ChatScreen>
 
   void _showForwardSheet(String text, String type) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
       isScrollControlled: true,
       builder: (ctx) {
         return Container(
           height: MediaQuery.of(context).size.height * 0.6,
           margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          decoration: BoxDecoration(
-            color: colorScheme.surface,
-            borderRadius: BorderRadius.circular(24),
-          ),
+          decoration: AppColors.modalDecoration(ctx, borderRadius: 24),
           child: Column(
             children: [
               Container(
@@ -1075,21 +1071,27 @@ class _ChatScreenState extends State<ChatScreen>
 
   void _showWallpaperOptions() {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
       isScrollControlled: true,
       builder: (BuildContext context) {
         return Container(
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+            color: AppColors.modalSurface(isDark),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border.all(
+              color: AppColors.modalBorder(isDark),
+              width: 1.25,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 20,
-                offset: const Offset(0, -5),
+                color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.2),
+                blurRadius: 24,
+                offset: const Offset(0, -6),
               ),
             ],
           ),
@@ -1146,40 +1148,36 @@ class _ChatScreenState extends State<ChatScreen>
                     horizontal: 20,
                   ),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [colorScheme.primary, colorScheme.tertiary],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
+                    color: colorScheme.primary,
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: colorScheme.primary.withValues(alpha: 0.3),
+                        color: Colors.black.withValues(alpha: 0.2),
                         blurRadius: 10,
                         offset: const Offset(0, 4),
                       ),
                     ],
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.photo_library_rounded,
-                        color: Colors.white,
+                        color: colorScheme.onPrimary,
                         size: 28,
                       ),
-                      SizedBox(width: 16),
+                      const SizedBox(width: 16),
                       Text(
                         'Pick from Gallery',
                         style: TextStyle(
-                          color: Colors.white,
+                          color: colorScheme.onPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      Spacer(),
+                      const Spacer(),
                       Icon(
                         Icons.arrow_forward_ios_rounded,
-                        color: Colors.white70,
+                        color: colorScheme.onPrimary.withValues(alpha: 0.7),
                         size: 16,
                       ),
                     ],
@@ -1730,17 +1728,17 @@ class _ChatScreenState extends State<ChatScreen>
                 constraints: const BoxConstraints(minHeight: 40),
                 child: Container(
                   decoration: BoxDecoration(
-                    color:
-                        (isDark ? AppColors.textPrimary : colorScheme.onPrimary)
-                            .withValues(alpha: 0.14),
+                    color: AppColors.surfaceCard(isDark),
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.dividerColor(isDark),
+                      width: 1,
+                    ),
                   ),
                   child: ValueListenableBuilder<TextEditingValue>(
                     valueListenable: _searchController,
                     builder: (context, value, _) {
-                      final searchForeground = isDark
-                          ? AppColors.textPrimary
-                          : colorScheme.onPrimary;
+                      final searchForeground = AppColors.textMain(isDark);
                       return TextField(
                         controller: _searchController,
                         autofocus: true,
@@ -2018,9 +2016,7 @@ class _ChatScreenState extends State<ChatScreen>
                                 style: TextStyle(
                                   fontSize: context.sp(16),
                                   fontWeight: FontWeight.w600,
-                                  color: isDark
-                                      ? AppColors.textPrimary
-                                      : colorScheme.onPrimary,
+                                  color: AppColors.textMain(isDark),
                                 ),
                               ),
                               Text(
@@ -2030,12 +2026,8 @@ class _ChatScreenState extends State<ChatScreen>
                                 style: TextStyle(
                                   fontSize: context.sp(11.5),
                                   color: status == 'Active Now'
-                                      ? Colors.green[300]
-                                      : (isDark
-                                            ? AppColors.textSecondary
-                                            : colorScheme.onPrimary.withValues(
-                                                alpha: 0.7,
-                                              )),
+                                      ? AppColors.onlineSuccess
+                                      : AppColors.textMuted(isDark),
                                   fontWeight: status == 'Active Now'
                                       ? FontWeight.bold
                                       : FontWeight.normal,
@@ -2049,16 +2041,16 @@ class _ChatScreenState extends State<ChatScreen>
                   );
                 },
               ),
-        backgroundColor: isDark ? AppColors.baseScreen : colorScheme.primary,
-        iconTheme: IconThemeData(
-          color: isDark ? AppColors.textSecondary : colorScheme.onPrimary,
-        ),
+        backgroundColor: isDark
+            ? AppColors.darkChatListSurface
+            : AppColors.lightBackground,
+        iconTheme: IconThemeData(color: AppColors.textMain(isDark)),
         leading: _isSearching
             ? IconButton(
                 tooltip: 'Exit search',
                 icon: Icon(
                   Icons.arrow_back,
-                  color: isDark ? AppColors.textPrimary : colorScheme.onPrimary,
+                  color: AppColors.textMain(isDark),
                 ),
                 onPressed: () => setState(() {
                   _isSearching = false;
@@ -2072,7 +2064,7 @@ class _ChatScreenState extends State<ChatScreen>
             IconButton(
               icon: Icon(
                 Icons.close_rounded,
-                color: isDark ? AppColors.textPrimary : colorScheme.onPrimary,
+                color: AppColors.textMain(isDark),
               ),
               tooltip: 'Cancel Search',
               onPressed: () => setState(() {
@@ -2085,7 +2077,7 @@ class _ChatScreenState extends State<ChatScreen>
             IconButton(
               icon: huge.HugeIcon(
                 icon: huge.HugeIcons.strokeRoundedCall,
-                color: isDark ? AppColors.textSecondary : colorScheme.onPrimary,
+                color: AppColors.textMain(isDark),
                 size: 22,
               ),
               tooltip: 'Voice Call',
@@ -2094,7 +2086,7 @@ class _ChatScreenState extends State<ChatScreen>
             IconButton(
               icon: huge.HugeIcon(
                 icon: huge.HugeIcons.strokeRoundedVideo01,
-                color: isDark ? AppColors.textSecondary : colorScheme.onPrimary,
+                color: AppColors.textMain(isDark),
                 size: 22,
               ),
               tooltip: 'Video Call',
@@ -2127,8 +2119,14 @@ class _ChatScreenState extends State<ChatScreen>
                     break;
                 }
               },
+              color: AppColors.modalSurface(isDark),
+              elevation: 12,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: AppColors.modalBorder(isDark),
+                  width: 1.25,
+                ),
               ),
               itemBuilder: (BuildContext context) => [
                 // ── Search Messages
@@ -2276,7 +2274,7 @@ class _ChatScreenState extends State<ChatScreen>
               ],
               icon: huge.HugeIcon(
                 icon: huge.HugeIcons.strokeRoundedMore03,
-                color: colorScheme.onPrimary,
+                color: AppColors.textMain(isDark),
                 size: 22,
               ),
             ),
@@ -3234,8 +3232,12 @@ class _ChatScreenState extends State<ChatScreen>
                                 if (_isAttachmentMenuOpen)
                                   Positioned.fill(
                                     child: GestureDetector(
-                                      behavior: HitTestBehavior.translucent,
+                                      behavior: HitTestBehavior.opaque,
                                       onTap: () => _setAttachmentMenuOpen(false),
+                                      child: Container(
+                                        color: AppColors.modalScrim(isDark)
+                                            .withValues(alpha: 0.35),
+                                      ),
                                     ),
                                   ),
                                 Positioned(
@@ -3633,20 +3635,7 @@ class _ChatScreenState extends State<ChatScreen>
           sigma: 12,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? AppColors.persistentBar.withValues(
-                      alpha: kIsWeb ? 1.0 : 0.92,
-                    )
-                  : const Color(
-                      0xFFF3F4F6,
-                    ).withValues(alpha: kIsWeb ? 1.0 : 0.94),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: isDark ? AppColors.divider : const Color(0xFFE5E7EB),
-                width: 1.5,
-              ),
-            ),
+            decoration: AppColors.modalDecoration(context, borderRadius: 22),
             child: Row(
               children: [
                 Container(
@@ -3816,11 +3805,9 @@ class _ChatScreenState extends State<ChatScreen>
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final pillColor = isDark
-        ? AppColors.persistentBar.withValues(alpha: kIsWeb ? 1.0 : 0.92)
-        : const Color(0xFFF3F4F6).withValues(alpha: kIsWeb ? 1.0 : 0.94);
-    final pillBorderColor = isDark
-        ? AppColors.divider
-        : const Color(0xFFE5E7EB);
+        ? AppColors.darkChatListSurface.withValues(alpha: 0.97)
+        : AppColors.lightChatListSurface.withValues(alpha: 0.97);
+    final pillBorderColor = AppColors.dividerColor(isDark);
 
     return SafeArea(
       top: false,
@@ -3889,13 +3876,9 @@ class _ChatScreenState extends State<ChatScreen>
                           sigma: 12,
                           child: Container(
                             padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: pillColor,
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(
-                                color: pillBorderColor,
-                                width: 1.5,
-                              ),
+                            decoration: AppColors.modalDecoration(
+                              context,
+                              borderRadius: 24,
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -3903,25 +3886,25 @@ class _ChatScreenState extends State<ChatScreen>
                                 _buildAttachmentItem(
                                   icon: Icons.photo_library_rounded,
                                   label: 'Gallery',
-                                  color: Colors.purple,
+                                  color: AppColors.textMain(isDark),
                                   onTap: _openBottomMediaPicker,
                                 ),
                                 _buildAttachmentItem(
                                   icon: Icons.audiotrack_rounded,
                                   label: 'Audio',
-                                  color: Colors.orange,
+                                  color: AppColors.textMain(isDark),
                                   onTap: _sendAudio,
                                 ),
                                 _buildAttachmentItem(
                                   icon: Icons.description_rounded,
                                   label: 'Document',
-                                  color: Colors.blue,
+                                  color: AppColors.textMain(isDark),
                                   onTap: _sendDocument,
                                 ),
                                 _buildAttachmentItem(
                                   icon: Icons.location_on_rounded,
                                   label: 'Location',
-                                  color: Colors.teal,
+                                  color: AppColors.textMain(isDark),
                                   onTap: _sendLocation,
                                 ),
                               ],

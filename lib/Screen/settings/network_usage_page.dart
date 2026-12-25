@@ -2,7 +2,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
+import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class NetworkUsagePage extends StatefulWidget {
   const NetworkUsagePage({super.key});
@@ -142,77 +144,88 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-              children: [
-                _buildOverviewCard(
-                  totalSentBytes,
-                  totalReceivedBytes,
-                  colorScheme,
-                ),
-                const SizedBox(height: 30),
-                _buildSectionLabel('STATISTICS BREAKDOWN'),
-                const SizedBox(height: 12),
-                _buildStatTile(
-                  icon: huge.HugeIcons.strokeRoundedBubbleChat,
-                  title: 'Messages',
-                  color: Colors.blueAccent,
-                  lines: [
-                    'Sent: $_messagesSent messages',
-                    'Received: $_messagesReceived messages',
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: ListView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.dp(12),
+                    vertical: context.dp(8),
+                  ),
+                  children: [
+                    _buildOverviewCard(
+                      totalSentBytes,
+                      totalReceivedBytes,
+                      colorScheme,
+                    ),
+                    SizedBox(height: context.dp(16)),
+                    _buildSectionLabel('STATISTICS BREAKDOWN'),
+                    SizedBox(height: context.dp(8)),
+                    _buildStatTile(
+                      icon: huge.HugeIcons.strokeRoundedBubbleChat,
+                      title: 'Messages',
+                      color: Colors.blueAccent,
+                      lines: [
+                        'Sent: $_messagesSent messages',
+                        'Received: $_messagesReceived messages',
+                      ],
+                    ),
+                    _buildStatTile(
+                      icon: huge.HugeIcons.strokeRoundedCall02,
+                      title: 'Voice Calls',
+                      color: Colors.greenAccent,
+                      lines: [
+                        'Total calls: $_callsCount connections',
+                        'Duration: $_callsDurationMinutes minutes',
+                      ],
+                    ),
+                    _buildStatTile(
+                      icon: huge.HugeIcons.strokeRoundedUpload01,
+                      title: 'Media Transfer',
+                      color: Colors.redAccent,
+                      lines: [
+                        'Uploaded: ${_formatBytes(_mediaSentBytes)}',
+                        'Downloaded: ${_formatBytes(_mediaReceivedBytes)}',
+                      ],
+                    ),
+                    _buildStatTile(
+                      icon: huge.HugeIcons.strokeRoundedDatabase,
+                      title: 'Database Synchronization',
+                      color: Colors.orangeAccent,
+                      lines: [
+                        'Firestore sync cycles: $_dbSyncs cycles',
+                        'Status updates fetched: $_statusUpdates updates',
+                      ],
+                    ),
+                    SizedBox(height: context.dp(18)),
+                    _buildResetButton(colorScheme),
+                    SizedBox(height: context.dp(24)),
                   ],
                 ),
-                _buildStatTile(
-                  icon: huge.HugeIcons.strokeRoundedCall02,
-                  title: 'Voice Calls',
-                  color: Colors.greenAccent,
-                  lines: [
-                    'Total calls: $_callsCount connections',
-                    'Duration: $_callsDurationMinutes minutes',
-                  ],
-                ),
-                _buildStatTile(
-                  icon: huge.HugeIcons.strokeRoundedUpload01,
-                  title: 'Media Transfer',
-                  color: Colors.redAccent,
-                  lines: [
-                    'Uploaded: ${_formatBytes(_mediaSentBytes)}',
-                    'Downloaded: ${_formatBytes(_mediaReceivedBytes)}',
-                  ],
-                ),
-                _buildStatTile(
-                  icon: huge.HugeIcons.strokeRoundedDatabase,
-                  title: 'Database Synchronization',
-                  color: Colors.orangeAccent,
-                  lines: [
-                    'Firestore sync cycles: $_dbSyncs cycles',
-                    'Status updates fetched: $_statusUpdates updates',
-                  ],
-                ),
-                const SizedBox(height: 30),
-                _buildResetButton(colorScheme),
-                const SizedBox(height: 40),
-              ],
+              ),
             ),
     );
   }
 
   Widget _buildSectionLabel(String label) {
     final colorScheme = Theme.of(context).colorScheme;
-    return Text(
-      label,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w900,
-        letterSpacing: 1.5,
-        color: colorScheme.onSurface.withValues(alpha: 0.45),
+    return Padding(
+      padding: EdgeInsets.only(left: context.dp(4)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: context.sp(11),
+          fontWeight: FontWeight.w900,
+          letterSpacing: 1.1,
+          color: colorScheme.onSurface.withValues(alpha: 0.45),
+        ),
       ),
     );
   }
 
   Widget _buildOverviewCard(int sent, int received, ColorScheme colorScheme) {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.all(context.dp(16)),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
@@ -222,7 +235,7 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(context.dp(20)),
         border: Border.all(
           color: colorScheme.primary.withValues(alpha: 0.1),
           width: 1.5,
@@ -241,7 +254,7 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
               ),
               Container(
                 width: 1,
-                height: 50,
+                height: context.dp(40),
                 color: colorScheme.onSurface.withValues(alpha: 0.1),
               ),
               _buildOverviewItem(
@@ -265,34 +278,49 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     return Expanded(
-      child: Column(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              huge.HugeIcon(icon: icon, color: color, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                label,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: context.dp(6)),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                huge.HugeIcon(
+                  icon: icon,
+                  color: color,
+                  size: context.dp(17),
+                ),
+                SizedBox(width: context.dp(6)),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: context.clampedTextScaler(maxScale: 1.15),
+                    style: TextStyle(
+                      fontSize: context.sp(11),
+                      fontWeight: FontWeight.w900,
+                      color: colorScheme.onSurface.withValues(alpha: 0.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: context.dp(6)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: context.sp(22),
                   fontWeight: FontWeight.w900,
-                  color: colorScheme.onSurface.withValues(alpha: 0.5),
+                  color: colorScheme.onSurface,
+                  letterSpacing: -0.5,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              color: colorScheme.onSurface,
-              letterSpacing: -0.5,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -305,11 +333,11 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(18),
+      margin: EdgeInsets.only(bottom: context.dp(8)),
+      padding: EdgeInsets.all(context.dp(12)),
       decoration: BoxDecoration(
         color: colorScheme.onSurface.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(context.dp(16)),
         border: Border.all(
           color: colorScheme.onSurface.withValues(alpha: 0.06),
         ),
@@ -318,33 +346,37 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: EdgeInsets.all(context.dp(8)),
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
-            child: huge.HugeIcon(icon: icon, color: color, size: 22),
+            child: huge.HugeIcon(
+              icon: icon,
+              color: color,
+              size: context.dp(18),
+            ),
           ),
-          const SizedBox(width: 16),
+          SizedBox(width: context.dp(12)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    fontSize: 15,
+                    fontSize: context.sp(14),
                   ),
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: context.dp(4)),
                 ...lines.map(
                   (line) => Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
+                    padding: EdgeInsets.only(bottom: context.dp(2)),
                     child: Text(
                       line,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: context.sp(12),
                         color: colorScheme.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
@@ -365,9 +397,9 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
         style: ElevatedButton.styleFrom(
           backgroundColor: colorScheme.errorContainer.withValues(alpha: 0.2),
           foregroundColor: colorScheme.error,
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: EdgeInsets.symmetric(vertical: context.dp(12)),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(context.dp(24)),
           ),
           elevation: 0,
         ),
@@ -375,11 +407,14 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
         icon: huge.HugeIcon(
           icon: huge.HugeIcons.strokeRoundedDelete02,
           color: colorScheme.error,
-          size: 20,
+          size: context.dp(18),
         ),
-        label: const Text(
+        label: Text(
           'Reset Statistics',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: context.sp(14),
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ),
     );
@@ -387,84 +422,101 @@ class _NetworkUsagePageState extends State<NetworkUsagePage> {
 
   void _showResetConfirmation() {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: colorScheme.errorContainer.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(22)),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        child: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(context.dp(20)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(context.dp(12)),
+                  decoration: BoxDecoration(
+                    color: colorScheme.errorContainer.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: huge.HugeIcon(
+                    icon: huge.HugeIcons.strokeRoundedDelete02,
+                    color: colorScheme.error,
+                    size: context.dp(26),
+                  ),
                 ),
-                child: huge.HugeIcon(
-                  icon: huge.HugeIcons.strokeRoundedDelete02,
-                  color: colorScheme.error,
-                  size: 32,
+                SizedBox(height: context.dp(16)),
+                Text(
+                  'Reset Network Usage?',
+                  style: TextStyle(
+                    fontSize: context.sp(18),
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Reset Network Usage?',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'This will clear all accumulated data transfers, call timers, and message counters. The stats will start counting from zero.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colorScheme.onSurface.withValues(alpha: 0.6),
+                SizedBox(height: context.dp(8)),
+                Text(
+                  'This will clear all accumulated data transfers, call timers, and message counters. The stats will start counting from zero.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(13),
+                    color: colorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colorScheme.error,
-                    foregroundColor: colorScheme.onError,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                SizedBox(height: context.dp(20)),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colorScheme.error,
+                      foregroundColor: colorScheme.onError,
+                      padding: EdgeInsets.symmetric(vertical: context.dp(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.dp(24)),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      _resetStatistics();
+                    },
+                    child: const Text(
+                      'Reset All',
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
-                  onPressed: () {
-                    Navigator.pop(context);
-                    _resetStatistics();
-                  },
-                  child: const Text(
-                    'Reset All',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    backgroundColor: colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.5),
-                    foregroundColor: colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                SizedBox(height: context.dp(8)),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.5),
+                      foregroundColor: colorScheme.onSurface,
+                      padding: EdgeInsets.symmetric(vertical: context.dp(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.dp(24)),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
