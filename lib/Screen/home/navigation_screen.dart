@@ -17,7 +17,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:cuqter/Screen/home/homepage.dart';
-import 'package:cuqter/Screen/calls/incoming_call_screen.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/services/web_lifecycle.dart';
 import 'package:cuqter/utils/responsive.dart';
@@ -37,7 +36,6 @@ class _NavigationScreenState extends State<NavigationScreen> {
   StreamSubscription<DatabaseEvent>? _incomingCallSubscription;
   StreamSubscription<dynamic>? _remoteConfigSub;
   String? _currentRingingRoomId;
-  bool _isShowingIncomingCall = false;
 
   Stream<DocumentSnapshot>? _currentUserStream;
   bool? _lastStatusInNav;
@@ -99,51 +97,23 @@ class _NavigationScreenState extends State<NavigationScreen> {
         .listen((event) {
           if (event.snapshot.value != null) {
             final data = event.snapshot.value as Map<dynamic, dynamic>;
-            final roomId = data['roomId'] as String?;
+            final roomId = data['roomId'] as String? ?? '';
             final callerName = data['callerName'] as String? ?? 'Unknown';
             final callerId = data['callerId'] as String? ?? '';
             final callerPic = data['callerPic'] as String?;
             final isVideoCall = data['isVideo'] as bool? ?? false;
 
-            // Guard: skip if this room is already being shown or ringing
-            if (_isShowingIncomingCall && _currentRingingRoomId == roomId) {
-              return;
-            }
-
+            if (roomId.isEmpty) return;
             _currentRingingRoomId = roomId;
-            _isShowingIncomingCall = true;
 
-            NotificationService.showIncomingCallNotification(
+            NotificationService.handleIncomingCall(
               callerName: callerName,
-              roomId: roomId ?? '',
+              roomId: roomId,
               callerId: callerId,
               isVideoCall: isVideoCall,
               callerPic: callerPic,
             );
-
-            // On Web, CallKit is not supported, so push Flutter IncomingCallScreen.
-            // On mobile (Android/iOS), Android Full-Screen Intent and iOS CallKit manage the incoming call UI without duplication.
-            if (kIsWeb && mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => IncomingCallScreen(
-                    roomId: roomId ?? '',
-                    callerName: callerName,
-                    callerId: callerId,
-                    isVideoCall: isVideoCall,
-                  ),
-                ),
-              ).whenComplete(() {
-                // Reset flag once the incoming call screen is dismissed
-                _isShowingIncomingCall = false;
-                if (_currentRingingRoomId == roomId) {
-                  _currentRingingRoomId = null;
-                }
-              });
-            }
           } else {
-            _isShowingIncomingCall = false;
             if (_currentRingingRoomId != null) {
               NotificationService.cancelCallNotification(
                 _currentRingingRoomId!,
@@ -174,6 +144,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
   void _onStateChanged(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _setUserStatus(true);
+      NotificationService.checkPendingCallOnResume();
     } else {
       _setUserStatus(false);
     }

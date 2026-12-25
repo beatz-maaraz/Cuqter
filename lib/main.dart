@@ -17,6 +17,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:cuqter/services/biometric_service.dart';
+import 'package:cuqter/services/active_call_manager.dart';
 import 'package:cuqter/Screen/settings/app_lock_screen.dart';
 import 'firebase_options.dart';
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
@@ -232,7 +233,10 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
         return MediaQuery.withClampedTextScaling(
           minScaleFactor: 0.85,
           maxScaleFactor: 1.35,
-          child: child ?? const SizedBox.shrink(),
+          child: ActiveCallBannerHost(
+            navigatorKey: navigatorKey,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       themeMode: themeMode,

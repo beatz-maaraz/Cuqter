@@ -11,7 +11,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:cuqter/main.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/Screen/calls/call_screen.dart';
+import 'package:cuqter/Screen/calls/incoming_call_screen.dart';
 import 'package:cuqter/Screen/home/notification_screen.dart';
+import 'package:cuqter/services/active_call_manager.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter_callkit_incoming/flutter_callkit_incoming.dart';
 import 'package:flutter_callkit_incoming/entities/call_kit_params.dart';
@@ -255,19 +257,32 @@ Future<void> showMessageNotification(RemoteMessage message) async {
     String body = message.notification?.body ?? data['body'] ?? '';
     final String? messageType = data['type'];
 
-    // 1. Handle incoming calls and call cancellations via Full-Screen Intent / CallKit
+    // 1. Handle incoming calls and call cancellations
     if (messageType == 'video_call' ||
         messageType == 'voice_call' ||
         messageType == 'call_invite') {
       final isVideo =
           messageType == 'video_call' || data['isVideoCall'] == 'true';
-      await NotificationService.showIncomingCallNotification(
-        callerName: data['callerName'] ?? title,
-        roomId: data['roomId'] ?? body,
-        callerId: data['callerId'] ?? data['senderId'] ?? '',
-        isVideoCall: isVideo,
-        callerPic: data['callerPic'] ?? data['senderProfilePic'],
-      );
+      final roomId = data['roomId'] ?? body;
+      if (roomId != null && roomId.isNotEmpty) {
+        if (navigatorKey.currentState != null) {
+          await NotificationService.handleIncomingCall(
+            callerName: data['callerName'] ?? title,
+            roomId: roomId,
+            callerId: data['callerId'] ?? data['senderId'] ?? '',
+            isVideoCall: isVideo,
+            callerPic: data['callerPic'] ?? data['senderProfilePic'],
+          );
+        } else {
+          await NotificationService.showIncomingCallNotification(
+            callerName: data['callerName'] ?? title,
+            roomId: roomId,
+            callerId: data['callerId'] ?? data['senderId'] ?? '',
+            isVideoCall: isVideo,
+            callerPic: data['callerPic'] ?? data['senderProfilePic'],
+          );
+        }
+      }
       return; // Skip showing chat notification
     }
 
@@ -515,6 +530,7 @@ class NotificationService {
 
   /// Tracks current ringing room to eliminate duplicate call triggers
   static String? _activeRingingRoomId;
+  static String? _presentedIncomingRoomId;
 
   /// LRU cache of recently processed message IDs to eliminate duplicates
   static final Set<String> _recentlyProcessedMessageIds = <String>{};
@@ -674,8 +690,8 @@ class NotificationService {
         isCustomNotification: true,
         isShowLogo: false,
         ringtonePath: 'system_ringtone_default',
-        backgroundColor: '#0955fa',
-        actionColor: '#4CAF50',
+        backgroundColor: '#0A0A0B',
+        actionColor: '#22C55E',
         textColor: '#ffffff',
         incomingCallNotificationChannelName: 'Incoming Calls',
         missedCallNotificationChannelName: 'Missed Calls',
@@ -703,13 +719,150 @@ class NotificationService {
     await FlutterCallkitIncoming.showCallkitIncoming(params);
   }
 
+  /// Presents [IncomingCallScreen] directly when the app is open in the
+  /// foreground, or falls back to CallKit / Full-Screen Intent when backgrounded.
+  static Future<void> handleIncomingCall({
+    required String callerName,
+    required String roomId,
+    required String callerId,
+    required bool isVideoCall,
+    String? callerPic,
+  }) async {
+    if (roomId.isEmpty) return;
+    if (ActiveCallManager.instance.hasActiveCall) return;
+
+    final nav = navigatorKey.currentState;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    final isForeground =
+        nav != null &&
+        (lifecycle == null || lifecycle == AppLifecycleState.resumed);
+
+    if (isForeground) {
+      if (_presentedIncomingRoomId == roomId) return;
+      _presentedIncomingRoomId = roomId;
+      _activeRingingRoomId = roomId;
+
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        try {
+          await FlutterCallkitIncoming.endCall(roomId);
+          await localNotifications.cancel(id: roomId.hashCode & 0x7FFFFFFF);
+        } catch (_) {}
+      }
+
+      nav
+          .push(
+            PageRouteBuilder<void>(
+              transitionDuration: const Duration(milliseconds: 220),
+              reverseTransitionDuration: const Duration(milliseconds: 180),
+              pageBuilder: (_, _, _) => IncomingCallScreen(
+                roomId: roomId,
+                callerName: callerName,
+                callerId: callerId,
+                isVideoCall: isVideoCall,
+              ),
+              transitionsBuilder: (_, animation, _, child) => FadeTransition(
+                opacity: CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeOut,
+                ),
+                child: child,
+              ),
+            ),
+          )
+          .whenComplete(() {
+            if (_presentedIncomingRoomId == roomId) {
+              _presentedIncomingRoomId = null;
+            }
+            if (_activeRingingRoomId == roomId) {
+              _activeRingingRoomId = null;
+            }
+          });
+      return;
+    }
+
+    await showIncomingCallNotification(
+      callerName: callerName,
+      roomId: roomId,
+      callerId: callerId,
+      isVideoCall: isVideoCall,
+      callerPic: callerPic,
+    );
+  }
+
+  /// Checks when the app resumes if there is an active or still-ringing call
+  /// so the matching screen opens immediately instead of staying on chats.
+  static Future<void> checkPendingCallOnResume() async {
+    if (ActiveCallManager.instance.hasActiveCall) return;
+
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      try {
+        final dynamic activeCalls = await FlutterCallkitIncoming.activeCalls();
+        if (activeCalls is List && activeCalls.isNotEmpty) {
+          final firstCall = activeCalls.first;
+          if (firstCall is Map && firstCall['accepted'] == true) {
+            final roomId = firstCall['id'] as String? ?? '';
+            final extra = (firstCall['extra'] as Map?) ?? {};
+            final callerId = extra['callerId'] as String? ?? '';
+            final callerName =
+                extra['callerName'] as String? ??
+                firstCall['nameCaller'] as String? ??
+                'Unknown';
+            final isVideoCall = extra['isVideoCall'] == true;
+            if (roomId.isNotEmpty && navigatorKey.currentState != null) {
+              navigatorKey.currentState!.push(
+                MaterialPageRoute(
+                  builder: (_) => CallScreen(
+                    roomId: roomId,
+                    receiverId: callerId,
+                    receiverName: callerName,
+                    isVideoCall: isVideoCall,
+                  ),
+                ),
+              );
+              return;
+            }
+          }
+        }
+      } catch (e) {
+        if (kDebugMode) print('Error checking CallKit on resume: $e');
+      }
+    }
+
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+    try {
+      final snap = await FirebaseDatabase.instance
+          .ref('incoming_calls/${currentUser.uid}')
+          .get();
+      if (!snap.exists || snap.value == null) return;
+      final data = snap.value as Map<dynamic, dynamic>;
+      final roomId = data['roomId'] as String? ?? '';
+      if (roomId.isEmpty) return;
+      await handleIncomingCall(
+        callerName: data['callerName'] as String? ?? 'Unknown',
+        roomId: roomId,
+        callerId: data['callerId'] as String? ?? '',
+        isVideoCall: data['isVideo'] as bool? ?? false,
+        callerPic: data['callerPic'] as String?,
+      );
+    } catch (e) {
+      if (kDebugMode) print('Error checking RTDB incoming call on resume: $e');
+    }
+  }
+
   static Future<void> cancelCallNotification(String roomId) async {
-    if (kIsWeb) return;
     if (_activeRingingRoomId == roomId) {
       _activeRingingRoomId = null;
     }
-    await FlutterCallkitIncoming.endCall(roomId);
-    await localNotifications.cancel(id: roomId.hashCode & 0x7FFFFFFF);
+    if (_presentedIncomingRoomId == roomId) {
+      _presentedIncomingRoomId = null;
+    }
+    if (kIsWeb) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    try {
+      await FlutterCallkitIncoming.endCall(roomId);
+      await localNotifications.cancel(id: roomId.hashCode & 0x7FFFFFFF);
+    } catch (_) {}
   }
 
   static Future<void> initializeLocalNotifications() async {

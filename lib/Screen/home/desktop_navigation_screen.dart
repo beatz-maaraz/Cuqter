@@ -18,7 +18,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:cuqter/Screen/calls/incoming_call_screen.dart';
 import 'package:cuqter/widgets/resizable_sidebar.dart';
 import 'package:cuqter/services/notification_service.dart';
 import 'package:cuqter/services/update_service.dart';
@@ -59,7 +58,6 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
   StreamSubscription<DatabaseEvent>? _incomingCallSubscription;
   StreamSubscription<dynamic>? _remoteConfigSub;
   String? _currentRingingRoomId;
-  bool _isShowingIncomingCall = false;
 
   Stream<DocumentSnapshot>? _currentUserStream;
 
@@ -96,36 +94,26 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             final roomId = data['roomId'] as String? ?? '';
             final callerName = data['callerName'] as String? ?? 'Unknown';
             final callerId = data['callerId'] as String? ?? '';
+            final callerPic = data['callerPic'] as String?;
             final isVideoCall = data['isVideo'] as bool? ?? false;
 
-            if (_isShowingIncomingCall && _currentRingingRoomId == roomId) {
-              return;
-            }
-
+            if (roomId.isEmpty) return;
             _currentRingingRoomId = roomId;
-            _isShowingIncomingCall = true;
 
-            if (mounted) {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => IncomingCallScreen(
-                    roomId: roomId,
-                    callerName: callerName,
-                    callerId: callerId,
-                    isVideoCall: isVideoCall,
-                  ),
-                ),
-              ).whenComplete(() {
-                _isShowingIncomingCall = false;
-                if (_currentRingingRoomId == roomId) {
-                  _currentRingingRoomId = null;
-                }
-              });
-            }
+            NotificationService.handleIncomingCall(
+              callerName: callerName,
+              roomId: roomId,
+              callerId: callerId,
+              isVideoCall: isVideoCall,
+              callerPic: callerPic,
+            );
           } else {
-            _isShowingIncomingCall = false;
-            _currentRingingRoomId = null;
+            if (_currentRingingRoomId != null) {
+              NotificationService.cancelCallNotification(
+                _currentRingingRoomId!,
+              );
+              _currentRingingRoomId = null;
+            }
           }
         });
   }

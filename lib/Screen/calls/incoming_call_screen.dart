@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Screen/calls/call_screen.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/services/message_service.dart';
+import 'package:cuqter/services/notification_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 
@@ -40,6 +42,9 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
   Stream<DocumentSnapshot>? _callerDocStream;
   bool _isActionTaken = false;
 
+  bool get _supportsRingtone =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
   @override
   void initState() {
     super.initState();
@@ -50,8 +55,8 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
           .snapshots();
     }
 
-    // Play ringtone for incoming call
-    if (!kIsWeb) {
+    // Play ringtone for incoming call on mobile
+    if (_supportsRingtone) {
       try {
         FlutterRingtonePlayer().play(
           android: AndroidSounds.ringtone,
@@ -73,6 +78,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
               if (event.snapshot.value == null && mounted && !_isActionTaken) {
                 // Caller hung up
                 _stopRingtone();
+                NotificationService.cancelCallNotification(widget.roomId);
                 Navigator.pop(context);
               }
             },
@@ -84,7 +90,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
   }
 
   void _stopRingtone() {
-    if (!kIsWeb) {
+    if (_supportsRingtone) {
       try {
         FlutterRingtonePlayer().stop();
       } catch (e) {
@@ -105,6 +111,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
     _isActionTaken = true;
     HapticFeedback.mediumImpact();
     _stopRingtone();
+    NotificationService.cancelCallNotification(widget.roomId);
 
     // Remove the incoming call node so it stops ringing for other devices
     if (_auth.currentUser != null) {
@@ -132,6 +139,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
     _isActionTaken = true;
     HapticFeedback.mediumImpact();
     _stopRingtone();
+    NotificationService.cancelCallNotification(widget.roomId);
 
     final currentUid = _auth.currentUser?.uid;
     if (currentUid != null) {
@@ -173,6 +181,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
 
       _isActionTaken = true;
       _stopRingtone();
+      NotificationService.cancelCallNotification(widget.roomId);
 
       // Stop call & clean nodes
       if (_auth.currentUser != null) {
@@ -399,65 +408,139 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 460),
+                      constraints: const BoxConstraints(maxWidth: 440),
                       child: Padding(
                         padding: EdgeInsets.symmetric(
                           horizontal: context.dp(20),
-                          vertical: context.dp(20),
+                          vertical: context.dp(16),
                         ),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.dp(12),
+                                vertical: context.dp(5),
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.darkSurfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(
+                                  context.dp(20),
+                                ),
+                                border: Border.all(
+                                  color: AppColors.darkModalBorder,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  huge.HugeIcon(
+                                    icon: widget.isVideoCall
+                                        ? huge.HugeIcons.strokeRoundedVideo01
+                                        : huge.HugeIcons.strokeRoundedCall,
+                                    color: AppColors.darkTextPrimary,
+                                    size: context.dp(14),
+                                  ),
+                                  SizedBox(width: context.dp(6)),
+                                  Text(
+                                    widget.isVideoCall
+                                        ? 'Incoming Video Call'
+                                        : 'Incoming Voice Call',
+                                    style: TextStyle(
+                                      color: AppColors.darkTextPrimary,
+                                      fontSize: context.sp(12),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(height: context.dp(16)),
                             Column(
                               children: [
                                 RepaintBoundary(
-                                  child: _callerDocStream == null
-                                      ? CircleAvatar(
-                                          radius: avatarRadius,
-                                          backgroundColor: Colors.white
-                                              .withValues(alpha: 0.1),
-                                          child: Icon(
-                                            Icons.person,
-                                            color: Colors.white54,
-                                            size: context.dp(34),
-                                          ),
-                                        )
-                                      : StreamBuilder<DocumentSnapshot>(
-                                          stream: _callerDocStream,
-                                          builder: (context, snapshot) {
-                                            String? profilePic;
-                                            if (snapshot.hasData &&
-                                                snapshot.data!.exists) {
-                                              final data =
-                                                  snapshot.data!.data()
-                                                      as Map<String, dynamic>?;
-                                              profilePic = data?['profilepic'];
-                                            }
-                                            final hasPic =
-                                                profilePic != null &&
-                                                profilePic.isNotEmpty;
-                                            return CircleAvatar(
+                                  child: RippleAnimation(
+                                    child: _callerDocStream == null
+                                        ? Container(
+                                            padding: EdgeInsets.all(
+                                              context.dp(3),
+                                            ),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color:
+                                                    AppColors.darkModalBorder,
+                                                width: 1.5,
+                                              ),
+                                            ),
+                                            child: CircleAvatar(
                                               radius: avatarRadius,
-                                              backgroundColor: Colors.white
-                                                  .withValues(alpha: 0.1),
-                                              backgroundImage: hasPic
-                                                  ? CachedNetworkImageProvider(
-                                                      profilePic,
-                                                    )
-                                                  : null,
-                                              onBackgroundImageError: hasPic
-                                                  ? (_, _) {}
-                                                  : null,
-                                              child: !hasPic
-                                                  ? Icon(
-                                                      Icons.person,
-                                                      color: Colors.white54,
-                                                      size: context.dp(34),
-                                                    )
-                                                  : null,
-                                            );
-                                          },
-                                        ),
+                                              backgroundColor: AppColors
+                                                  .darkSurfaceContainerHigh,
+                                              child: Icon(
+                                                Icons.person,
+                                                color: AppColors
+                                                    .darkTextSecondary,
+                                                size: context.dp(34),
+                                              ),
+                                            ),
+                                          )
+                                        : StreamBuilder<DocumentSnapshot>(
+                                            stream: _callerDocStream,
+                                            builder: (context, snapshot) {
+                                              String? profilePic;
+                                              if (snapshot.hasData &&
+                                                  snapshot.data!.exists) {
+                                                final data =
+                                                    snapshot.data!.data()
+                                                        as Map<String, dynamic>?;
+                                                profilePic =
+                                                    data?['profilepic'];
+                                              }
+                                              final hasPic =
+                                                  profilePic != null &&
+                                                  profilePic.isNotEmpty;
+                                              return Container(
+                                                padding: EdgeInsets.all(
+                                                  context.dp(3),
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color: AppColors
+                                                        .darkModalBorder,
+                                                    width: 1.5,
+                                                  ),
+                                                ),
+                                                child: CircleAvatar(
+                                                  radius: avatarRadius,
+                                                  backgroundColor: AppColors
+                                                      .darkSurfaceContainerHigh,
+                                                  backgroundImage: hasPic
+                                                      ? ResizeImage(
+                                                          CachedNetworkImageProvider(
+                                                            profilePic,
+                                                          ),
+                                                          width: 256,
+                                                          height: 256,
+                                                        )
+                                                      : null,
+                                                  onBackgroundImageError: hasPic
+                                                      ? (_, _) {}
+                                                      : null,
+                                                  child: !hasPic
+                                                      ? Icon(
+                                                          Icons.person,
+                                                          color: AppColors
+                                                              .darkTextSecondary,
+                                                          size: context.dp(34),
+                                                        )
+                                                      : null,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                  ),
                                 ),
                                 SizedBox(height: context.dp(18)),
                                 Text(
@@ -466,185 +549,179 @@ class _IncomingCallScreenState extends State<IncomingCallScreen> {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: context.sp(26),
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
-                                    letterSpacing: 0.3,
+                                    fontSize: context.sp(24),
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.darkTextPrimary,
+                                    letterSpacing: -0.3,
                                   ),
                                 ),
-                                SizedBox(height: context.dp(6)),
+                                SizedBox(height: context.dp(5)),
                                 Text(
-                                  'Incoming ${widget.isVideoCall ? "Video" : "Voice"} Call...',
+                                  'Ringing...',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    fontSize: context.sp(15),
-                                    color: Colors.white.withValues(alpha: 0.7),
+                                    fontSize: context.sp(13.5),
+                                    color: AppColors.darkTextSecondary,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ],
                             ),
-                            SizedBox(height: context.dp(28)),
+                            SizedBox(height: context.dp(24)),
                             RepaintBoundary(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  GestureDetector(
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      _showReplyOptionsModal(context);
-                                    },
-                                  child: Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: context.dp(20),
-                                      vertical: context.dp(9),
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.15,
-                                      ),
+                                  Material(
+                                    color: AppColors.darkModalSurface,
+                                    shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(
-                                        context.dp(26),
+                                        context.dp(24),
                                       ),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.25,
-                                        ),
-                                        width: 1.2,
+                                      side: const BorderSide(
+                                        color: AppColors.darkModalBorder,
+                                        width: 1.1,
                                       ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: 0.2,
-                                          ),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 4),
+                                    ),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        context.dp(24),
+                                      ),
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        _showReplyOptionsModal(context);
+                                      },
+                                      child: Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: context.dp(18),
+                                          vertical: context.dp(8),
                                         ),
-                                      ],
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            huge.HugeIcon(
+                                              icon: huge
+                                                  .HugeIcons
+                                                  .strokeRoundedMessage01,
+                                              color: AppColors.darkTextPrimary,
+                                              size: context.dp(16),
+                                            ),
+                                            SizedBox(width: context.dp(7)),
+                                            Text(
+                                              'Reply',
+                                              style: TextStyle(
+                                                color:
+                                                    AppColors.darkTextPrimary,
+                                                fontSize: context.sp(13),
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(height: context.dp(24)),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 320,
                                     ),
                                     child: Row(
-                                      mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceEvenly,
                                       children: [
-                                        huge.HugeIcon(
-                                          icon: huge
-                                              .HugeIcons
-                                              .strokeRoundedMessage01,
-                                          color: Colors.white,
-                                          size: context.dp(17),
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Material(
+                                              color: AppColors.errorFailed,
+                                              shape: const CircleBorder(),
+                                              elevation: 4,
+                                              shadowColor: AppColors.errorFailed
+                                                  .withValues(alpha: 0.4),
+                                              child: InkWell(
+                                                customBorder:
+                                                    const CircleBorder(),
+                                                onTap: _declineCall,
+                                                child: Padding(
+                                                  padding: EdgeInsets.all(
+                                                    btnPadding,
+                                                  ),
+                                                  child: Transform.rotate(
+                                                    angle: 2.356,
+                                                    child: huge.HugeIcon(
+                                                      icon: huge
+                                                          .HugeIcons
+                                                          .strokeRoundedCall,
+                                                      color: Colors.white,
+                                                      size: btnIconSize,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            SizedBox(height: context.dp(8)),
+                                            Text(
+                                              'Decline',
+                                              style: TextStyle(
+                                                color:
+                                                    AppColors.darkTextSecondary,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: context.sp(13),
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        SizedBox(width: context.dp(8)),
-                                        Text(
-                                          'Reply',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: context.sp(14),
-                                            fontWeight: FontWeight.w600,
-                                            letterSpacing: 0.3,
-                                          ),
+                                        Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Material(
+                                              color: AppColors.onlineSuccess,
+                                              shape: const CircleBorder(),
+                                              elevation: 4,
+                                              shadowColor: AppColors
+                                                  .onlineSuccess
+                                                  .withValues(alpha: 0.4),
+                                              child: InkWell(
+                                                customBorder:
+                                                    const CircleBorder(),
+                                                onTap: _acceptCall,
+                                                child: Padding(
+                                                  padding: EdgeInsets.all(
+                                                    btnPadding,
+                                                  ),
+                                                  child: huge.HugeIcon(
+                                                    icon: widget.isVideoCall
+                                                        ? huge
+                                                              .HugeIcons
+                                                              .strokeRoundedVideo01
+                                                        : huge
+                                                              .HugeIcons
+                                                              .strokeRoundedCall,
+                                                    color: Colors.white,
+                                                    size: btnIconSize,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            SizedBox(height: context.dp(8)),
+                                            Text(
+                                              'Accept',
+                                              style: TextStyle(
+                                                color:
+                                                    AppColors.darkTextPrimary,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: context.sp(13),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
                                   ),
-                                ),
-                                SizedBox(height: context.dp(26)),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceEvenly,
-                                  children: [
-                                    // Decline Button
-                                    Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        GestureDetector(
-                                          onTap: _declineCall,
-                                          child: Container(
-                                            padding: EdgeInsets.all(btnPadding),
-                                            decoration: BoxDecoration(
-                                              color: Colors.red,
-                                              shape: BoxShape.circle,
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: Colors.red.withValues(
-                                                    alpha: 0.4,
-                                                  ),
-                                                  blurRadius: 15,
-                                                  offset: const Offset(0, 6),
-                                                ),
-                                              ],
-                                            ),
-                                            child: Transform.rotate(
-                                              angle:
-                                                  2.356, // 135 deg hangup rotation
-                                              child: huge.HugeIcon(
-                                                icon: huge
-                                                    .HugeIcons
-                                                    .strokeRoundedCall,
-                                                color: Colors.white,
-                                                size: btnIconSize,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(height: context.dp(10)),
-                                        Text(
-                                          'Decline',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: context.sp(13.5),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    // Accept Button
-                                    Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        GestureDetector(
-                                          onTap: _acceptCall,
-                                          child: Container(
-                                            padding: EdgeInsets.all(btnPadding),
-                                            decoration: BoxDecoration(
-                                              color: Colors.green,
-                                              shape: BoxShape.circle,
-                                              boxShadow: [
-                                                BoxShadow(
-                                                  color: Colors.green
-                                                      .withValues(alpha: 0.4),
-                                                  blurRadius: 15,
-                                                  offset: const Offset(0, 6),
-                                                ),
-                                              ],
-                                            ),
-                                            child: huge.HugeIcon(
-                                              icon: widget.isVideoCall
-                                                  ? huge
-                                                        .HugeIcons
-                                                        .strokeRoundedVideo01
-                                                  : huge
-                                                        .HugeIcons
-                                                        .strokeRoundedCall,
-                                              color: Colors.white,
-                                              size: btnIconSize,
-                                            ),
-                                          ),
-                                        ),
-                                        SizedBox(height: context.dp(10)),
-                                        Text(
-                                          'Accept',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: context.sp(13.5),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
                           ],
                         ),
                       ),
