@@ -797,34 +797,57 @@ class _ChatScreenState extends State<ChatScreen>
 
   void _showDeleteConfirmation() {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('Drop Chat?'),
-          content: Text(
-            'Are you sure you want to delete all messages in this chat? This action cannot be undone.',
-            style: TextStyle(
-              color: colorScheme.onSurface.withValues(alpha: 0.8),
-            ),
+          backgroundColor: AppColors.modalSurface(isDark),
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: context.dp(20),
+            vertical: context.dp(24),
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(context.dp(18)),
+            side: BorderSide(color: AppColors.modalBorder(isDark)),
+          ),
+          title: Text(
+            'Drop Chat?',
+            style: TextStyle(
+              fontSize: context.sp(17),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          content: ConstrainedBox(
+            constraints: Responsive.dialogConstraints(context, maxWidth: 360),
+            child: Text(
+              'Are you sure you want to delete all messages in this chat? This action cannot be undone.',
+              style: TextStyle(
+                fontSize: context.sp(13.5),
+                color: colorScheme.onSurface.withValues(alpha: 0.8),
+              ),
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+              child: Text(
+                'Cancel',
+                style: TextStyle(
+                  color: colorScheme.onSurface.withValues(alpha: 0.65),
+                ),
+              ),
             ),
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
                 _deleteAllChat();
               },
-              child: const Text(
+              child: Text(
                 'Delete All',
                 style: TextStyle(
-                  color: Colors.red,
+                  color: colorScheme.error,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -864,29 +887,56 @@ class _ChatScreenState extends State<ChatScreen>
 
   void _showClearChatConfirmation() {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Clear Chat?'),
-        content: Text(
-          'This will delete all messages in this chat. This action cannot be undone.',
-          style: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.8)),
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(18)),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        title: Text(
+          'Clear Chat?',
+          style: TextStyle(
+            fontSize: context.sp(17),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 360),
+          child: Text(
+            'This will delete all messages in this chat. This action cannot be undone.',
+            style: TextStyle(
+              fontSize: context.sp(13.5),
+              color: colorScheme.onSurface.withValues(alpha: 0.8),
+            ),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: colorScheme.onSurface.withValues(alpha: 0.65),
+              ),
+            ),
           ),
           TextButton(
             onPressed: () {
               Navigator.pop(context);
               _clearChat();
             },
-            child: const Text(
+            child: Text(
               'Clear',
               style: TextStyle(
-                color: Colors.orange,
+                color: colorScheme.error,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -957,21 +1007,48 @@ class _ChatScreenState extends State<ChatScreen>
 
   void _showBlockConfirmation() {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text(_isBlocked ? 'Unblock User?' : 'Block User?'),
-        content: Text(
-          _isBlocked
-              ? 'Unblock ${widget.receiverName}? They will be able to send you messages again.'
-              : 'Block ${widget.receiverName}? They will not be able to send you messages.',
-          style: TextStyle(color: colorScheme.onSurface.withValues(alpha: 0.8)),
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(18)),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        title: Text(
+          _isBlocked ? 'Unblock User?' : 'Block User?',
+          style: TextStyle(
+            fontSize: context.sp(17),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 360),
+          child: Text(
+            _isBlocked
+                ? 'Unblock ${widget.receiverName}? They will be able to send you messages again.'
+                : 'Block ${widget.receiverName}? They will not be able to send you messages.',
+            style: TextStyle(
+              fontSize: context.sp(13.5),
+              color: colorScheme.onSurface.withValues(alpha: 0.8),
+            ),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: colorScheme.onSurface.withValues(alpha: 0.65),
+              ),
+            ),
           ),
           TextButton(
             onPressed: () {
@@ -981,7 +1058,7 @@ class _ChatScreenState extends State<ChatScreen>
             child: Text(
               _isBlocked ? 'Unblock' : 'Block',
               style: TextStyle(
-                color: _isBlocked ? Colors.green : Colors.red,
+                color: _isBlocked ? colorScheme.primary : colorScheme.error,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -3400,9 +3477,10 @@ class _ChatScreenState extends State<ChatScreen>
 
     if (validFiles.isEmpty || !mounted) return;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     await showDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.8),
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (ctx) => DroppedFilesPreviewDialog(
         files: validFiles,
         contactName: widget.receiverName,
@@ -3854,31 +3932,31 @@ class _ChatScreenState extends State<ChatScreen>
                   child: Padding(
                     padding: EdgeInsets.only(bottom: context.dp(8)),
                     child: Container(
-                      width: (MediaQuery.sizeOf(context).width * 0.62).clamp(
-                        190.0,
-                        236.0,
+                      width: (MediaQuery.sizeOf(context).width * 0.56).clamp(
+                        176.0,
+                        228.0,
                       ),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(context.dp(20)),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(
                               alpha: isDark ? 0.34 : 0.12,
                             ),
-                            blurRadius: 20,
+                            blurRadius: 18,
                             offset: const Offset(0, 6),
                           ),
                         ],
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(context.dp(20)),
                         child: _ConditionalBlur(
                           sigma: 12,
                           child: Container(
-                            padding: const EdgeInsets.all(8),
+                            padding: EdgeInsets.all(context.dp(6)),
                             decoration: AppColors.modalDecoration(
                               context,
-                              borderRadius: 24,
+                              borderRadius: context.dp(20),
                             ),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -4586,27 +4664,36 @@ class _ChatScreenState extends State<ChatScreen>
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(context.dp(14)),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: EdgeInsets.symmetric(
+            horizontal: context.dp(8),
+            vertical: context.dp(7),
+          ),
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: context.dp(34),
+                height: context.dp(34),
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(context.dp(10)),
                 ),
-                child: Icon(icon, color: color, size: 20),
+                child: Icon(icon, color: color, size: context.dp(18)),
               ),
-              const SizedBox(width: 12),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  color: isDark ? AppColors.textPrimary : colorScheme.onSurface,
+              SizedBox(width: context.dp(10)),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: context.sp(14),
+                    fontWeight: FontWeight.w600,
+                    color: isDark
+                        ? AppColors.textPrimary
+                        : colorScheme.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -4739,15 +4826,22 @@ class _ChatScreenState extends State<ChatScreen>
       _focusNode.unfocus();
     });
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final sheetHeight = (MediaQuery.sizeOf(context).height * 0.78).clamp(
+      360.0,
+      700.0,
+    );
     final AppAsset? selectedAsset = await showModalBottomSheet<AppAsset>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: false,
+      barrierColor: AppColors.modalScrim(isDark),
       backgroundColor: Colors.transparent,
       elevation: 0,
+      constraints: const BoxConstraints(maxWidth: 680),
       builder: (context) => SizedBox(
-        height: MediaQuery.of(context).size.height * 0.75,
+        height: sheetHeight,
         child: const AssetManagerScreen(isPicker: true, title: 'Send Media'),
       ),
     );

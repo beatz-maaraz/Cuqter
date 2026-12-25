@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cross_file/cross_file.dart';
+import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 enum DroppedFileType { image, video, audio, document }
 
@@ -121,45 +123,66 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
     final currentFile = _files[_selectedIndex];
     final fileType = getDroppedFileType(currentFile.name);
     final fileSize = _sizeCache[currentFile.path] ?? 0;
-    final primaryColor = Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final primaryColor = colorScheme.primary;
+    final mutedText = colorScheme.onSurface.withValues(alpha: 0.6);
 
     return Dialog(
-      backgroundColor: const Color(0xFF121212),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      backgroundColor: AppColors.modalSurface(isDark),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(context.dp(20)),
+        side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.2),
+      ),
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: context.dp(16),
+        vertical: context.dp(20),
+      ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
+        constraints: Responsive.dialogConstraints(
+          context,
           maxWidth: 540,
-          maxHeight: 640,
+          maxHeightFraction: 0.85,
         ),
         child: Column(
           children: [
             // Header
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: const BoxDecoration(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(12),
+                vertical: context.dp(8),
+              ),
+              decoration: BoxDecoration(
                 border: Border(
-                  bottom: BorderSide(color: Color(0xFF222222), width: 1),
+                  bottom: BorderSide(
+                    color: AppColors.dividerColor(isDark),
+                    width: 1,
+                  ),
                 ),
               ),
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: mutedText,
+                      size: context.dp(22),
+                    ),
                     tooltip: 'Cancel',
                     onPressed: () => Navigator.pop(context),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: context.dp(6)),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Send to ${widget.contactName}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
+                          style: TextStyle(
+                            color: colorScheme.onSurface,
+                            fontSize: context.sp(15),
                             fontWeight: FontWeight.w600,
                           ),
                           maxLines: 1,
@@ -168,9 +191,9 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
                         if (_files.length > 1)
                           Text(
                             '${_selectedIndex + 1} of ${_files.length} files',
-                            style: const TextStyle(
-                              color: Colors.white54,
-                              fontSize: 12,
+                            style: TextStyle(
+                              color: mutedText,
+                              fontSize: context.sp(12),
                             ),
                           ),
                       ],
@@ -178,10 +201,10 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
                   ),
                   if (_files.length > 1)
                     IconButton(
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.delete_outline_rounded,
-                        color: Color(0xFFE57373),
-                        size: 22,
+                        color: colorScheme.error,
+                        size: context.dp(20),
                       ),
                       tooltip: 'Remove this file',
                       onPressed: () => _onRemoveFile(_selectedIndex),
@@ -193,14 +216,16 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
             // Main Preview Area
             Expanded(
               child: Container(
-                color: const Color(0xFF0D0D0D),
+                color: isDark
+                    ? AppColors.darkBackground
+                    : AppColors.lightChatListSurface,
                 alignment: Alignment.center,
-                padding: const EdgeInsets.all(16),
+                padding: EdgeInsets.all(context.dp(14)),
                 child: _isLoadingCurrent
-                    ? const Center(
+                    ? Center(
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white70,
+                          color: colorScheme.primary,
                         ),
                       )
                     : _buildMainPreview(currentFile, fileType, fileSize),
@@ -210,13 +235,18 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
             // Thumbnail Carousel (if multiple files dropped)
             if (_files.length > 1)
               Container(
-                height: 72,
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                color: const Color(0xFF161616),
+                height: context.dp(64),
+                padding: EdgeInsets.symmetric(
+                  vertical: context.dp(6),
+                  horizontal: context.dp(10),
+                ),
+                color: isDark
+                    ? AppColors.darkChatListSurface
+                    : AppColors.lightSurfaceContainerHigh,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: _files.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  separatorBuilder: (_, _) => SizedBox(width: context.dp(8)),
                   itemBuilder: (context, index) {
                     final isSelected = index == _selectedIndex;
                     final file = _files[index];
@@ -227,14 +257,16 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
                       onTap: () => _onSelectFile(index),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
-                        width: 54,
-                        height: 54,
+                        width: context.dp(50),
+                        height: context.dp(50),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF242424),
-                          borderRadius: BorderRadius.circular(10),
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(context.dp(10)),
                           border: Border.all(
-                            color: isSelected ? primaryColor : Colors.white12,
-                            width: isSelected ? 2.5 : 1.0,
+                            color: isSelected
+                                ? primaryColor
+                                : AppColors.dividerColor(isDark),
+                            width: isSelected ? 2.2 : 1.0,
                           ),
                         ),
                         clipBehavior: Clip.antiAlias,
@@ -247,54 +279,60 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
 
             // Caption & Send Bar
             Container(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              color: const Color(0xFF141414),
+              padding: EdgeInsets.fromLTRB(
+                context.dp(12),
+                context.dp(10),
+                context.dp(12),
+                context.dp(12),
+              ),
+              color: AppColors.modalSurface(isDark),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _captionController,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
+                      style: TextStyle(
+                        color: colorScheme.onSurface,
+                        fontSize: context.sp(13.5),
                       ),
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _handleSend(),
                       decoration: InputDecoration(
                         hintText: 'Add a caption...',
                         hintStyle: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.45),
-                          fontSize: 13.5,
+                          color: mutedText,
+                          fontSize: context.sp(13.5),
                         ),
                         isDense: true,
                         filled: true,
-                        fillColor: const Color(0xFF222222),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+                        fillColor: colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.6),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: context.dp(14),
+                          vertical: context.dp(10),
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(context.dp(22)),
                           borderSide: BorderSide.none,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: context.dp(10)),
                   Material(
                     color: primaryColor,
                     shape: const CircleBorder(),
-                    elevation: 3,
+                    elevation: 2,
                     child: InkWell(
                       customBorder: const CircleBorder(),
                       onTap: _handleSend,
-                      child: const Padding(
-                        padding: EdgeInsets.all(12.0),
+                      child: Padding(
+                        padding: EdgeInsets.all(context.dp(11)),
                         child: Icon(
                           Icons.send_rounded,
-                          color: Colors.white,
-                          size: 22,
+                          color: colorScheme.onPrimary,
+                          size: context.dp(20),
                         ),
                       ),
                     ),
@@ -318,16 +356,15 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
         final bytes = _bytesCache[file.path];
         if (bytes != null) {
           return ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(context.dp(12)),
             child: Image.memory(
               bytes,
+              cacheWidth: 1080,
               fit: BoxFit.contain,
             ),
           );
         }
-        return const Center(
-          child: CircularProgressIndicator(color: Colors.white70),
-        );
+        return const Center(child: CircularProgressIndicator(strokeWidth: 2));
 
       case DroppedFileType.video:
         return _buildFileCard(
@@ -368,20 +405,26 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
     required String badgeText,
     required String sizeText,
   }) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return Center(
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 380),
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        constraints: const BoxConstraints(maxWidth: 360),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1A),
-          borderRadius: BorderRadius.circular(16),
+          color: AppColors.modalSurface(isDark),
+          borderRadius: BorderRadius.circular(context.dp(16)),
           border: Border.all(
-            color: Colors.white.withValues(alpha: 0.1),
+            color: AppColors.modalBorder(isDark),
             width: 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
               blurRadius: 16,
               offset: const Offset(0, 6),
             ),
@@ -394,15 +437,15 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
               alignment: Alignment.center,
               children: [
                 Container(
-                  width: 80,
-                  height: 80,
+                  width: context.dp(70),
+                  height: context.dp(70),
                   decoration: BoxDecoration(
                     color: iconColor.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     icon,
-                    size: 42,
+                    size: context.dp(36),
                     color: iconColor,
                   ),
                 ),
@@ -410,17 +453,20 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
                   bottom: 0,
                   right: 0,
                   child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.dp(6),
+                      vertical: context.dp(2),
+                    ),
                     decoration: BoxDecoration(
                       color: iconColor,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(context.dp(6)),
                     ),
                     child: Text(
                       badgeText,
-                      style: const TextStyle(
+                      textScaler: context.clampedTextScaler(maxScale: 1.1),
+                      style: TextStyle(
                         color: Colors.white,
-                        fontSize: 9,
+                        fontSize: context.sp(9),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -428,12 +474,12 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: context.dp(16)),
             Text(
               fileName,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
+              style: TextStyle(
+                color: colorScheme.onSurface,
+                fontSize: context.sp(14.5),
                 fontWeight: FontWeight.w600,
               ),
               textAlign: TextAlign.center,
@@ -441,12 +487,12 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
               overflow: TextOverflow.ellipsis,
             ),
             if (sizeText.isNotEmpty) ...[
-              const SizedBox(height: 8),
+              SizedBox(height: context.dp(6)),
               Text(
                 sizeText,
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.5),
-                  fontSize: 13,
+                  color: colorScheme.onSurface.withValues(alpha: 0.55),
+                  fontSize: context.sp(12.5),
                 ),
               ),
             ],
@@ -464,6 +510,8 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
     if (type == DroppedFileType.image && bytes != null) {
       return Image.memory(
         bytes,
+        cacheWidth: 160,
+        filterQuality: FilterQuality.low,
         fit: BoxFit.cover,
       );
     }
@@ -495,7 +543,7 @@ class _DroppedFilesPreviewDialogState extends State<DroppedFilesPreviewDialog> {
     return Center(
       child: Icon(
         icon,
-        size: 24,
+        size: context.dp(22),
         color: iconColor,
       ),
     );

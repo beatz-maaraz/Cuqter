@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
@@ -9,7 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cuqter/services/local_storage_service.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Screen/media/camera_screen.dart';
+import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 // Model for assets matching Figma prototype
 class AppAsset {
@@ -145,6 +146,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
   }
 
   Widget _buildFolderListView(Map<String, List<AppAsset>> folders) {
+    final colorScheme = Theme.of(context).colorScheme;
     final folderList = folders.entries.toList();
     folderList.sort((a, b) {
       if (a.value.isEmpty) return 1;
@@ -154,36 +156,43 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
 
     if (folderList.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.folder_off_rounded,
-              size: 64,
-              color: Colors.black.withValues(alpha: 0.15),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No folders containing media found',
-              style: TextStyle(
-                color: Colors.black.withValues(alpha: 0.4),
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+        child: Padding(
+          padding: EdgeInsets.all(context.dp(24)),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.folder_off_rounded,
+                size: context.dp(54),
+                color: colorScheme.onSurface.withValues(alpha: 0.2),
               ),
-            ),
-          ],
+              SizedBox(height: context.dp(12)),
+              Text(
+                'No folders containing media found',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: colorScheme.onSurface.withValues(alpha: 0.5),
+                  fontSize: context.sp(15),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     return GridView.builder(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3, // 3 columns for grid
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 16,
-        childAspectRatio: 0.8, // Make it a bit taller to fit text
+      padding: EdgeInsets.symmetric(
+        horizontal: context.dp(14),
+        vertical: context.dp(10),
+      ),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: context.dp(132),
+        crossAxisSpacing: context.dp(10),
+        mainAxisSpacing: context.dp(12),
+        childAspectRatio: 0.82,
       ),
       itemCount: folderList.length,
       itemBuilder: (context, index) {
@@ -195,16 +204,8 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
         final isVideo = newestAsset.type == 'video';
         final isDark = Theme.of(context).brightness == Brightness.dark;
 
-        final imageCount = assets.where((a) => a.type == 'image').length;
-        final videoCount = assets.where((a) => a.type == 'video').length;
-        String subtitle = '';
-        if (imageCount > 0 && videoCount > 0) {
-          subtitle = '${imageCount + videoCount} items';
-        } else if (imageCount > 0) {
-          subtitle = '$imageCount items';
-        } else if (videoCount > 0) {
-          subtitle = '$videoCount items';
-        }
+        final totalCount = assets.length;
+        final subtitle = '$totalCount item${totalCount == 1 ? '' : 's'}';
 
         return InkWell(
           onTap: () {
@@ -212,17 +213,17 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
               _selectedSubFolder = folderPath;
             });
           },
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(context.dp(12)),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(context.dp(12)),
                     color: isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : Colors.grey.shade100,
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.05),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(
@@ -231,22 +232,26 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                       newestAsset.imageUrl.startsWith('http')
                           ? Image.network(
                               newestAsset.imageUrl,
-                              cacheWidth: 300,
+                              cacheWidth: 260,
+                              filterQuality: FilterQuality.low,
+                              gaplessPlayback: true,
                               fit: BoxFit.cover,
                             )
                           : Image.file(
                               File(newestAsset.imageUrl),
-                              cacheWidth: 300,
+                              cacheWidth: 260,
+                              filterQuality: FilterQuality.low,
+                              gaplessPlayback: true,
                               fit: BoxFit.cover,
                             ),
                       if (isVideo)
                         Container(
                           color: Colors.black26,
-                          child: const Center(
+                          child: Center(
                             child: Icon(
                               Icons.play_arrow_rounded,
                               color: Colors.white,
-                              size: 24,
+                              size: context.dp(24),
                             ),
                           ),
                         ),
@@ -254,15 +259,15 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: context.dp(5)),
               Text(
                 folderName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: context.sp(12.5),
                   fontWeight: FontWeight.w600,
-                  color: isDark ? Colors.white : Colors.black87,
+                  color: colorScheme.onSurface,
                 ),
               ),
               Text(
@@ -270,10 +275,8 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.6)
-                      : Colors.black.withValues(alpha: 0.5),
+                  fontSize: context.sp(11),
+                  color: colorScheme.onSurface.withValues(alpha: 0.55),
                 ),
               ),
             ],
@@ -289,22 +292,19 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
   ) {
     final folderName = folderPath.split(Platform.pathSeparator).last;
     final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? colorScheme.onSurface : Colors.black87;
-    final subtitleColor = isDark
-        ? colorScheme.onSurface.withValues(alpha: 0.6)
-        : Colors.black.withValues(alpha: 0.5);
+    final textColor = colorScheme.onSurface;
+    final subtitleColor = colorScheme.onSurface.withValues(alpha: 0.55);
 
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 250),
+      duration: const Duration(milliseconds: 220),
       child: Column(
         key: ValueKey<String>(folderPath),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 8.0,
+            padding: EdgeInsets.symmetric(
+              horizontal: context.dp(14),
+              vertical: context.dp(6),
             ),
             child: Row(
               children: [
@@ -312,7 +312,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                   icon: huge.HugeIcon(
                     icon: huge.HugeIcons.strokeRoundedArrowLeft01,
                     color: colorScheme.primary,
-                    size: 24,
+                    size: context.dp(22),
                   ),
                   onPressed: () {
                     setState(() {
@@ -322,22 +322,27 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: context.dp(10)),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         folderName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 16,
+                          fontSize: context.sp(15),
                           fontWeight: FontWeight.bold,
                           color: textColor,
                         ),
                       ),
                       Text(
                         '${folderAssets.length} items',
-                        style: TextStyle(fontSize: 12, color: subtitleColor),
+                        style: TextStyle(
+                          fontSize: context.sp(11.5),
+                          color: subtitleColor,
+                        ),
                       ),
                     ],
                   ),
@@ -347,10 +352,19 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
           ),
           Expanded(
             child: Scrollbar(
-              child: ListView(
+              child: CustomScrollView(
                 physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                children: [_buildAssetGrid(folderAssets)],
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      context.dp(14),
+                      0,
+                      context.dp(14),
+                      context.dp(20),
+                    ),
+                    sliver: _buildAssetSliverGrid(folderAssets),
+                  ),
+                ],
               ),
             ),
           ),
@@ -361,15 +375,19 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
 
   // Load actual files asynchronously and concurrently using parallel futures
   Future<void> _loadStorageAssets() async {
-    setState(() {
-      _isLoading = true;
-    });
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+      });
+    }
     try {
       final List<AppAsset> loadedAssets = [];
+      final Set<String> seenIds = {};
 
       // Load favorites list once from SharedPreferences
       final prefs = await SharedPreferences.getInstance();
       final favoritePaths = prefs.getStringList('media_favorites') ?? [];
+      final favoriteSet = favoritePaths.toSet();
 
       if (!kIsWeb) {
         // Request permissions on Android in parallel
@@ -475,7 +493,8 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
             folder['path']!,
             folder['category']!,
             loadedAssets,
-            favoritePaths,
+            seenIds,
+            favoriteSet,
           );
         });
         await Future.wait(scanFutures);
@@ -484,7 +503,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
       // 3. For any saved favorite paths that might not be in the scanned folders,
       // add them to the assets list if they exist on disk
       final favoriteFutures = favoritePaths.map((path) async {
-        if (!loadedAssets.any((a) => a.id == path)) {
+        if (!seenIds.contains(path)) {
           final file = File(path);
           if (await file.exists()) {
             final filename = path.split(Platform.pathSeparator).last;
@@ -515,7 +534,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
 
       final favoriteResults = await Future.wait(favoriteFutures);
       for (var asset in favoriteResults) {
-        if (asset != null) {
+        if (asset != null && seenIds.add(asset.id)) {
           loadedAssets.add(asset);
         }
       }
@@ -523,15 +542,19 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
       // Sort assets by date descending (newest first)
       loadedAssets.sort((a, b) => b.date.compareTo(a.date));
 
-      setState(() {
-        _assets = loadedAssets;
-      });
+      if (mounted) {
+        setState(() {
+          _assets = loadedAssets;
+        });
+      }
     } catch (e) {
       debugPrint('Error loading storage assets: $e');
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -540,7 +563,8 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
     String path,
     String category,
     List<AppAsset> loadedAssets,
-    List<String> favoritePaths,
+    Set<String> seenIds,
+    Set<String> favoritePaths,
   ) async {
     try {
       final dir = Directory(path);
@@ -593,6 +617,8 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
 
           for (int i = 0; i < candidateFiles.length; i++) {
             final file = candidateFiles[i];
+            if (!seenIds.add(file.path)) continue;
+
             final stat = stats[i];
             final filename = file.path.split(Platform.pathSeparator).last;
             final nameLower = filename.toLowerCase();
@@ -602,9 +628,6 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                 nameLower.endsWith('.avi') ||
                 nameLower.endsWith('.mkv') ||
                 nameLower.endsWith('.3gp');
-
-            // Prevent duplicates
-            if (loadedAssets.any((a) => a.id == file.path)) continue;
 
             final isFav = favoritePaths.contains(file.path);
 
@@ -794,9 +817,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
   ) {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final subtitleColor = isDark
-        ? colorScheme.onSurface.withValues(alpha: 0.6)
-        : Colors.black54;
+    final subtitleColor = colorScheme.onSurface.withValues(alpha: 0.55);
 
     if (_selectedCategory == 'More') {
       return SizedBox(
@@ -820,45 +841,60 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
     if (filtered.isEmpty) {
       return Center(
         key: ValueKey('empty_${_selectedTab}_$_selectedCategory'),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.image_not_supported_outlined,
-              size: 64,
-              color: isDark
-                  ? colorScheme.onSurface.withValues(alpha: 0.2)
-                  : Colors.black.withValues(alpha: 0.15),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No assets found in storage',
-              style: TextStyle(
-                color: subtitleColor,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
+        child: Padding(
+          padding: EdgeInsets.all(context.dp(24)),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.image_not_supported_outlined,
+                size: context.dp(54),
+                color: colorScheme.onSurface.withValues(
+                  alpha: isDark ? 0.25 : 0.2,
+                ),
               ),
-            ),
-          ],
+              SizedBox(height: context.dp(12)),
+              Text(
+                'No assets found in storage',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: subtitleColor,
+                  fontSize: context.sp(15),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
+      );
+    }
+
+    final slivers = <Widget>[];
+    for (final entry in grouped.entries) {
+      slivers.add(
+        SliverToBoxAdapter(child: _buildGridSectionHeader(entry.key)),
+      );
+      slivers.add(_buildAssetSliverGrid(entry.value));
+      slivers.add(
+        SliverToBoxAdapter(child: SizedBox(height: context.dp(10))),
       );
     }
 
     return Scrollbar(
       key: ValueKey('grid_view_${_selectedTab}_$_selectedCategory'),
-      child: ListView(
+      child: CustomScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        children: grouped.entries.map((entry) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildGridSectionHeader(entry.key),
-              _buildAssetGrid(entry.value),
-              const SizedBox(height: 16),
-            ],
-          );
-        }).toList(),
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              context.dp(14),
+              0,
+              context.dp(14),
+              context.dp(20),
+            ),
+            sliver: SliverMainAxisGroup(slivers: slivers),
+          ),
+        ],
       ),
     );
   }
@@ -870,14 +906,11 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Glassmorphic background and border styling
-    final glassBgColor = isDark
-        ? Colors.black.withValues(alpha: 0.6)
-        : Colors.white.withValues(alpha: 0.65);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.05);
-    final textColor = isDark ? colorScheme.onSurface : Colors.black87;
+    final surfaceColor = widget.isPicker
+        ? AppColors.modalSurface(isDark)
+        : colorScheme.surface;
+    final borderColor = AppColors.dividerColor(isDark);
+    final textColor = colorScheme.onSurface;
 
     final bodyContent = SafeArea(
       child: Column(
@@ -886,147 +919,143 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
           if (widget.isPicker)
             Center(
               child: Container(
-                margin: const EdgeInsets.only(top: 10, bottom: 2),
-                width: 40,
-                height: 4.5,
+                margin: EdgeInsets.only(
+                  top: context.dp(8),
+                  bottom: context.dp(2),
+                ),
+                width: context.dp(36),
+                height: context.dp(4),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.2)
-                      : Colors.black.withValues(alpha: 0.15),
+                  color: colorScheme.onSurface.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
             ),
-          // Header Row (Centered Title)
+          // Header Row (Centered Title without overlapping action icons)
           Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 8.0,
-              vertical: 12.0,
+            padding: EdgeInsets.symmetric(
+              horizontal: context.dp(8),
+              vertical: context.dp(6),
             ),
-            child: Stack(
-              alignment: Alignment.center,
+            child: Row(
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IconButton(
-                    icon: huge.HugeIcon(
-                      icon: huge.HugeIcons.strokeRoundedCancel01,
-                      color: textColor,
-                      size: 20,
-                    ),
-                    onPressed: () {
-                      if (_isSelectionMode) {
-                        setState(() {
-                          _isSelectionMode = false;
-                          _selectedAssetIds.clear();
-                        });
-                      } else if (_selectedCategory != 'All' ||
-                          _selectedSubFolder != null) {
-                        setState(() {
-                          _selectedCategory = 'All';
-                          _selectedSubFolder = null;
-                        });
-                      } else {
-                        if (widget.onAssetSelected != null) {
-                          widget.onAssetSelected!(null);
-                        } else {
-                          if (!mounted) return;
-                          Navigator.pop(context);
-                        }
-                      }
-                    },
-                  ),
-                ),
-                Text(
-                  _isSelectionMode
-                      ? '${_selectedAssetIds.length} Selected'
-                      : (widget.title ??
-                            (widget.isPicker
-                                ? 'Select Photo'
-                                : 'AssetManager')),
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                IconButton(
+                  icon: huge.HugeIcon(
+                    icon: huge.HugeIcons.strokeRoundedCancel01,
                     color: textColor,
-                    letterSpacing: -0.5,
+                    size: context.dp(20),
+                  ),
+                  onPressed: () {
+                    if (_isSelectionMode) {
+                      setState(() {
+                        _isSelectionMode = false;
+                        _selectedAssetIds.clear();
+                      });
+                    } else if (_selectedCategory != 'All' ||
+                        _selectedSubFolder != null) {
+                      setState(() {
+                        _selectedCategory = 'All';
+                        _selectedSubFolder = null;
+                      });
+                    } else {
+                      if (widget.onAssetSelected != null) {
+                        widget.onAssetSelected!(null);
+                      } else {
+                        if (!mounted) return;
+                        Navigator.pop(context);
+                      }
+                    }
+                  },
+                ),
+                Expanded(
+                  child: Text(
+                    _isSelectionMode
+                        ? '${_selectedAssetIds.length} Selected'
+                        : (widget.title ??
+                              (widget.isPicker
+                                  ? 'Select Photo'
+                                  : 'AssetManager')),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: context.sp(18),
+                      fontWeight: FontWeight.bold,
+                      color: textColor,
+                      letterSpacing: -0.3,
+                    ),
                   ),
                 ),
                 if (_isSelectionMode)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          icon: huge.HugeIcon(
-                            icon: huge.HugeIcons.strokeRoundedDelete01,
-                            color: colorScheme.error,
-                            size: 20,
-                          ),
-                          onPressed: _showBulkDeleteConfirmation,
-                        ),
-                      ],
+                  IconButton(
+                    icon: huge.HugeIcon(
+                      icon: huge.HugeIcons.strokeRoundedDelete01,
+                      color: colorScheme.error,
+                      size: context.dp(20),
                     ),
-                  ),
+                    onPressed: _showBulkDeleteConfirmation,
+                  )
+                else
+                  SizedBox(width: context.dp(40)),
               ],
             ),
           ),
 
-          // Search Bar (Frosted Glass style)
+          // Search Bar
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            padding: EdgeInsets.symmetric(horizontal: context.dp(14)),
             child: Container(
               decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.white.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(30.0),
+                color: colorScheme.surfaceContainerHighest.withValues(
+                  alpha: isDark ? 0.5 : 0.65,
+                ),
+                borderRadius: BorderRadius.circular(context.dp(22)),
                 border: Border.all(color: borderColor, width: 1.0),
               ),
               child: TextField(
                 controller: _searchController,
-                style: TextStyle(color: textColor),
+                style: TextStyle(color: textColor, fontSize: context.sp(14)),
                 decoration: InputDecoration(
+                  isDense: true,
                   hintText: 'Search assets...',
                   hintStyle: TextStyle(
-                    color: isDark
-                        ? colorScheme.onSurface.withValues(alpha: 0.4)
-                        : Colors.black.withValues(alpha: 0.3),
-                    fontSize: 15,
+                    color: colorScheme.onSurface.withValues(alpha: 0.45),
+                    fontSize: context.sp(14),
                   ),
                   prefixIcon: Icon(
                     Icons.search,
-                    color: isDark
-                        ? colorScheme.onSurface.withValues(alpha: 0.4)
-                        : Colors.black.withValues(alpha: 0.3),
+                    size: context.dp(19),
+                    color: colorScheme.onSurface.withValues(alpha: 0.45),
                   ),
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 14.0),
+                  contentPadding: EdgeInsets.symmetric(
+                    vertical: context.dp(10),
+                    horizontal: context.dp(8),
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: context.dp(10)),
 
-          // Tabs Selector: All, Images, Videos (Frosted Glass style - Compact & Centered)
+          // Tabs Selector: All, Images, Videos
           if (!widget.onlyImages)
             Center(
               child: Container(
-                height: 42,
-                constraints: const BoxConstraints(maxWidth: 240),
-                padding: const EdgeInsets.all(4),
+                height: context.dp(36),
+                constraints: BoxConstraints(maxWidth: context.dp(240)),
+                padding: EdgeInsets.all(context.dp(3)),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.white.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(30.0),
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: isDark ? 0.5 : 0.65,
+                  ),
+                  borderRadius: BorderRadius.circular(context.dp(22)),
                   border: Border.all(color: borderColor, width: 1.0),
                 ),
                 child: Stack(
                   children: [
-                    // Sliding indicator
                     AnimatedAlign(
-                      duration: const Duration(milliseconds: 300),
+                      duration: const Duration(milliseconds: 240),
                       curve: Curves.easeOutCubic,
                       alignment: _selectedTab == 'All'
                           ? Alignment.centerLeft
@@ -1039,21 +1068,11 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                         child: Container(
                           decoration: BoxDecoration(
                             color: colorScheme.primary,
-                            borderRadius: BorderRadius.circular(25.0),
-                            boxShadow: [
-                              BoxShadow(
-                                color: colorScheme.primary.withValues(
-                                  alpha: 0.3,
-                                ),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
+                            borderRadius: BorderRadius.circular(context.dp(20)),
                           ),
                         ),
                       ),
                     ),
-                    // Tab text layers
                     Row(
                       children: ['All', 'Images', 'Videos'].map((tab) {
                         final isSelected = _selectedTab == tab;
@@ -1067,19 +1086,24 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                             },
                             child: Center(
                               child: AnimatedDefaultTextStyle(
-                                duration: const Duration(milliseconds: 200),
+                                duration: const Duration(milliseconds: 180),
                                 style: TextStyle(
                                   color: isSelected
-                                      ? Colors.white
-                                      : (isDark
-                                            ? colorScheme.onSurface.withValues(
-                                                alpha: 0.6,
-                                              )
-                                            : Colors.black54),
+                                      ? colorScheme.onPrimary
+                                      : colorScheme.onSurface.withValues(
+                                          alpha: 0.6,
+                                        ),
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+                                  fontSize: context.sp(12.5),
                                 ),
-                                child: Text(tab),
+                                child: Text(
+                                  tab,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textScaler: context.clampedTextScaler(
+                                    maxScale: 1.15,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -1090,14 +1114,13 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                 ),
               ),
             ),
-          const SizedBox(height: 20),
+          SizedBox(height: context.dp(12)),
 
-          // Categories list: Favorites, Camera, Download, Screenshot, More
-          SizedBox(
-            height: 100,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          // Categories strip (wrap-content height, never clips on large text)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: context.dp(12)),
+            child: Row(
               children: [
                 _buildCategoryCard(
                   'Favorites',
@@ -1122,32 +1145,14 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: context.dp(8)),
 
-          // Asset Content with smooth Fade/Slide transition switcher
+          // Asset Content with lazy SliverGrid scrolling
           Expanded(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 300),
-              switchInCurve: Curves.easeInOut,
-              switchOutCurve: Curves.easeInOut,
-              transitionBuilder: (child, animation) {
-                return FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position:
-                        Tween<Offset>(
-                          begin: const Offset(0.06, 0.0),
-                          end: Offset.zero,
-                        ).animate(
-                          CurvedAnimation(
-                            parent: animation,
-                            curve: Curves.easeOutCubic,
-                          ),
-                        ),
-                    child: child,
-                  ),
-                );
-              },
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
               child: _buildContent(filtered, grouped),
             ),
           ),
@@ -1155,38 +1160,53 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
       ),
     );
 
-    final glassLayout = ClipRRect(
-      borderRadius: widget.isPicker
-          ? const BorderRadius.vertical(top: Radius.circular(24.0))
-          : BorderRadius.zero,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20.0, sigmaY: 20.0),
-        child: Container(color: glassBgColor, child: bodyContent),
+    final modalBody = Container(
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: widget.isPicker
+            ? BorderRadius.vertical(top: Radius.circular(context.dp(22)))
+            : BorderRadius.zero,
+        border: widget.isPicker
+            ? Border(
+                top: BorderSide(color: AppColors.modalBorder(isDark), width: 1),
+              )
+            : null,
       ),
+      child: widget.isPicker
+          ? bodyContent
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: bodyContent,
+              ),
+            ),
     );
 
     final scaffold = Scaffold(
       backgroundColor: Colors.transparent,
-      body: glassLayout,
+      body: modalBody,
 
       // Bulk Actions Bar (Shown when items are selected)
       bottomNavigationBar: _isSelectionMode
           ? SafeArea(
               child: Container(
-                height: 70,
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                margin: EdgeInsets.fromLTRB(
+                  context.dp(14),
+                  0,
+                  context.dp(14),
+                  context.dp(12),
+                ),
+                padding: EdgeInsets.symmetric(vertical: context.dp(10)),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.black.withValues(alpha: 0.75)
-                      : Colors.black.withValues(alpha: 0.85),
-                  borderRadius: BorderRadius.circular(24),
+                  color: AppColors.modalSurface(isDark),
+                  borderRadius: BorderRadius.circular(context.dp(20)),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.1),
+                    color: AppColors.modalBorder(isDark),
                     width: 1.0,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
+                      color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.14),
                       blurRadius: 15,
                       offset: const Offset(0, 5),
                     ),
@@ -1198,6 +1218,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                     _buildBulkActionItem(
                       icon: huge.HugeIcons.strokeRoundedFavourite,
                       label: 'Favorite',
+                      color: colorScheme.onSurface,
                       onTap: () async {
                         bool allFavorites = true;
                         for (var asset in _assets) {
@@ -1212,25 +1233,27 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
 
                         for (var asset in _assets) {
                           if (_selectedAssetIds.contains(asset.id)) {
-                            setState(() {
-                              asset.isFavorite = newState;
-                            });
+                            if (mounted) {
+                              setState(() {
+                                asset.isFavorite = newState;
+                              });
+                            }
                             await _persistFavorite(asset.id, newState);
                           }
                         }
-                        setState(() {
-                          _isSelectionMode = false;
-                          _selectedAssetIds.clear();
-                        });
+                        if (mounted) {
+                          setState(() {
+                            _isSelectionMode = false;
+                            _selectedAssetIds.clear();
+                          });
+                        }
                         if (!mounted || !context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              newState
-                                  ? 'Added to Favorites'
-                                  : 'Removed from Favorites',
-                            ),
-                          ),
+                        showCustomSnackBar(
+                          context,
+                          newState
+                              ? 'Added to Favorites'
+                              : 'Removed from Favorites',
+                          type: SnackBarType.info,
                         );
                       },
                     ),
@@ -1238,9 +1261,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                       icon: huge.HugeIcons.strokeRoundedDelete01,
                       label: 'Delete',
                       color: colorScheme.error,
-                      onTap: () {
-                        _showBulkDeleteConfirmation();
-                      },
+                      onTap: _showBulkDeleteConfirmation,
                     ),
                   ],
                 ),
@@ -1257,7 +1278,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
               child: huge.HugeIcon(
                 icon: huge.HugeIcons.strokeRoundedCamera01,
                 color: colorScheme.onPrimary,
-                size: 26,
+                size: context.dp(22),
               ),
             )
           : null,
@@ -1265,61 +1286,50 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
 
     if (widget.isPicker) {
       return ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24.0)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.dp(22)),
+        ),
         child: scaffold,
       );
     }
     return scaffold;
   }
 
-  // Category card builder with theme specific color styling & toggling
+  // Category card builder with monochrome styling & toggling
   Widget _buildCategoryCard(String category, dynamic icon) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isSelected = _selectedCategory == category;
 
-    Color containerColor;
-    Color iconColor;
-
-    if (isSelected) {
-      containerColor = colorScheme.primary;
-      iconColor = Colors.white;
-    } else {
-      if (category == 'Favorites') {
-        containerColor = isDark
-            ? colorScheme.primary.withValues(alpha: 0.15)
-            : const Color(0xffE5EFFF);
-        iconColor = colorScheme.primary;
-      } else {
-        containerColor = isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.04);
-        iconColor = isDark
-            ? colorScheme.onSurface.withValues(alpha: 0.6)
-            : Colors.black54;
-      }
-    }
+    final containerColor = isSelected
+        ? colorScheme.primary
+        : colorScheme.onSurface.withValues(alpha: 0.06);
+    final iconColor = isSelected
+        ? colorScheme.onPrimary
+        : colorScheme.onSurface.withValues(alpha: 0.7);
+    final circleOuter = context.dp(50);
+    final circleInner = context.dp(42);
 
     return GestureDetector(
       onTap: () => _onCategorySelected(category),
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 8.0),
+        margin: EdgeInsets.symmetric(horizontal: context.dp(6)),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 58,
-              height: 58,
+              width: circleOuter,
+              height: circleOuter,
               decoration: BoxDecoration(
                 color: isSelected ? Colors.transparent : containerColor,
                 shape: BoxShape.circle,
                 border: isSelected
-                    ? Border.all(color: colorScheme.primary, width: 2.5)
+                    ? Border.all(color: colorScheme.primary, width: 2)
                     : null,
               ),
               child: Center(
                 child: Container(
-                  width: 48,
-                  height: 48,
+                  width: circleInner,
+                  height: circleInner,
                   decoration: BoxDecoration(
                     color: isSelected
                         ? colorScheme.primary
@@ -1328,22 +1338,25 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                   ),
                   child: Center(
                     child: icon is IconData
-                        ? Icon(icon, color: iconColor, size: 22)
-                        : huge.HugeIcon(icon: icon, color: iconColor, size: 22),
+                        ? Icon(icon, color: iconColor, size: context.dp(20))
+                        : huge.HugeIcon(
+                            icon: icon,
+                            color: iconColor,
+                            size: context.dp(20),
+                          ),
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: context.dp(5)),
             Text(
               category,
+              textScaler: context.clampedTextScaler(maxScale: 1.15),
               style: TextStyle(
                 color: isSelected
                     ? colorScheme.primary
-                    : (isDark
-                          ? colorScheme.onSurface.withValues(alpha: 0.8)
-                          : Colors.black87),
-                fontSize: 12,
+                    : colorScheme.onSurface.withValues(alpha: 0.8),
+                fontSize: context.sp(11.5),
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
               ),
             ),
@@ -1354,30 +1367,28 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
   }
 
   Widget _buildGridSectionHeader(String title) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0),
+      padding: EdgeInsets.symmetric(vertical: context.dp(8)),
       child: Text(
         title,
         style: TextStyle(
-          fontSize: 16,
+          fontSize: context.sp(14.5),
           fontWeight: FontWeight.bold,
-          color: isDark ? Colors.white : Colors.black87,
+          color: colorScheme.onSurface,
         ),
       ),
     );
   }
 
-  Widget _buildAssetGrid(List<AppAsset> assetList) {
+  Widget _buildAssetSliverGrid(List<AppAsset> assetList) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
+    return SliverGrid.builder(
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: context.dp(118),
+        crossAxisSpacing: context.dp(6),
+        mainAxisSpacing: context.dp(6),
         childAspectRatio: 1.0,
       ),
       itemCount: assetList.length,
@@ -1423,22 +1434,15 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
             tag: 'asset_${asset.id}',
             child: Stack(
               children: [
-                // Render image or video thumbnail with smooth scaling animation
+                // Render image or video thumbnail
                 Positioned.fill(
                   child: AnimatedScale(
                     scale: isSelected ? 0.92 : 1.0,
-                    duration: const Duration(milliseconds: 200),
+                    duration: const Duration(milliseconds: 160),
                     curve: Curves.easeInOut,
                     child: Container(
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12.0),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.04),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
+                        borderRadius: BorderRadius.circular(context.dp(10)),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: asset.type == 'video'
@@ -1446,12 +1450,15 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                           : (asset.imageUrl.startsWith('http')
                                 ? Image.network(
                                     asset.imageUrl,
-                                    cacheWidth: 200,
+                                    cacheWidth: 240,
+                                    filterQuality: FilterQuality.low,
+                                    gaplessPlayback: true,
                                     fit: BoxFit.cover,
                                     errorBuilder:
                                         (context, error, stackTrace) =>
                                             Container(
-                                              color: Colors.grey.shade300,
+                                              color: colorScheme
+                                                  .surfaceContainerHighest,
                                               child: const Icon(
                                                 Icons.broken_image,
                                                 color: Colors.grey,
@@ -1460,12 +1467,15 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                                   )
                                 : Image.file(
                                     File(asset.imageUrl),
-                                    cacheWidth: 200,
+                                    cacheWidth: 240,
+                                    filterQuality: FilterQuality.low,
+                                    gaplessPlayback: true,
                                     fit: BoxFit.cover,
                                     errorBuilder:
                                         (context, error, stackTrace) =>
                                             Container(
-                                              color: Colors.grey.shade300,
+                                              color: colorScheme
+                                                  .surfaceContainerHighest,
                                               child: const Icon(
                                                 Icons.broken_image,
                                                 color: Colors.grey,
@@ -1481,24 +1491,24 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                   Positioned.fill(
                     child: AnimatedScale(
                       scale: isSelected ? 0.92 : 1.0,
-                      duration: const Duration(milliseconds: 200),
+                      duration: const Duration(milliseconds: 160),
                       curve: Curves.easeInOut,
                       child: Container(
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(12.0),
+                          borderRadius: BorderRadius.circular(context.dp(10)),
                         ),
                         child: Center(
                           child: Container(
-                            padding: const EdgeInsets.all(6),
+                            padding: EdgeInsets.all(context.dp(5)),
                             decoration: const BoxDecoration(
                               color: Colors.white,
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               Icons.play_arrow_rounded,
-                              color: colorScheme.primary,
-                              size: 16,
+                              color: Colors.black,
+                              size: context.dp(16),
                             ),
                           ),
                         ),
@@ -1506,20 +1516,20 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                     ),
                   ),
 
-                // Animated selection frame & overlay (Frosted selection)
+                // Selection overlay
                 Positioned.fill(
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
+                    duration: const Duration(milliseconds: 160),
                     curve: Curves.easeInOut,
                     decoration: BoxDecoration(
                       color: _isSelectionMode
                           ? (isSelected
-                                ? colorScheme.primary.withValues(alpha: 0.25)
+                                ? colorScheme.primary.withValues(alpha: 0.22)
                                 : Colors.black.withValues(alpha: 0.1))
                           : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12.0),
+                      borderRadius: BorderRadius.circular(context.dp(10)),
                       border: _isSelectionMode && isSelected
-                          ? Border.all(color: colorScheme.primary, width: 3)
+                          ? Border.all(color: colorScheme.primary, width: 2.5)
                           : Border.all(color: Colors.transparent, width: 0),
                     ),
                   ),
@@ -1528,43 +1538,43 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                 // Favorite Indicator
                 if (asset.isFavorite)
                   Positioned(
-                    bottom: 6,
-                    right: 6,
+                    bottom: context.dp(5),
+                    right: context.dp(5),
                     child: Container(
-                      padding: const EdgeInsets.all(4),
+                      padding: EdgeInsets.all(context.dp(3.5)),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.3),
+                        color: Colors.black.withValues(alpha: 0.4),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.favorite_rounded,
                         color: Colors.redAccent,
-                        size: 14,
+                        size: context.dp(13),
                       ),
                     ),
                   ),
 
-                // Bouncing checkmark bubble
+                // Checkmark bubble
                 Positioned(
-                  top: 6,
-                  right: 6,
+                  top: context.dp(5),
+                  right: context.dp(5),
                   child: AnimatedScale(
                     scale: (_isSelectionMode && isSelected) ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 200),
+                    duration: const Duration(milliseconds: 160),
                     curve: Curves.easeOutBack,
                     child: AnimatedOpacity(
                       opacity: (_isSelectionMode && isSelected) ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 150),
+                      duration: const Duration(milliseconds: 140),
                       child: Container(
-                        padding: const EdgeInsets.all(3),
+                        padding: EdgeInsets.all(context.dp(3)),
                         decoration: BoxDecoration(
                           color: colorScheme.primary,
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.check,
-                          color: Colors.white,
-                          size: 14,
+                          color: colorScheme.onPrimary,
+                          size: context.dp(13),
                         ),
                       ),
                     ),
@@ -1630,32 +1640,54 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
   }
 
   void _showBulkDeleteConfirmation() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Delete assets?',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
         ),
-        content: Text(
-          'Are you sure you want to delete ${_selectedAssetIds.length} assets? This action cannot be undone.',
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(20)),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        title: Text(
+          'Delete assets?',
+          style: TextStyle(
+            fontSize: context.sp(17),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 360),
+          child: Text(
+            'Are you sure you want to delete ${_selectedAssetIds.length} assets? This action cannot be undone.',
+            style: TextStyle(fontSize: context.sp(13.5)),
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
             },
-            child: const Text(
+            child: Text(
               'Cancel',
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: colorScheme.onSurface.withValues(alpha: 0.65),
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(context.dp(10)),
               ),
             ),
             onPressed: () async {
@@ -1665,13 +1697,15 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                     await File(id).delete();
                   }
                 }
-                setState(() {
-                  _assets.removeWhere(
-                    (asset) => _selectedAssetIds.contains(asset.id),
-                  );
-                  _isSelectionMode = false;
-                  _selectedAssetIds.clear();
-                });
+                if (mounted) {
+                  setState(() {
+                    _assets.removeWhere(
+                      (asset) => _selectedAssetIds.contains(asset.id),
+                    );
+                    _isSelectionMode = false;
+                    _selectedAssetIds.clear();
+                  });
+                }
                 if (dialogContext.mounted) {
                   Navigator.pop(dialogContext);
                 }
@@ -1695,10 +1729,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
             },
             child: const Text(
               'Delete',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -1714,20 +1745,29 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          huge.HugeIcon(icon: icon, color: color, size: 24),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
+      borderRadius: BorderRadius.circular(context.dp(12)),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: context.dp(16),
+          vertical: context.dp(4),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            huge.HugeIcon(icon: icon, color: color, size: context.dp(22)),
+            SizedBox(height: context.dp(3)),
+            Text(
+              label,
+              textScaler: context.clampedTextScaler(maxScale: 1.15),
+              style: TextStyle(
+                color: color,
+                fontSize: context.sp(11),
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1856,16 +1896,34 @@ class _FullScreenAssetPreviewState extends State<FullScreenAssetPreview> {
   }
 
   void _showDeleteConfirm() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text(
-          'Delete asset?',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
         ),
-        content: const Text(
-          'Are you sure you want to delete this asset? This action cannot be undone.',
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(20)),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        title: Text(
+          'Delete asset?',
+          style: TextStyle(
+            fontSize: context.sp(17),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 360),
+          child: Text(
+            'Are you sure you want to delete this asset? This action cannot be undone.',
+            style: TextStyle(fontSize: context.sp(13.5)),
+          ),
         ),
         actions: [
           TextButton(
@@ -1873,16 +1931,20 @@ class _FullScreenAssetPreviewState extends State<FullScreenAssetPreview> {
               if (!mounted) return;
               Navigator.pop(context);
             },
-            child: const Text(
+            child: Text(
               'Cancel',
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: colorScheme.onSurface.withValues(alpha: 0.65),
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
+              backgroundColor: colorScheme.error,
+              foregroundColor: colorScheme.onError,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(context.dp(10)),
               ),
             ),
             onPressed: () {
@@ -1892,10 +1954,7 @@ class _FullScreenAssetPreviewState extends State<FullScreenAssetPreview> {
             },
             child: const Text(
               'Delete',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -1904,38 +1963,55 @@ class _FullScreenAssetPreviewState extends State<FullScreenAssetPreview> {
   }
 
   void _showDetailsSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xff121212),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      isScrollControlled: true,
+      barrierColor: AppColors.modalScrim(isDark),
+      backgroundColor: AppColors.modalSurface(isDark),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.dp(22)),
+        ),
+        side: BorderSide(color: AppColors.modalBorder(isDark)),
       ),
       builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 20.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Asset Information',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
+        child: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(
+            context,
+            maxWidth: 540,
+            maxHeightFraction: 0.75,
+          ),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: context.dp(20),
+              vertical: context.dp(16),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Asset Information',
+                  style: TextStyle(
+                    color: colorScheme.onSurface,
+                    fontSize: context.sp(17),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              _buildDetailRow('Name', widget.asset.title),
-              _buildDetailRow('Type', widget.asset.type.toUpperCase()),
-              _buildDetailRow('Category', widget.asset.category),
-              _buildDetailRow('Size', widget.asset.size),
-              _buildDetailRow(
-                'Date Added',
-                '${widget.asset.date.day}/${widget.asset.date.month}/${widget.asset.date.year}',
-              ),
-              const SizedBox(height: 10),
-            ],
+                SizedBox(height: context.dp(14)),
+                _buildDetailRow('Name', widget.asset.title),
+                _buildDetailRow('Type', widget.asset.type.toUpperCase()),
+                _buildDetailRow('Category', widget.asset.category),
+                _buildDetailRow('Size', widget.asset.size),
+                _buildDetailRow(
+                  'Date Added',
+                  '${widget.asset.date.day}/${widget.asset.date.month}/${widget.asset.date.year}',
+                ),
+                SizedBox(height: context.dp(6)),
+              ],
+            ),
           ),
         ),
       ),
@@ -1943,21 +2019,31 @@ class _FullScreenAssetPreviewState extends State<FullScreenAssetPreview> {
   }
 
   Widget _buildDetailRow(String label, String value) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8.0),
+      padding: EdgeInsets.symmetric(vertical: context.dp(6)),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
             label,
-            style: const TextStyle(color: Colors.white54, fontSize: 14),
+            style: TextStyle(
+              color: colorScheme.onSurface.withValues(alpha: 0.55),
+              fontSize: context.sp(13),
+            ),
           ),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
+          SizedBox(width: context.dp(12)),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: colorScheme.onSurface,
+                fontSize: context.sp(13),
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
