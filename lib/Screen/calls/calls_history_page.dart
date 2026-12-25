@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -948,7 +949,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
 
     return ListView.builder(
       key: ValueKey('list_$filterType'),
-      cacheExtent: 500,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(500),
       physics: kIsWeb
           ? const ClampingScrollPhysics(
               parent: RangeMaintainingScrollPhysics(),

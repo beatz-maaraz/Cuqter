@@ -14,6 +14,7 @@ import 'package:cuqter/Screen/status/status_view_screen.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:cuqter/Screen/home/notification_screen.dart';
 import 'package:cuqter/Screen/home/search_screen.dart';
@@ -946,7 +947,7 @@ class _HomepageState extends State<Homepage>
 
                       return Scrollbar(
                         child: ListView.separated(
-                          cacheExtent: 500,
+                          scrollCacheExtent: const ScrollCacheExtent.pixels(500),
                           padding: EdgeInsets.only(
                             top: context.dp(4),
                             bottom: widget.isDesktop

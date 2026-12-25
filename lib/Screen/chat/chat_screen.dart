@@ -2,11 +2,11 @@ import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'dart:io';
 import 'dart:async';
-import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:record/record.dart';
@@ -2614,7 +2614,10 @@ class _ChatScreenState extends State<ChatScreen>
                                           radius: const Radius.circular(4),
                                           child: ListView.builder(
                                             controller: _scrollController,
-                                            cacheExtent: 600,
+                                            scrollCacheExtent:
+                                                const ScrollCacheExtent.pixels(
+                                                  600,
+                                                ),
                                             padding: EdgeInsets.only(
                                               top: 12,
                                               bottom:
