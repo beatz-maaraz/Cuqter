@@ -1,9 +1,9 @@
-import 'package:cuqter/widgets/session_validator_wrapper.dart';
 import 'dart:ui';
 import 'package:cuqter/Account/login.dart';
-import 'package:cuqter/Screen/home/navigation_screen.dart';
 import 'package:cuqter/Screen/home/desktop_navigation_screen.dart';
+import 'package:cuqter/Screen/home/navigation_screen.dart';
 import 'package:cuqter/responsive/responsive_layout.dart';
+import 'package:cuqter/widgets/session_validator_wrapper.dart';
 import 'package:cuqter/providers/chat_provider.dart';
 import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/utils/colors.dart';
@@ -140,7 +140,6 @@ class MainApp extends StatefulWidget {
 }
 
 class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
-  late final Stream<User?> _authStream;
   late final Widget _rootHome;
   bool _precached = false;
 
@@ -151,26 +150,20 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _authStream = FirebaseAuth.instance.authStateChanges();
+    // Decide the initial screen once on cold start instead of using a live
+    // authStateChanges StreamBuilder that would unmount Loginpage mid-login
+    // before device verification and PostLoginLoadingScreen can run.
+    // Sign-out and account deletion explicitly navigate back to Loginpage.
+    final bool hasSession = FirebaseAuth.instance.currentUser != null;
     _rootHome = AppLockWrapper(
-      child: StreamBuilder<User?>(
-        stream: _authStream,
-        initialData: FirebaseAuth.instance.currentUser,
-        builder: (context, snapshot) {
-          if (snapshot.hasData || FirebaseAuth.instance.currentUser != null) {
-            return const SessionValidatorWrapper(
+      child: hasSession
+          ? const SessionValidatorWrapper(
               child: ResponsiveLayout(
                 mobileLayout: NavigationScreen(),
                 desktopLayout: DesktopNavigationScreen(),
               ),
-            );
-          }
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const SizedBox.shrink();
-          }
-          return const Loginpage();
-        },
-      ),
+            )
+          : const Loginpage(),
     );
     if (!kIsWeb) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

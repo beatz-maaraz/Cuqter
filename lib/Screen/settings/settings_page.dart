@@ -3,6 +3,7 @@ import 'package:cuqter/main.dart';
 import 'package:cuqter/Screen/profile/profilemanage.dart';
 import 'package:flutter/material.dart';
 import 'package:cuqter/resources/auth_method.dart';
+import 'package:cuqter/services/session_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1133,17 +1134,20 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                     onPressed: () async {
                       final user = FirebaseAuth.instance.currentUser;
+                      SessionService.isLocalSignOutInProgress = true;
                       Navigator.of(context).pop();
 
                       if (user != null) {
-                        await FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(user.uid)
-                            .update({
-                              'isOnline': false,
-                              'lastSeen': FieldValue.serverTimestamp(),
-                            })
-                            .catchError((_) {});
+                        try {
+                          await FirebaseFirestore.instance
+                              .collection('users')
+                              .doc(user.uid)
+                              .update({
+                                'isOnline': false,
+                                'lastSeen': FieldValue.serverTimestamp(),
+                              })
+                              .timeout(const Duration(seconds: 2));
+                        } catch (_) {}
                       }
 
                       await AuthMethod().signOut();

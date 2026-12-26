@@ -15,9 +15,7 @@ import 'package:cuqter/media.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Account/login.dart';
-import 'package:cuqter/Screen/home/navigation_screen.dart';
-import 'package:cuqter/Screen/home/desktop_navigation_screen.dart';
-import 'package:cuqter/responsive/responsive_layout.dart';
+import 'package:cuqter/Screen/home/post_login_loading_screen.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/google_logo_icon.dart';
@@ -120,10 +118,7 @@ class _SighuppageState extends State<Sighuppage> {
         showSnackBar('Account created successfully', context);
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(
-            builder: (context) => const ResponsiveLayout(
-              mobileLayout: NavigationScreen(),
-              desktopLayout: DesktopNavigationScreen(),
-            ),
+            builder: (context) => const PostLoginLoadingScreen(),
           ),
           (route) => false,
         );
@@ -160,10 +155,7 @@ class _SighuppageState extends State<Sighuppage> {
         showSnackBar('Account connected with Google successfully', context);
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(
-            builder: (context) => const ResponsiveLayout(
-              mobileLayout: NavigationScreen(),
-              desktopLayout: DesktopNavigationScreen(),
-            ),
+            builder: (context) => const PostLoginLoadingScreen(),
           ),
           (route) => false,
         );
@@ -261,8 +253,10 @@ class _SighuppageState extends State<Sighuppage> {
       } else {
         // Internal App Gallery (AssetManagerScreen)
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final sheetHeight =
-            (MediaQuery.sizeOf(context).height * 0.78).clamp(360.0, 700.0);
+        final sheetHeight = (MediaQuery.sizeOf(context).height * 0.78).clamp(
+          360.0,
+          700.0,
+        );
         final result = await showModalBottomSheet(
           context: context,
           isScrollControlled: true,
@@ -340,8 +334,7 @@ class _SighuppageState extends State<Sighuppage> {
       constraints: BoxConstraints(maxWidth: dialogBounds.maxWidth),
       isScrollControlled: true,
       builder: (sheetContext) {
-        final sheetDark =
-            Theme.of(sheetContext).brightness == Brightness.dark;
+        final sheetDark = Theme.of(sheetContext).brightness == Brightness.dark;
         final textPrimary = AppColors.textMain(sheetDark);
         return SafeArea(
           top: false,
@@ -581,11 +574,7 @@ class _SighuppageState extends State<Sighuppage> {
     final textSecondary = AppColors.textMuted(isDark);
     final borderColor = AppColors.dividerColor(isDark);
     return InputDecoration(
-      prefixIcon: Icon(
-        prefixIcon,
-        size: context.dp(20),
-        color: textSecondary,
-      ),
+      prefixIcon: Icon(prefixIcon, size: context.dp(20), color: textSecondary),
       prefixIconConstraints: BoxConstraints(
         minWidth: context.dp(42),
         minHeight: context.dp(40),
@@ -871,15 +860,15 @@ class _SighuppageState extends State<Sighuppage> {
                             backgroundColor: fieldFill,
                             backgroundImage: _selectedProfilePic.isNotEmpty
                                 ? (_selectedProfilePic.startsWith('http')
-                                    ? ResizeImage(
-                                        CachedNetworkImageProvider(
-                                          _selectedProfilePic,
-                                        ),
-                                        width: 256,
-                                        height: 256,
-                                      )
-                                    : AssetImage(_selectedProfilePic)
-                                        as ImageProvider)
+                                      ? ResizeImage(
+                                          CachedNetworkImageProvider(
+                                            _selectedProfilePic,
+                                          ),
+                                          width: 256,
+                                          height: 256,
+                                        )
+                                      : AssetImage(_selectedProfilePic)
+                                            as ImageProvider)
                                 : null,
                             onBackgroundImageError:
                                 _selectedProfilePic.isNotEmpty
@@ -986,9 +975,9 @@ class _SighuppageState extends State<Sighuppage> {
     final fieldFill = AppColors.elevatedSurface(isDark);
 
     return MediaQuery(
-      data: MediaQuery.of(context).copyWith(
-        textScaler: context.clampedTextScaler(),
-      ),
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: context.clampedTextScaler()),
       child: Scaffold(
         backgroundColor: AppColors.primaryBg(isDark),
         body: SafeArea(
@@ -1016,386 +1005,433 @@ class _SighuppageState extends State<Sighuppage> {
                   ),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      minHeight: (viewportConstraints.maxHeight -
-                              context.dp(40))
-                          .clamp(0.0, double.infinity),
+                      minHeight:
+                          (viewportConstraints.maxHeight - context.dp(40))
+                              .clamp(0.0, double.infinity),
                     ),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Brand Header
-                      Container(
-                        padding: EdgeInsets.all(context.dp(10)),
-                        decoration: BoxDecoration(
-                          color: fieldFill,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: borderColor, width: 1.2),
-                        ),
-                        child: Image.asset(
-                          'assets/icon/icon.png',
-                          height: context.dp(46),
-                          width: context.dp(46),
-                          filterQuality: FilterQuality.high,
-                          errorBuilder: (context, error, stackTrace) => Icon(
-                            Icons.chat_bubble_rounded,
-                            size: context.dp(34),
-                            color: colorScheme.primary,
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: context.dp(10)),
-                      Text(
-                        'Cuqter',
-                        style: TextStyle(
-                          fontSize: context.sp(28),
-                          fontWeight: FontWeight.w800,
-                          color: textPrimary,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      SizedBox(height: context.dp(4)),
-                      Text(
-                        'Create your new account',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: context.sp(13.5),
-                          fontWeight: FontWeight.w500,
-                          color: textSecondary,
-                        ),
-                      ),
-                      SizedBox(height: context.dp(20)),
-
-                      // Monochrome Card
-                      RepaintBoundary(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceCard(isDark),
-                            borderRadius: BorderRadius.circular(context.dp(22)),
-                            border: Border.all(
-                              color: borderColor,
-                              width: 1.2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(
-                                  alpha: isDark ? 0.45 : 0.07,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            // Brand Header
+                            Container(
+                              padding: EdgeInsets.all(context.dp(10)),
+                              decoration: BoxDecoration(
+                                color: fieldFill,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: borderColor,
+                                  width: 1.2,
                                 ),
-                                blurRadius: 20,
-                                offset: const Offset(0, 8),
                               ),
-                            ],
-                          ),
-                          padding: EdgeInsets.all(context.dp(20)),
-                          child: AutofillGroup(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                // Step Indicator Bar
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: List.generate(
-                                    3,
-                                    (index) => AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 240,
-                                      ),
-                                      curve: Curves.easeOutCubic,
-                                      margin: EdgeInsets.symmetric(
-                                        horizontal: context.dp(4),
-                                      ),
-                                      width: _currentStep == index
-                                          ? context.dp(26)
-                                          : context.dp(8),
-                                      height: context.dp(7),
-                                      decoration: BoxDecoration(
-                                        color: _currentStep == index
-                                            ? colorScheme.primary
-                                            : (_currentStep > index
-                                                  ? textSecondary.withValues(
-                                                      alpha: 0.65,
-                                                    )
-                                                  : borderColor),
-                                        borderRadius: BorderRadius.circular(
-                                          context.dp(4),
-                                        ),
-                                      ),
+                              child: Image.asset(
+                                'assets/icon/icon.png',
+                                height: context.dp(46),
+                                width: context.dp(46),
+                                filterQuality: FilterQuality.high,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Icon(
+                                      Icons.chat_bubble_rounded,
+                                      size: context.dp(34),
+                                      color: colorScheme.primary,
                                     ),
-                                  ),
-                                ),
-                                SizedBox(height: context.dp(10)),
-                                Center(
-                                  child: Text(
-                                    _currentStep == 0
-                                        ? 'Step 1 of 3: Account Credentials'
-                                        : _currentStep == 1
-                                        ? 'Step 2 of 3: Choose Username'
-                                        : 'Step 3 of 3: Profile Details',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: context.sp(12),
-                                      fontWeight: FontWeight.w600,
-                                      color: textSecondary,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: context.dp(18)),
-
-                                // Dynamic Step Form with directional slide + fade
-                                AnimatedSize(
-                                  duration: const Duration(milliseconds: 240),
-                                  curve: Curves.easeOutCubic,
-                                  child: ClipRect(
-                                    child: AnimatedSwitcher(
-                                      duration: const Duration(
-                                        milliseconds: 240,
-                                      ),
-                                      switchInCurve: Curves.easeOutCubic,
-                                      switchOutCurve: Curves.easeInCubic,
-                                      transitionBuilder: (child, animation) {
-                                        final isIncoming =
-                                            child.key == ValueKey(_currentStep);
-                                        final beginOffset = isIncoming
-                                            ? Offset(0.14 * _stepDirection, 0)
-                                            : Offset(
-                                                -0.14 * _stepDirection,
-                                                0,
-                                              );
-                                        return FadeTransition(
-                                          opacity: animation,
-                                          child: SlideTransition(
-                                            position: Tween<Offset>(
-                                              begin: beginOffset,
-                                              end: Offset.zero,
-                                            ).animate(animation),
-                                            child: child,
-                                          ),
-                                        );
-                                      },
-                                      child: _buildStepContent(context, isDark),
-                                    ),
-                                  ),
-                                ),
-
+                              ),
+                            ),
+                            SizedBox(height: context.dp(10)),
+                            Text(
+                              'Cuqter',
+                              style: TextStyle(
+                                fontSize: context.sp(28),
+                                fontWeight: FontWeight.w800,
+                                color: textPrimary,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            SizedBox(height: context.dp(4)),
+                            Text(
+                              'Create your new account',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: context.sp(13.5),
+                                fontWeight: FontWeight.w500,
+                                color: textSecondary,
+                              ),
+                            ),
                             SizedBox(height: context.dp(20)),
 
-                            // Navigation Buttons (Back & Next/Create)
-                            Row(
-                              children: [
-                                if (_currentStep > 0) ...[
-                                  Expanded(
-                                    child: SizedBox(
-                                      height: context.dp(46),
-                                      child: OutlinedButton(
-                                        onPressed:
-                                            _isLoading ? null : _previousStep,
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: textPrimary,
-                                          side: BorderSide(
-                                            color: borderColor,
-                                            width: 1.2,
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              context.dp(24),
-                                            ),
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'Back',
-                                          style: TextStyle(
-                                            color: textPrimary,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: context.sp(14.5),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
+                            // Monochrome Card
+                            RepaintBoundary(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceCard(isDark),
+                                  borderRadius: BorderRadius.circular(
+                                    context.dp(22),
                                   ),
-                                  SizedBox(width: context.dp(10)),
-                                ],
-                                Expanded(
-                                  flex: _currentStep > 0 ? 2 : 1,
-                                  child: SizedBox(
-                                    height: context.dp(46),
-                                    child: ElevatedButton(
-                                      onPressed: _isLoading ? null : _nextStep,
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: colorScheme.primary,
-                                        foregroundColor: colorScheme.onPrimary,
-                                        elevation: 0,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            context.dp(24),
+                                  border: Border.all(
+                                    color: borderColor,
+                                    width: 1.2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: isDark ? 0.45 : 0.07,
+                                      ),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                  ],
+                                ),
+                                padding: EdgeInsets.all(context.dp(20)),
+                                child: AutofillGroup(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      // Step Indicator Bar
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: List.generate(
+                                          3,
+                                          (index) => AnimatedContainer(
+                                            duration: const Duration(
+                                              milliseconds: 240,
+                                            ),
+                                            curve: Curves.easeOutCubic,
+                                            margin: EdgeInsets.symmetric(
+                                              horizontal: context.dp(4),
+                                            ),
+                                            width: _currentStep == index
+                                                ? context.dp(26)
+                                                : context.dp(8),
+                                            height: context.dp(7),
+                                            decoration: BoxDecoration(
+                                              color: _currentStep == index
+                                                  ? colorScheme.primary
+                                                  : (_currentStep > index
+                                                        ? textSecondary
+                                                              .withValues(
+                                                                alpha: 0.65,
+                                                              )
+                                                        : borderColor),
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    context.dp(4),
+                                                  ),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                      child: _isLoading
-                                          ? SizedBox(
-                                              height: context.dp(20),
-                                              width: context.dp(20),
-                                              child: CircularProgressIndicator(
-                                                color: colorScheme.onPrimary,
-                                                strokeWidth: 2.2,
-                                              ),
-                                            )
-                                          : Text(
-                                              _currentStep == 2
-                                                  ? 'Create Account'
-                                                  : 'Next',
-                                              style: TextStyle(
-                                                fontSize: context.sp(15.5),
-                                                fontWeight: FontWeight.w700,
+                                      SizedBox(height: context.dp(10)),
+                                      Center(
+                                        child: Text(
+                                          _currentStep == 0
+                                              ? 'Step 1 of 3: Account Credentials'
+                                              : _currentStep == 1
+                                              ? 'Step 2 of 3: Choose Username'
+                                              : 'Step 3 of 3: Profile Details',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: context.sp(12),
+                                            fontWeight: FontWeight.w600,
+                                            color: textSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(height: context.dp(18)),
+
+                                      // Dynamic Step Form with directional slide + fade
+                                      AnimatedSize(
+                                        duration: const Duration(
+                                          milliseconds: 240,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        child: ClipRect(
+                                          child: AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 240,
+                                            ),
+                                            switchInCurve: Curves.easeOutCubic,
+                                            switchOutCurve: Curves.easeInCubic,
+                                            transitionBuilder:
+                                                (child, animation) {
+                                                  final isIncoming =
+                                                      child.key ==
+                                                      ValueKey(_currentStep);
+                                                  final beginOffset = isIncoming
+                                                      ? Offset(
+                                                          0.14 * _stepDirection,
+                                                          0,
+                                                        )
+                                                      : Offset(
+                                                          -0.14 *
+                                                              _stepDirection,
+                                                          0,
+                                                        );
+                                                  return FadeTransition(
+                                                    opacity: animation,
+                                                    child: SlideTransition(
+                                                      position: Tween<Offset>(
+                                                        begin: beginOffset,
+                                                        end: Offset.zero,
+                                                      ).animate(animation),
+                                                      child: child,
+                                                    ),
+                                                  );
+                                                },
+                                            child: _buildStepContent(
+                                              context,
+                                              isDark,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+
+                                      SizedBox(height: context.dp(20)),
+
+                                      // Navigation Buttons (Back & Next/Create)
+                                      Row(
+                                        children: [
+                                          if (_currentStep > 0) ...[
+                                            Expanded(
+                                              child: SizedBox(
+                                                height: context.dp(46),
+                                                child: OutlinedButton(
+                                                  onPressed: _isLoading
+                                                      ? null
+                                                      : _previousStep,
+                                                  style: OutlinedButton.styleFrom(
+                                                    foregroundColor:
+                                                        textPrimary,
+                                                    side: BorderSide(
+                                                      color: borderColor,
+                                                      width: 1.2,
+                                                    ),
+                                                    shape: RoundedRectangleBorder(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            context.dp(24),
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    'Back',
+                                                    style: TextStyle(
+                                                      color: textPrimary,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontSize: context.sp(
+                                                        14.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
                                               ),
                                             ),
+                                            SizedBox(width: context.dp(10)),
+                                          ],
+                                          Expanded(
+                                            flex: _currentStep > 0 ? 2 : 1,
+                                            child: SizedBox(
+                                              height: context.dp(46),
+                                              child: ElevatedButton(
+                                                onPressed: _isLoading
+                                                    ? null
+                                                    : _nextStep,
+                                                style: ElevatedButton.styleFrom(
+                                                  backgroundColor:
+                                                      colorScheme.primary,
+                                                  foregroundColor:
+                                                      colorScheme.onPrimary,
+                                                  elevation: 0,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          context.dp(24),
+                                                        ),
+                                                  ),
+                                                ),
+                                                child: _isLoading
+                                                    ? SizedBox(
+                                                        height: context.dp(20),
+                                                        width: context.dp(20),
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                              color: colorScheme
+                                                                  .onPrimary,
+                                                              strokeWidth: 2.2,
+                                                            ),
+                                                      )
+                                                    : Text(
+                                                        _currentStep == 2
+                                                            ? 'Create Account'
+                                                            : 'Next',
+                                                        style: TextStyle(
+                                                          fontSize: context.sp(
+                                                            15.5,
+                                                          ),
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+
+                                      if (_currentStep == 0) ...[
+                                        SizedBox(height: context.dp(20)),
+                                        // Divider
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Container(
+                                                height: 1,
+                                                color: borderColor,
+                                              ),
+                                            ),
+                                            Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal: context.dp(12),
+                                              ),
+                                              child: Text(
+                                                'OR CONTINUE WITH',
+                                                style: TextStyle(
+                                                  fontSize: context.sp(10),
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: 1.2,
+                                                  color: textSecondary,
+                                                ),
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: Container(
+                                                height: 1,
+                                                color: borderColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        SizedBox(height: context.dp(16)),
+
+                                        // Google Sign Up
+                                        SizedBox(
+                                          width: double.infinity,
+                                          height: context.dp(46),
+                                          child: OutlinedButton(
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: textPrimary,
+                                              backgroundColor:
+                                                  AppColors.primaryBg(isDark),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      context.dp(24),
+                                                    ),
+                                              ),
+                                              side: BorderSide(
+                                                color: borderColor,
+                                                width: 1.2,
+                                              ),
+                                            ),
+                                            onPressed: _isLoading
+                                                ? null
+                                                : signUpWithGoogle,
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                GoogleLogoIcon(
+                                                  size: context.dp(18),
+                                                ),
+                                                SizedBox(width: context.dp(10)),
+                                                Flexible(
+                                                  child: Text(
+                                                    'Continue with Google',
+                                                    style: TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontSize: context.sp(
+                                                        14.5,
+                                                      ),
+                                                    ),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: context.dp(20)),
+
+                            // Footer Link
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  'Already have an account? ',
+                                  style: TextStyle(
+                                    color: textSecondary,
+                                    fontSize: context.sp(13.5),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                MouseRegion(
+                                  cursor: SystemMouseCursors.click,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      if (Navigator.canPop(context)) {
+                                        Navigator.pop(context);
+                                      } else {
+                                        Navigator.pushReplacement(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                const Loginpage(),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: context.dp(4),
+                                        vertical: context.dp(4),
+                                      ),
+                                      child: Text(
+                                        'Login',
+                                        style: TextStyle(
+                                          color: textPrimary,
+                                          fontWeight: FontWeight.w700,
+                                          decoration: TextDecoration.underline,
+                                          fontSize: context.sp(13.5),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ],
                             ),
-
-                            if (_currentStep == 0) ...[
-                              SizedBox(height: context.dp(20)),
-                              // Divider
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Container(
-                                      height: 1,
-                                      color: borderColor,
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: context.dp(12),
-                                    ),
-                                    child: Text(
-                                      'OR CONTINUE WITH',
-                                      style: TextStyle(
-                                        fontSize: context.sp(10),
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.2,
-                                        color: textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Container(
-                                      height: 1,
-                                      color: borderColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: context.dp(16)),
-
-                              // Google Sign Up
-                              SizedBox(
-                                width: double.infinity,
-                                height: context.dp(46),
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: textPrimary,
-                                    backgroundColor:
-                                        AppColors.primaryBg(isDark),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        context.dp(24),
-                                      ),
-                                    ),
-                                    side: BorderSide(
-                                      color: borderColor,
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                  onPressed:
-                                      _isLoading ? null : signUpWithGoogle,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      GoogleLogoIcon(size: context.dp(18)),
-                                      SizedBox(width: context.dp(10)),
-                                      Flexible(
-                                        child: Text(
-                                          'Continue with Google',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: context.sp(14.5),
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
                           ],
                         ),
                       ),
                     ),
                   ),
-                      SizedBox(height: context.dp(20)),
-
-                      // Footer Link
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            'Already have an account? ',
-                            style: TextStyle(
-                              color: textSecondary,
-                              fontSize: context.sp(13.5),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          MouseRegion(
-                            cursor: SystemMouseCursors.click,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                if (Navigator.canPop(context)) {
-                                  Navigator.pop(context);
-                                } else {
-                                  Navigator.pushReplacement(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => const Loginpage(),
-                                    ),
-                                  );
-                                }
-                              },
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: context.dp(4),
-                                  vertical: context.dp(4),
-                                ),
-                                child: Text(
-                                  'Login',
-                                  style: TextStyle(
-                                    color: textPrimary,
-                                    fontWeight: FontWeight.w700,
-                                    decoration: TextDecoration.underline,
-                                    fontSize: context.sp(13.5),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
                 ),
-              ),
-            ),
-          ),
-        );
+              );
             },
           ),
         ),

@@ -505,9 +505,6 @@ class _ProfileScreenState extends State<ProfileScreen>
           final inverseFg = isDark
               ? AppColors.darkBackground
               : AppColors.lightBackground;
-          final profileSlug = displayUsername.trim().isNotEmpty
-              ? displayUsername.trim()
-              : (user?.uid ?? '');
 
           return SafeArea(
             bottom: false,
@@ -865,101 +862,46 @@ class _ProfileScreenState extends State<ProfileScreen>
                                       ),
                                     ),
                                     SizedBox(height: context.dp(16)),
-                                    // Side-by-side monochrome actions
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 3,
-                                          child: SizedBox(
-                                            height: context.dp(42),
-                                            child: FilledButton.icon(
-                                              style: FilledButton.styleFrom(
-                                                backgroundColor: textMain,
-                                                foregroundColor: inverseFg,
-                                                elevation: 0,
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                        context.dp(13),
-                                                      ),
-                                                ),
-                                              ),
-                                              onPressed: () =>
-                                                  _navigateToEditProfileScreen(
-                                                    name: displayName,
-                                                    username: displayUsername,
-                                                    bio: displayBio,
-                                                    profilePic: displayPic,
-                                                    cloudinaryPublicId:
-                                                        displayPublicId,
-                                                  ),
-                                              icon: huge.HugeIcon(
-                                                icon: huge
-                                                    .HugeIcons
-                                                    .strokeRoundedEdit02,
-                                                color: inverseFg,
-                                                size: context.dp(16),
-                                              ),
-                                              label: Text(
-                                                'Edit Profile',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: context.sp(13),
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: context.dp(42),
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: textMain,
+                                          foregroundColor: inverseFg,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              context.dp(13),
                                             ),
                                           ),
                                         ),
-                                        SizedBox(width: context.dp(8)),
-                                        Expanded(
-                                          flex: 2,
-                                          child: SizedBox(
-                                            height: context.dp(42),
-                                            child: OutlinedButton.icon(
-                                              style: OutlinedButton.styleFrom(
-                                                backgroundColor: elevatedBg,
-                                                foregroundColor: textMain,
-                                                side: BorderSide(
-                                                  color: dividerColor,
-                                                ),
-                                                shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                        context.dp(13),
-                                                      ),
-                                                ),
-                                              ),
-                                              onPressed: () {
-                                                if (profileSlug.isEmpty) return;
-                                                SharePlus.instance.share(
-                                                  ShareParams(
-                                                    text:
-                                                        'Connect with $effectiveName on Cuqter: https://cuqter.com/$profileSlug',
-                                                  ),
-                                                );
-                                              },
-                                              icon: huge.HugeIcon(
-                                                icon: huge
-                                                    .HugeIcons
-                                                    .strokeRoundedShare01,
-                                                color: textMain,
-                                                size: context.dp(16),
-                                              ),
-                                              label: Text(
-                                                'Share',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: context.sp(13),
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
+                                        onPressed: () =>
+                                            _navigateToEditProfileScreen(
+                                              name: displayName,
+                                              username: displayUsername,
+                                              bio: displayBio,
+                                              profilePic: displayPic,
+                                              cloudinaryPublicId:
+                                                  displayPublicId,
                                             ),
+                                        icon: huge.HugeIcon(
+                                          icon: huge
+                                              .HugeIcons
+                                              .strokeRoundedEdit02,
+                                          color: inverseFg,
+                                          size: context.dp(16),
+                                        ),
+                                        label: Text(
+                                          'Edit Profile',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: context.sp(13),
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                      ],
+                                      ),
                                     ),
                                   ],
                                 ),

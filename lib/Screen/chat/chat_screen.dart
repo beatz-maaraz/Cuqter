@@ -3399,12 +3399,119 @@ class _ChatScreenState extends State<ChatScreen>
                                 ),
                                 categoryViewConfig: CategoryViewConfig(
                                   tabBarHeight: context.dp(40),
+                                  tabIndicatorAnimDuration: const Duration(
+                                    milliseconds: 240,
+                                  ),
                                   backgroundColor: barBg,
                                   indicatorColor: fg,
                                   iconColor: muted,
                                   iconColorSelected: fg,
                                   backspaceColor: fg,
                                   dividerColor: divider,
+                                  customCategoryView:
+                                      (
+                                        config,
+                                        state,
+                                        tabController,
+                                        pageController,
+                                      ) {
+                                        return RepaintBoundary(
+                                          child: Container(
+                                            height: config
+                                                .categoryViewConfig
+                                                .tabBarHeight,
+                                            color: config
+                                                .categoryViewConfig
+                                                .backgroundColor,
+                                            child: TabBar(
+                                              controller: tabController,
+                                              labelPadding: EdgeInsets.zero,
+                                              indicatorSize:
+                                                  TabBarIndicatorSize.tab,
+                                              indicatorPadding:
+                                                  EdgeInsets.symmetric(
+                                                    horizontal: context.dp(4),
+                                                    vertical: context.dp(5),
+                                                  ),
+                                              indicator: BoxDecoration(
+                                                color: config
+                                                    .categoryViewConfig
+                                                    .indicatorColor
+                                                    .withValues(
+                                                      alpha: isDark
+                                                          ? 0.14
+                                                          : 0.10,
+                                                    ),
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                      context.dp(12),
+                                                    ),
+                                              ),
+                                              enableFeedback: false,
+                                              labelColor: config
+                                                  .categoryViewConfig
+                                                  .iconColorSelected,
+                                              unselectedLabelColor: config
+                                                  .categoryViewConfig
+                                                  .iconColor,
+                                              dividerColor: config
+                                                  .categoryViewConfig
+                                                  .dividerColor,
+                                              splashFactory:
+                                                  NoSplash.splashFactory,
+                                              onTap: (index) {
+                                                if (!pageController
+                                                    .hasClients) {
+                                                  return;
+                                                }
+                                                final int current =
+                                                    pageController.page
+                                                        ?.round() ??
+                                                    tabController.index;
+                                                final int distance =
+                                                    (index - current).abs();
+                                                if (distance == 0) return;
+                                                // For far jumps, hop next to the target first
+                                                // so we get a smooth 1-page slide without
+                                                // building all intermediate emoji grids.
+                                                if (distance > 2) {
+                                                  final int stepFrom =
+                                                      index > current
+                                                      ? index - 1
+                                                      : index + 1;
+                                                  pageController.jumpToPage(
+                                                    stepFrom,
+                                                  );
+                                                }
+                                                pageController.animateToPage(
+                                                  index,
+                                                  duration: Duration(
+                                                    milliseconds: distance == 1
+                                                        ? 220
+                                                        : 200,
+                                                  ),
+                                                  curve: Curves.easeOutCubic,
+                                                );
+                                              },
+                                              tabs: state.categoryEmoji
+                                                  .map(
+                                                    (item) => Tab(
+                                                      icon: Icon(
+                                                        getIconForCategory(
+                                                          config
+                                                              .categoryViewConfig
+                                                              .categoryIcons,
+                                                          item.category,
+                                                        ),
+                                                        size: context.dp(20),
+                                                      ),
+                                                    ),
+                                                  )
+                                                  .toList(),
+                                            ),
+                                          ),
+                                        );
+                                      },
                                 ),
                                 bottomActionBarConfig: BottomActionBarConfig(
                                   backgroundColor: barBg,
@@ -3443,8 +3550,8 @@ class _ChatScreenState extends State<ChatScreen>
                                 );
 
                             return AnimatedContainer(
-                              duration: const Duration(milliseconds: 210),
-                              curve: Curves.easeOutCubic,
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutQuart,
                               height: _showEmojiPicker ? totalHeight : 0.0,
                               child: ClipRect(
                                 child: IgnorePointer(
@@ -4244,12 +4351,12 @@ class _ChatScreenState extends State<ChatScreen>
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            // Separated Floating '+' Circular Pill (44x44)
+                            // Separated Floating '+' Circular Pill
                             Padding(
-                              padding: const EdgeInsets.only(bottom: 3.5),
+                              padding: EdgeInsets.only(bottom: context.dp(2)),
                               child: Container(
-                                width: 44,
-                                height: 44,
+                                width: context.dp(42),
+                                height: context.dp(42),
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   boxShadow: [
@@ -4297,7 +4404,7 @@ class _ChatScreenState extends State<ChatScreen>
                                             shape: BoxShape.circle,
                                             border: Border.all(
                                               color: borderColor,
-                                              width: 1.5,
+                                              width: 1.25,
                                             ),
                                           ),
                                           child: Transform.rotate(
@@ -4308,8 +4415,14 @@ class _ChatScreenState extends State<ChatScreen>
                                                   : 'Attach media',
                                               style: IconButton.styleFrom(
                                                 padding: EdgeInsets.zero,
-                                                minimumSize: const Size(44, 44),
-                                                maximumSize: const Size(44, 44),
+                                                minimumSize: Size(
+                                                  context.dp(42),
+                                                  context.dp(42),
+                                                ),
+                                                maximumSize: Size(
+                                                  context.dp(42),
+                                                  context.dp(42),
+                                                ),
                                                 tapTargetSize:
                                                     MaterialTapTargetSize
                                                         .shrinkWrap,
@@ -4320,8 +4433,8 @@ class _ChatScreenState extends State<ChatScreen>
                                                       .HugeIcons
                                                       .strokeRoundedAdd01,
                                                   color: iconColor,
-                                                  size: 22,
-                                                  strokeWidth: 2.6,
+                                                  size: context.dp(20),
+                                                  strokeWidth: 2.4,
                                                 ),
                                               ),
                                               onPressed: () {
@@ -4346,16 +4459,19 @@ class _ChatScreenState extends State<ChatScreen>
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
+                            SizedBox(width: context.dp(6)),
                             // Floating Navigation-Style Text Field Pill
                             Expanded(
                               child: ListenableBuilder(
                                 listenable: _focusNode,
                                 builder: (context, child) {
                                   final isFocused = _focusNode.hasFocus;
+                                  final double pillRadius = context.dp(24);
                                   return Container(
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(26),
+                                      borderRadius: BorderRadius.circular(
+                                        pillRadius,
+                                      ),
                                       boxShadow: [
                                         BoxShadow(
                                           color: Colors.black.withValues(
@@ -4367,28 +4483,30 @@ class _ChatScreenState extends State<ChatScreen>
                                       ],
                                     ),
                                     child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(26),
+                                      borderRadius: BorderRadius.circular(
+                                        pillRadius,
+                                      ),
                                       child: _ConditionalBlur(
                                         sigma: 12,
                                         child: AnimatedContainer(
                                           duration: const Duration(
                                             milliseconds: 180,
                                           ),
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 6,
-                                            vertical: 4,
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: context.dp(5),
+                                            vertical: context.dp(2.5),
                                           ),
                                           decoration: BoxDecoration(
                                             color: pillColor,
                                             borderRadius: BorderRadius.circular(
-                                              26,
+                                              pillRadius,
                                             ),
                                             border: Border.all(
                                               color: isFocused
                                                   ? colorScheme.primary
                                                         .withValues(alpha: 0.75)
                                                   : pillBorderColor,
-                                              width: 1.5,
+                                              width: 1.25,
                                             ),
                                           ),
                                           child: child,
@@ -4401,16 +4519,22 @@ class _ChatScreenState extends State<ChatScreen>
                                   crossAxisAlignment: CrossAxisAlignment.end,
                                   children: [
                                     SizedBox(
-                                      width: 40,
-                                      height: 40,
+                                      width: context.dp(36),
+                                      height: context.dp(36),
                                       child: IconButton(
                                         tooltip: _showEmojiPicker
                                             ? 'Show keyboard'
                                             : 'Show emojis',
                                         style: IconButton.styleFrom(
                                           padding: EdgeInsets.zero,
-                                          minimumSize: const Size(40, 40),
-                                          maximumSize: const Size(40, 40),
+                                          minimumSize: Size(
+                                            context.dp(36),
+                                            context.dp(36),
+                                          ),
+                                          maximumSize: Size(
+                                            context.dp(36),
+                                            context.dp(36),
+                                          ),
                                           tapTargetSize:
                                               MaterialTapTargetSize.shrinkWrap,
                                         ),
@@ -4444,7 +4568,7 @@ class _ChatScreenState extends State<ChatScreen>
                                                   color: isDark
                                                       ? AppColors.textSecondary
                                                       : colorScheme.primary,
-                                                  size: 22,
+                                                  size: context.dp(20),
                                                   strokeWidth: 1.8,
                                                 )
                                               : huge.HugeIcon(
@@ -4457,19 +4581,26 @@ class _ChatScreenState extends State<ChatScreen>
                                                   color: isDark
                                                       ? AppColors.textSecondary
                                                       : colorScheme.primary,
-                                                  size: 22,
+                                                  size: context.dp(20),
                                                   strokeWidth: 1.8,
                                                 ),
                                         ),
                                         onPressed: () {
+                                          HapticFeedback.selectionClick();
                                           if (_showEmojiPicker) {
                                             _focusNode.requestFocus();
-                                            setState(() {
-                                              _showEmojiPicker = false;
-                                            });
+                                            WidgetsBinding.instance
+                                                .addPostFrameCallback((_) {
+                                                  if (!mounted) return;
+                                                  setState(() {
+                                                    _showEmojiPicker = false;
+                                                  });
+                                                });
                                           } else {
-                                            _focusNode.unfocus();
                                             _setAttachmentMenuOpen(false);
+                                            _focusNode.unfocus();
+                                            SystemChannels.textInput
+                                                .invokeMethod('TextInput.hide');
                                             setState(() {
                                               _emojiPickerMounted = true;
                                               _showEmojiPicker = true;
@@ -4480,8 +4611,8 @@ class _ChatScreenState extends State<ChatScreen>
                                     ),
                                     Expanded(
                                       child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          minHeight: 40,
+                                        constraints: BoxConstraints(
+                                          minHeight: context.dp(36),
                                         ),
                                         child: Center(
                                           child: AnimatedSize(
@@ -4503,8 +4634,8 @@ class _ChatScreenState extends State<ChatScreen>
                                                   TextInputType.multiline,
                                               textAlignVertical:
                                                   TextAlignVertical.center,
-                                              strutStyle: const StrutStyle(
-                                                fontSize: 16,
+                                              strutStyle: StrutStyle(
+                                                fontSize: context.sp(14.5),
                                                 height: 1.25,
                                                 forceStrutHeight: true,
                                                 leading: 0.0,
@@ -4513,7 +4644,7 @@ class _ChatScreenState extends State<ChatScreen>
                                                 color: isDark
                                                     ? AppColors.textPrimary
                                                     : colorScheme.onSurface,
-                                                fontSize: 16,
+                                                fontSize: context.sp(14.5),
                                                 height: 1.25,
                                                 leadingDistribution:
                                                     TextLeadingDistribution
@@ -4529,7 +4660,7 @@ class _ChatScreenState extends State<ChatScreen>
                                                             .withValues(
                                                               alpha: 0.45,
                                                             ),
-                                                  fontSize: 16,
+                                                  fontSize: context.sp(14.5),
                                                   height: 1.25,
                                                   leadingDistribution:
                                                       TextLeadingDistribution
@@ -4537,9 +4668,9 @@ class _ChatScreenState extends State<ChatScreen>
                                                 ),
                                                 filled: false,
                                                 contentPadding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 6,
+                                                    EdgeInsets.symmetric(
+                                                      horizontal: context.dp(5),
+                                                      vertical: context.dp(6),
                                                     ),
                                                 border: InputBorder.none,
                                                 enabledBorder: InputBorder.none,
@@ -4608,23 +4739,21 @@ class _ChatScreenState extends State<ChatScreen>
                                                       CrossAxisAlignment.center,
                                                   children: [
                                                     SizedBox(
-                                                      width: 40,
-                                                      height: 40,
+                                                      width: context.dp(36),
+                                                      height: context.dp(36),
                                                       child: IconButton(
                                                         tooltip: 'Take photo',
                                                         style: IconButton.styleFrom(
                                                           padding:
                                                               EdgeInsets.zero,
-                                                          minimumSize:
-                                                              const Size(
-                                                                40,
-                                                                40,
-                                                              ),
-                                                          maximumSize:
-                                                              const Size(
-                                                                40,
-                                                                40,
-                                                              ),
+                                                          minimumSize: Size(
+                                                            context.dp(36),
+                                                            context.dp(36),
+                                                          ),
+                                                          maximumSize: Size(
+                                                            context.dp(36),
+                                                            context.dp(36),
+                                                          ),
                                                           tapTargetSize:
                                                               MaterialTapTargetSize
                                                                   .shrinkWrap,
@@ -4638,7 +4767,7 @@ class _ChatScreenState extends State<ChatScreen>
                                                                     .textSecondary
                                                               : colorScheme
                                                                     .primary,
-                                                          size: 22,
+                                                          size: context.dp(20),
                                                           strokeWidth: 1.8,
                                                         ),
                                                         onPressed:
@@ -4664,8 +4793,12 @@ class _ChatScreenState extends State<ChatScreen>
                                                             );
                                                           },
                                                           child: SizedBox(
-                                                            width: 40,
-                                                            height: 40,
+                                                            width: context.dp(
+                                                              36,
+                                                            ),
+                                                            height: context.dp(
+                                                              36,
+                                                            ),
                                                             child: Center(
                                                               child: huge.HugeIcon(
                                                                 icon: huge

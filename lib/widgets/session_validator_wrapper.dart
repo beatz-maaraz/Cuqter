@@ -50,6 +50,11 @@ class _SessionValidatorWrapperState extends State<SessionValidatorWrapper> {
             if (doc.exists) {
               _hasConfirmedExistence = true;
             } else if (!doc.exists && _hasConfirmedExistence) {
+              if (SessionService.isLocalSignOutInProgress) {
+                _sessionSub?.cancel();
+                _sessionSub = null;
+                return;
+              }
               // Remote logout detected
               _sessionSub?.cancel();
               _sessionSub = null;

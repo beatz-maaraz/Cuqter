@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cuqter/modules/user.dart' as model;
 import 'package:cuqter/services/session_service.dart';
@@ -103,18 +104,27 @@ class AuthMethod {
               .collection('users')
               .where('username', isEqualTo: email.toLowerCase())
               .limit(1)
-              .get();
+              .get()
+              .timeout(const Duration(seconds: 10));
           if (result.docs.isEmpty) {
             return "Username not found.";
           }
           email =
-              (result.docs.first.data() as Map<String, dynamic>)['email'] ?? '';
+              ((result.docs.first.data() as Map<String, dynamic>)['email'] ??
+                      '')
+                  .toString()
+                  .trim();
+          if (email.isEmpty) {
+            return "No email linked to this username.";
+          }
         }
 
-        await _auth.signInWithEmailAndPassword(
-          email: email,
-          password: password.trim(),
-        );
+        await _auth
+            .signInWithEmailAndPassword(
+              email: email.trim(),
+              password: password.trim(),
+            )
+            .timeout(const Duration(seconds: 15));
         res = "success";
       } else {
         res = "Please enter all the fields";
@@ -126,14 +136,24 @@ class AuthMethod {
         res = "Wrong password provided.";
       } else if (err.code == 'invalid-credential') {
         res = "Wrong email or password provided.";
+      } else if (err.code == 'invalid-email') {
+        res = "Please enter a valid email address.";
+      } else if (err.code == 'user-disabled') {
+        res = "This account has been disabled.";
+      } else if (err.code == 'too-many-requests') {
+        res = "Too many attempts. Please try again later.";
+      } else if (err.code == 'network-request-failed') {
+        res = "Network error. Please check your internet connection.";
       } else {
-        res = err.message ?? "An error occurred";
+        res = err.message ?? "Unable to sign in. Please try again.";
       }
       if (kDebugMode) {
         print(err.toString());
       }
+    } on TimeoutException {
+      res = "Sign-in timed out. Please check your internet connection.";
     } catch (err) {
-      res = err.toString();
+      res = "Unable to sign in. Please try again.";
       if (kDebugMode) {
         print(err.toString());
       }
@@ -298,7 +318,7 @@ class AuthMethod {
         print(err.toString());
       }
     } catch (err) {
-      res = err.toString();
+      res = "Google sign-in failed. Please try again.";
       if (kDebugMode) {
         print(err.toString());
       }
@@ -307,16 +327,25 @@ class AuthMethod {
   }
 
   Future<void> signOut() async {
+    SessionService.isLocalSignOutInProgress = true;
     try {
-      await SessionService().removeCurrentSession();
-      await SessionService().clearLocalSession();
-    } catch (_) {}
-    try {
-      if (!kIsWeb) {
-        await GoogleSignIn().signOut();
-      }
-    } catch (_) {}
-    await _auth.signOut();
+      try {
+        await SessionService().removeCurrentSession().timeout(
+          const Duration(seconds: 2),
+        );
+      } catch (_) {}
+      try {
+        await SessionService().clearLocalSession();
+      } catch (_) {}
+      try {
+        if (!kIsWeb) {
+          await GoogleSignIn().signOut().timeout(const Duration(seconds: 2));
+        }
+      } catch (_) {}
+      await _auth.signOut();
+    } finally {
+      SessionService.isLocalSignOutInProgress = false;
+    }
   }
 
   Future<DocumentSnapshot> getUserDetails() async {

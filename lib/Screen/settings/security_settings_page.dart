@@ -398,13 +398,13 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
                     }
 
                     await BiometricService.setTwoStepVerificationPin(pin);
+                    final pinHash = BiometricService.hashPin(pin);
                     final user = _auth.currentUser;
                     if (user != null) {
-                      await _firestore
-                          .collection('users')
-                          .doc(user.uid)
-                          .update({'twoStepVerificationEnabled': true})
-                          .catchError((_) {});
+                      await _firestore.collection('users').doc(user.uid).set({
+                        'twoStepVerificationEnabled': true,
+                        'twoStepPinHash': pinHash,
+                      }, SetOptions(merge: true));
                     }
 
                     if (dialogContext.mounted) {
@@ -530,11 +530,10 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
                       await BiometricService.disableTwoStepVerification();
                       final user = _auth.currentUser;
                       if (user != null) {
-                        await _firestore
-                            .collection('users')
-                            .doc(user.uid)
-                            .update({'twoStepVerificationEnabled': false})
-                            .catchError((_) {});
+                        await _firestore.collection('users').doc(user.uid).set({
+                          'twoStepVerificationEnabled': false,
+                          'twoStepPinHash': FieldValue.delete(),
+                        }, SetOptions(merge: true));
                       }
                       if (mounted) {
                         setState(() {

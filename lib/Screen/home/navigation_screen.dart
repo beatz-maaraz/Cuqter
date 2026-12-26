@@ -741,15 +741,12 @@ class _NavigationScreenState extends State<NavigationScreen> {
           );
         }
 
-        // Mobile compact layout: Full-screen PageView with bottom navigation bar
+        // Mobile compact layout: Full-screen PageView with strict horizontal axis locking
         return Scaffold(
           extendBody: true,
-          body: PageView(
+          body: _StrictHorizontalPager(
             controller: _pageController,
-            allowImplicitScrolling: false,
-            physics: kIsWeb
-                ? const NeverScrollableScrollPhysics()
-                : const BouncingScrollPhysics(),
+            enableSwipe: !kIsWeb,
             onPageChanged: (index) {
               if (_isProgrammaticChange) {
                 if (index == _selectedIndex) {
@@ -795,6 +792,98 @@ class _NavigationScreenState extends State<NavigationScreen> {
           ),
         );
       },
+    );
+  }
+}
+
+enum _SwipeAxis { undecided, horizontal, vertical }
+
+/// Wraps a [PageView] with strict directional axis locking so vertical
+/// scrolling inside inner lists can never trigger or interfere with
+/// horizontal page switching.
+class _StrictHorizontalPager extends StatefulWidget {
+  final PageController controller;
+  final bool enableSwipe;
+  final ValueChanged<int> onPageChanged;
+  final List<Widget> children;
+
+  const _StrictHorizontalPager({
+    required this.controller,
+    required this.enableSwipe,
+    required this.onPageChanged,
+    required this.children,
+  });
+
+  @override
+  State<_StrictHorizontalPager> createState() => _StrictHorizontalPagerState();
+}
+
+class _StrictHorizontalPagerState extends State<_StrictHorizontalPager> {
+  static const double _axisLockThreshold = 10.0;
+  static const double _horizontalBiasRatio = 1.4;
+
+  int? _activePointer;
+  Offset? _startPosition;
+  _SwipeAxis _lockedAxis = _SwipeAxis.undecided;
+
+  void _resetPointer(int pointerId) {
+    if (_activePointer != pointerId) return;
+    _activePointer = null;
+    _startPosition = null;
+    if (_lockedAxis != _SwipeAxis.undecided) {
+      setState(() => _lockedAxis = _SwipeAxis.undecided);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool allowHorizontal =
+        widget.enableSwipe && _lockedAxis != _SwipeAxis.vertical;
+
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        if (!widget.enableSwipe) return;
+        if (_activePointer != null) return;
+        _activePointer = event.pointer;
+        _startPosition = event.position;
+        if (_lockedAxis != _SwipeAxis.undecided) {
+          setState(() => _lockedAxis = _SwipeAxis.undecided);
+        }
+      },
+      onPointerMove: (event) {
+        if (!widget.enableSwipe ||
+            event.pointer != _activePointer ||
+            _startPosition == null ||
+            _lockedAxis != _SwipeAxis.undecided) {
+          return;
+        }
+        final double dx = (event.position.dx - _startPosition!.dx).abs();
+        final double dy = (event.position.dy - _startPosition!.dy).abs();
+
+        if (dx < _axisLockThreshold && dy < _axisLockThreshold) {
+          return;
+        }
+
+        // Enforce strict horizontal bias before allowing pager movement.
+        final nextAxis = dx > (dy * _horizontalBiasRatio)
+            ? _SwipeAxis.horizontal
+            : _SwipeAxis.vertical;
+        if (nextAxis != _lockedAxis) {
+          setState(() => _lockedAxis = nextAxis);
+        }
+      },
+      onPointerUp: (event) => _resetPointer(event.pointer),
+      onPointerCancel: (event) => _resetPointer(event.pointer),
+      child: PageView(
+        controller: widget.controller,
+        allowImplicitScrolling: false,
+        physics: allowHorizontal
+            ? const PageScrollPhysics(parent: ClampingScrollPhysics())
+            : const NeverScrollableScrollPhysics(),
+        onPageChanged: widget.onPageChanged,
+        children: widget.children,
+      ),
     );
   }
 }
