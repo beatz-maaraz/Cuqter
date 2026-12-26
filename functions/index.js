@@ -134,11 +134,19 @@ exports.sendChatNotification = functions.region('asia-south1').firestore
         const rawText = messageData.text || '';
         const messageType = messageData.type || 'text';
 
+        // Call invites are delivered by sendCallInviteNotification (RTDB trigger)
+        // so skip sending a duplicate chat message banner for call records.
+        if (messageType === 'video_call' || messageType === 'voice_call') {
+            return null;
+        }
+
+        if (!receiverId || !senderId) {
+            return null;
+        }
+
         // Produce a user-friendly notification body based on message type
         let notificationBody;
         switch (messageType) {
-            case 'video_call': notificationBody = 'Incoming Video Call'; break;
-            case 'voice_call': notificationBody = 'Incoming Voice Call'; break;
             case 'image':    notificationBody = '📷 Photo'; break;
             case 'video':    notificationBody = '🎥 Video'; break;
             case 'audio':    notificationBody = '🎵 Audio'; break;
@@ -154,9 +162,9 @@ exports.sendChatNotification = functions.region('asia-south1').firestore
             console.log('Receiver document does not exist.');
             return null;
         }
-        
+
         const receiverData = receiverDoc.data();
-        const fcmToken = receiverData.fcmToken;
+        const fcmToken = receiverData && receiverData.fcmToken;
 
         if (!fcmToken) {
             console.log('No FCM token found for user:', receiverId);
@@ -335,17 +343,20 @@ exports.sendCallInviteNotification = functions.region('asia-south1').database
         if (!callData) return null;
 
         const receiverId = context.params.receiverId;
-        const callerId = callData.callerId;
+        const callerId = callData.callerId || '';
         const callerName = callData.callerName || 'Someone';
         const callerPic = callData.callerPic || '';
         const roomId = callData.roomId;
         const isVideoCall = callData.isVideo || false;
 
+        if (!roomId) return null;
+
         // Fetch recipient's tokens from Firestore
         const receiverDoc = await admin.firestore().collection('users').doc(receiverId).get();
         if (!receiverDoc.exists) return null;
-        
+
         const receiverData = receiverDoc.data();
+        if (!receiverData) return null;
         const fcmToken = receiverData.fcmToken;
         const voipToken = receiverData.voipToken;
 
@@ -416,12 +427,13 @@ exports.cancelCallInviteNotification = functions.region('asia-south1').database
 
         const receiverId = context.params.receiverId;
         const roomId = callData.roomId;
+        if (!roomId) return null;
 
         const receiverDoc = await admin.firestore().collection('users').doc(receiverId).get();
         if (!receiverDoc.exists) return null;
-        
+
         const receiverData = receiverDoc.data();
-        const fcmToken = receiverData.fcmToken;
+        const fcmToken = receiverData && receiverData.fcmToken;
         if (!fcmToken) return null;
 
         const message = {
