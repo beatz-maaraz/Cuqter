@@ -5,7 +5,9 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cuqter/Screen/settings/blocked_contacts_page.dart';
 import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
+import 'package:cuqter/widgets/compact_switch.dart';
 
 class ProfileManage extends StatefulWidget {
   const ProfileManage({super.key});
@@ -19,6 +21,7 @@ class _ProfileManageState extends State<ProfileManage> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   // Privacy Settings State
+  bool _isPrivateProfile = false;
   String _profilePhotoPrivacy = 'Everyone';
   String _lastSeenPrivacy = 'Everyone';
   String _aboutPrivacy = 'Everyone';
@@ -33,8 +36,10 @@ class _ProfileManageState extends State<ProfileManage> {
   Future<void> _loadPrivacySettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final localPrivate = prefs.getBool('privacy_is_private') ?? false;
       if (mounted) {
         setState(() {
+          _isPrivateProfile = localPrivate;
           _profilePhotoPrivacy =
               prefs.getString('privacy_profile_pic') ?? 'Everyone';
           _lastSeenPrivacy = prefs.getString('privacy_last_seen') ?? 'Everyone';
@@ -42,8 +47,60 @@ class _ProfileManageState extends State<ProfileManage> {
           _statusPrivacy = prefs.getString('privacy_status') ?? 'My Contacts';
         });
       }
+
+      // Sync with Firestore so account privacy stays consistent across devices
+      final user = _auth.currentUser;
+      if (user != null) {
+        final doc = await _firestore.collection('users').doc(user.uid).get();
+        final data = doc.data();
+        if (data != null && mounted) {
+          final remotePrivate =
+              (data['isPrivate'] as bool?) ??
+              (data['privacy_is_private'] as bool?) ??
+              localPrivate;
+          if (remotePrivate != _isPrivateProfile) {
+            setState(() => _isPrivateProfile = remotePrivate);
+            await prefs.setBool('privacy_is_private', remotePrivate);
+          }
+        }
+      }
     } catch (e) {
       debugPrint('Error loading privacy settings: $e');
+    }
+  }
+
+  Future<void> _togglePrivateProfile(bool isPrivate) async {
+    setState(() => _isPrivateProfile = isPrivate);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('privacy_is_private', isPrivate);
+      final user = _auth.currentUser;
+      if (user != null) {
+        await _firestore.collection('users').doc(user.uid).set({
+          'isPrivate': isPrivate,
+          'privacy_is_private': isPrivate,
+        }, SetOptions(merge: true));
+      }
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          isPrivate
+              ? 'Private profile on — hidden from search'
+              : 'Public profile on — visible in search',
+          type: SnackBarType.info,
+          duration: const Duration(seconds: 2),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error updating profile privacy: $e');
+      if (mounted) {
+        setState(() => _isPrivateProfile = !isPrivate);
+        showCustomSnackBar(
+          context,
+          'Could not update profile privacy',
+          type: SnackBarType.error,
+        );
+      }
     }
   }
 
@@ -199,7 +256,14 @@ class _ProfileManageState extends State<ProfileManage> {
               vertical: context.dp(10),
             ),
             children: [
-              // Section 1: PRIVACY & VISIBILITY
+              // Section 1: ACCOUNT DISCOVERABILITY (Private / Public Profile)
+              _buildSectionHeader('PROFILE TYPE'),
+              SizedBox(height: context.dp(6)),
+              _buildCardGroup([_buildPrivateProfileTile(colorScheme)]),
+
+              SizedBox(height: context.dp(16)),
+
+              // Section 2: PRIVACY & VISIBILITY
               _buildSectionHeader('PRIVACY & VISIBILITY'),
               SizedBox(height: context.dp(6)),
               _buildCardGroup([
@@ -342,6 +406,53 @@ class _ProfileManageState extends State<ProfileManage> {
     );
   }
 
+  Widget _buildPrivateProfileTile(ColorScheme colorScheme) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return ListTile(
+      dense: true,
+      visualDensity: const VisualDensity(vertical: -1),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: context.dp(12),
+        vertical: context.dp(4),
+      ),
+      onTap: () => _togglePrivateProfile(!_isPrivateProfile),
+      leading: Container(
+        width: context.dp(32),
+        height: context.dp(32),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colorScheme.primary.withValues(alpha: 0.1),
+          shape: BoxShape.circle,
+        ),
+        child: huge.HugeIcon(
+          icon: _isPrivateProfile
+              ? huge.HugeIcons.strokeRoundedLockPassword
+              : huge.HugeIcons.strokeRoundedGlobe02,
+          size: context.dp(17),
+          strokeWidth: 1.8,
+          color: colorScheme.primary,
+        ),
+      ),
+      title: Text(
+        'Private Profile',
+        style: TextStyle(fontWeight: FontWeight.w600, fontSize: context.sp(14)),
+      ),
+      subtitle: Text(
+        _isPrivateProfile
+            ? 'Private · Hidden from search & others'
+            : 'Public · Visible in search & discovery',
+        style: TextStyle(
+          fontSize: context.sp(12),
+          color: AppColors.textMuted(isDark),
+        ),
+      ),
+      trailing: CompactSwitch(
+        value: _isPrivateProfile,
+        onChanged: _togglePrivateProfile,
+      ),
+    );
+  }
+
   Widget _buildOptionTile({
     required String title,
     required String subtitle,
@@ -374,10 +485,7 @@ class _ProfileManageState extends State<ProfileManage> {
       ),
       title: Text(
         title,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: context.sp(14),
-        ),
+        style: TextStyle(fontWeight: FontWeight.w600, fontSize: context.sp(14)),
       ),
       subtitle: Text(
         subtitle,

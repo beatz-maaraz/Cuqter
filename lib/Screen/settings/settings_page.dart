@@ -1,3 +1,5 @@
+import 'package:cuqter/Account/login.dart';
+import 'package:cuqter/main.dart';
 import 'package:cuqter/Screen/profile/profilemanage.dart';
 import 'package:flutter/material.dart';
 import 'package:cuqter/resources/auth_method.dart';
@@ -67,7 +69,9 @@ class _SettingsPageState extends State<SettingsPage> {
       final String? cachedName = prefs.getString('cached_profile_name');
       final String? cachedPic = prefs.getString('cached_profile_pic');
       final String? cachedBio = prefs.getString('cached_profile_bio');
-      final String? cachedPublicId = prefs.getString('cached_cloudinary_public_id');
+      final String? cachedPublicId = prefs.getString(
+        'cached_cloudinary_public_id',
+      );
 
       if (mounted) {
         setState(() {
@@ -156,10 +160,7 @@ class _SettingsPageState extends State<SettingsPage> {
               begin: const Offset(0.05, 0.0),
               end: Offset.zero,
             ).animate(curvedAnimation),
-            child: FadeTransition(
-              opacity: curvedAnimation,
-              child: child,
-            ),
+            child: FadeTransition(opacity: curvedAnimation, child: child),
           );
         },
       ),
@@ -930,9 +931,7 @@ class _SettingsPageState extends State<SettingsPage> {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainer,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.dividerColor(isDark),
-        ),
+        border: Border.all(color: AppColors.dividerColor(isDark)),
       ),
       child: Column(children: children),
     );
@@ -950,7 +949,9 @@ class _SettingsPageState extends State<SettingsPage> {
   }) {
     final colorScheme = Theme.of(context).colorScheme;
     final isSelected =
-        isDesktop && settingIndex != null && _selectedSettingIndex == settingIndex;
+        isDesktop &&
+        settingIndex != null &&
+        _selectedSettingIndex == settingIndex;
     final themeIconColor = iconColor ?? colorScheme.primary;
 
     return Container(
@@ -1030,7 +1031,6 @@ class _SettingsPageState extends State<SettingsPage> {
       ),
     );
   }
-
 
   Widget _buildSignOutButton(BuildContext context, ColorScheme colorScheme) {
     return SizedBox(
@@ -1132,9 +1132,9 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
                     onPressed: () async {
-                      Navigator.of(context).popUntil((route) => route.isFirst);
-
                       final user = FirebaseAuth.instance.currentUser;
+                      Navigator.of(context).pop();
+
                       if (user != null) {
                         await FirebaseFirestore.instance
                             .collection('users')
@@ -1147,6 +1147,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       }
 
                       await AuthMethod().signOut();
+
+                      navigatorKey.currentState?.pushAndRemoveUntil(
+                        MaterialPageRoute(builder: (_) => const Loginpage()),
+                        (route) => false,
+                      );
                     },
                     child: const Text(
                       'Sign Out',

@@ -3,8 +3,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
+import 'package:cuqter/Account/login.dart';
+import 'package:cuqter/main.dart';
 import 'package:cuqter/resources/auth_method.dart';
 import 'package:cuqter/services/biometric_service.dart';
+import 'package:cuqter/services/session_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
@@ -42,7 +45,8 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
     try {
       final prefs = await SharedPreferences.getInstance();
       _appLockEnabled = prefs.getBool('app_lock_enabled') ?? false;
-      _appLockTimeoutSeconds = await BiometricService.getAppLockTimeoutSeconds();
+      _appLockTimeoutSeconds =
+          await BiometricService.getAppLockTimeoutSeconds();
       _twoStepEnabled = await BiometricService.isTwoStepVerificationEnabled();
 
       final user = _auth.currentUser;
@@ -399,9 +403,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
                       await _firestore
                           .collection('users')
                           .doc(user.uid)
-                          .update({
-                            'twoStepVerificationEnabled': true,
-                          })
+                          .update({'twoStepVerificationEnabled': true})
                           .catchError((_) {});
                     }
 
@@ -531,9 +533,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
                         await _firestore
                             .collection('users')
                             .doc(user.uid)
-                            .update({
-                              'twoStepVerificationEnabled': false,
-                            })
+                            .update({'twoStepVerificationEnabled': false})
                             .catchError((_) {});
                       }
                       if (mounted) {
@@ -609,9 +609,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
       });
       showCustomSnackBar(
         context,
-        res == 'success'
-            ? 'Password reset link sent to ${user.email}'
-            : res,
+        res == 'success' ? 'Password reset link sent to ${user.email}' : res,
         type: res == 'success' ? SnackBarType.success : SnackBarType.error,
       );
     }
@@ -708,20 +706,37 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
               ),
             ),
             onPressed: () async {
+              final scaffoldContext = this.context;
               Navigator.pop(context);
               final user = _auth.currentUser;
               if (user != null) {
                 try {
                   await _firestore.collection('users').doc(user.uid).delete();
                   await user.delete();
-                  if (context.mounted) {
-                    Navigator.of(context).popUntil((route) => route.isFirst);
+                  await SessionService().clearLocalSession();
+                  try {
+                    await _auth.signOut();
+                  } catch (_) {}
+
+                  navigatorKey.currentState?.pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const Loginpage()),
+                    (route) => false,
+                  );
+
+                  final navContext = navigatorKey.currentContext;
+                  if (navContext != null && navContext.mounted) {
+                    showCustomSnackBar(
+                      navContext,
+                      'Account deleted successfully',
+                      type: SnackBarType.info,
+                      duration: const Duration(seconds: 2),
+                    );
                   }
                 } catch (e) {
-                  if (context.mounted) {
+                  if (scaffoldContext.mounted) {
                     showCustomSnackBar(
-                      context,
-                      'Error deleting account: $e. Re-authentication may be required.',
+                      scaffoldContext,
+                      'Error deleting account: Re-authentication may be required.',
                       type: SnackBarType.error,
                     );
                   }
@@ -1034,9 +1049,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
       decoration: BoxDecoration(
         color: statusColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(context.dp(18)),
-        border: Border.all(
-          color: statusColor.withValues(alpha: 0.25),
-        ),
+        border: Border.all(color: statusColor.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
@@ -1205,10 +1218,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
         ),
       ),
       onTap: () => onChanged(!value),
-      trailing: CompactSwitch(
-        value: value,
-        onChanged: onChanged,
-      ),
+      trailing: CompactSwitch(value: value, onChanged: onChanged),
     );
   }
 
