@@ -8,6 +8,7 @@ class ThemeProvider extends ChangeNotifier {
   Color _primaryColor = AppColors.accentMonochromeLight;
   bool _statusInNavigation = false;
   bool _showNavigationLabels = true;
+  bool _showFriendsAlphabet = true;
   SharedPreferences? _prefs;
   int _persistGen = 0;
 
@@ -19,6 +20,7 @@ class ThemeProvider extends ChangeNotifier {
   Color get primaryColor => _primaryColor;
   bool get statusInNavigation => _statusInNavigation;
   bool get showNavigationLabels => _showNavigationLabels;
+  bool get showFriendsAlphabet => _showFriendsAlphabet;
 
   bool get isDarkMode => _themeMode == ThemeMode.dark;
 
@@ -58,6 +60,7 @@ class ThemeProvider extends ChangeNotifier {
       final prevColor = _primaryColor;
       final prevStatusInNav = _statusInNavigation;
       final prevShowNavLabels = _showNavigationLabels;
+      final prevShowFriendsAlphabet = _showFriendsAlphabet;
 
       final themeIndex = prefs.getInt('theme_mode');
       if (themeIndex != null &&
@@ -82,10 +85,16 @@ class ThemeProvider extends ChangeNotifier {
         _showNavigationLabels = showNavLabels;
       }
 
+      final showFriendsAlphabet = prefs.getBool('show_friends_alphabet');
+      if (showFriendsAlphabet != null) {
+        _showFriendsAlphabet = showFriendsAlphabet;
+      }
+
       if (_themeMode != prevMode ||
           _primaryColor != prevColor ||
           _statusInNavigation != prevStatusInNav ||
-          _showNavigationLabels != prevShowNavLabels) {
+          _showNavigationLabels != prevShowNavLabels ||
+          _showFriendsAlphabet != prevShowFriendsAlphabet) {
         notifyListeners();
       }
     } catch (e) {
@@ -105,6 +114,13 @@ class ThemeProvider extends ChangeNotifier {
     _showNavigationLabels = value;
     notifyListeners();
     _schedulePersistBool('show_navigation_labels', value);
+  }
+
+  Future<void> setShowFriendsAlphabet(bool value) async {
+    if (_showFriendsAlphabet == value) return;
+    _showFriendsAlphabet = value;
+    notifyListeners();
+    _schedulePersistBool('show_friends_alphabet', value);
   }
 
   Future<void> toggleTheme(bool isOn) async {

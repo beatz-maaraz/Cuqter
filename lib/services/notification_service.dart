@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:cuqter/main.dart';
+import 'package:cuqter/firebase_options.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/Screen/calls/call_screen.dart';
 import 'package:cuqter/Screen/calls/incoming_call_screen.dart';
@@ -246,7 +247,9 @@ Future<void> showMessageNotification(RemoteMessage message) async {
       return;
     }
     if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp();
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
     }
     await NotificationService.initializeLocalNotifications();
     final data = message.data;
@@ -263,25 +266,28 @@ Future<void> showMessageNotification(RemoteMessage message) async {
         messageType == 'call_invite') {
       final isVideo =
           messageType == 'video_call' || data['isVideoCall'] == 'true';
-      final roomId = data['roomId'] ?? body;
-      if (roomId != null && roomId.isNotEmpty) {
-        if (navigatorKey.currentState != null) {
-          await NotificationService.handleIncomingCall(
-            callerName: data['callerName'] ?? title,
-            roomId: roomId,
-            callerId: data['callerId'] ?? data['senderId'] ?? '',
-            isVideoCall: isVideo,
-            callerPic: data['callerPic'] ?? data['senderProfilePic'],
-          );
-        } else {
-          await NotificationService.showIncomingCallNotification(
-            callerName: data['callerName'] ?? title,
-            roomId: roomId,
-            callerId: data['callerId'] ?? data['senderId'] ?? '',
-            isVideoCall: isVideo,
-            callerPic: data['callerPic'] ?? data['senderProfilePic'],
-          );
-        }
+      final rawRoomId = (data['roomId'] as String?)?.trim() ?? '';
+      // Ignore legacy chat-record call notifications that lack a valid roomId
+      // so they never launch a broken IncomingCallScreen.
+      if (rawRoomId.isEmpty) {
+        return;
+      }
+      if (navigatorKey.currentState != null) {
+        await NotificationService.handleIncomingCall(
+          callerName: data['callerName'] ?? title,
+          roomId: rawRoomId,
+          callerId: data['callerId'] ?? data['senderId'] ?? '',
+          isVideoCall: isVideo,
+          callerPic: data['callerPic'] ?? data['senderProfilePic'],
+        );
+      } else {
+        await NotificationService.showIncomingCallNotification(
+          callerName: data['callerName'] ?? title,
+          roomId: rawRoomId,
+          callerId: data['callerId'] ?? data['senderId'] ?? '',
+          isVideoCall: isVideo,
+          callerPic: data['callerPic'] ?? data['senderProfilePic'],
+        );
       }
       return; // Skip showing chat notification
     }
@@ -471,9 +477,14 @@ Future<void> showMessageNotification(RemoteMessage message) async {
       'title': title,
     };
 
-    // Present the Notification
+    // Present the Notification with a unique ID even if messageId is missing
+    final int notificationId =
+        ((message.messageId ??
+                '${chatId ?? ''}_${senderId ?? ''}_${DateTime.now().millisecondsSinceEpoch}')
+            .hashCode) &
+        0x7FFFFFFF;
     await NotificationService.localNotifications.show(
-      id: message.messageId.hashCode & 0x7FFFFFFF,
+      id: notificationId,
       title: title,
       body: body,
       notificationDetails: NotificationDetails(
@@ -523,6 +534,7 @@ class NotificationService {
   static final FlutterLocalNotificationsPlugin localNotifications =
       FlutterLocalNotificationsPlugin();
   static bool _isLocalNotificationsInitialized = false;
+  static bool _isFcmListenersRegistered = false;
 
   /// User ID of the currently active chat screen (used to suppress notifications for active conversation)
   static String? activeChatUserId;
@@ -1090,28 +1102,35 @@ class NotificationService {
       // 2. Fetch and save active device token
       await saveDeviceToken();
 
-      // 3. Handle token refreshes in the future
-      _fcm.onTokenRefresh.listen((newToken) async {
-        await _updateTokenInFirestore(newToken);
-      });
+      if (!_isFcmListenersRegistered) {
+        _isFcmListenersRegistered = true;
 
-      // 4. Handle Foreground Messages (Fires when app is open)
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        if (kDebugMode) {
-          print('Foreground message received: ${message.messageId}');
-        }
-        showMessageNotification(message);
-      });
+        // 3. Handle token refreshes in the future
+        _fcm.onTokenRefresh.listen((newToken) async {
+          await _updateTokenInFirestore(newToken);
+        });
 
-      // 5. Handle notification tap when app is in background but not terminated
-      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-        if (kDebugMode) {
-          print(
-            'App opened from background notification: ${message.messageId}',
-          );
-        }
-        _handleNotificationClick(message);
-      });
+        // 4. Handle Foreground Messages (Fires when app is open)
+        FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+          if (kDebugMode) {
+            print('Foreground message received: ${message.messageId}');
+          }
+          showMessageNotification(message);
+        });
+
+        // 5. Handle notification tap when app is in background but not terminated
+        FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+          if (kDebugMode) {
+            print(
+              'App opened from background notification: ${message.messageId}',
+            );
+          }
+          _handleNotificationClick(message);
+        });
+
+        // 9. Listen to friend requests locally since cloud functions are unavailable
+        _listenForFriendRequests();
+      }
 
       // 6. Handle notification tap when app was completely terminated
       RemoteMessage? initialMessage = await _fcm.getInitialMessage();
@@ -1183,8 +1202,7 @@ class NotificationService {
         }
       }
 
-      // 9. Listen to friend requests locally since cloud functions are unavailable
-      _listenForFriendRequests();
+      // (Friend request listener registered once inside _isFcmListenersRegistered block above)
     } else {
       if (kDebugMode) {
         print('Notification permissions denied.');
@@ -1299,16 +1317,16 @@ class NotificationService {
     }
   }
 
-  /// Persists FCM token to Firestore users collection
+  /// Persists FCM token to Firestore users collection (safe if doc is new)
   Future<void> _updateTokenInFirestore(String token) async {
     try {
       final currentUser = _auth.currentUser;
       if (currentUser != null) {
-        await _firestore.collection('users').doc(currentUser.uid).update({
+        await _firestore.collection('users').doc(currentUser.uid).set({
           'fcmToken': token,
-        });
+        }, SetOptions(merge: true));
         if (kDebugMode) {
-          print('FCM Token successfully stored to Firestore: $token');
+          print('FCM Token successfully stored to Firestore.');
         }
       }
     } catch (e) {
@@ -1323,11 +1341,11 @@ class NotificationService {
     try {
       final currentUser = _auth.currentUser;
       if (currentUser != null && voipToken.isNotEmpty) {
-        await _firestore.collection('users').doc(currentUser.uid).update({
+        await _firestore.collection('users').doc(currentUser.uid).set({
           'voipToken': voipToken,
-        });
+        }, SetOptions(merge: true));
         if (kDebugMode) {
-          print('PushKit VoIP Token successfully stored to Firestore: $voipToken');
+          print('PushKit VoIP Token successfully stored to Firestore.');
         }
       }
     } catch (e) {

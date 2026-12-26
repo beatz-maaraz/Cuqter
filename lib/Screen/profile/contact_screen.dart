@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
+import 'package:provider/provider.dart';
+import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/Screen/profile/qr_scanner_page.dart';
 import 'package:cuqter/utils/responsive.dart';
@@ -260,6 +262,11 @@ class _ContactScreenState extends State<ContactScreen> {
                           );
                         }
 
+                        final showAlphabet = context
+                            .select<ThemeProvider, bool>(
+                              (provider) => provider.showFriendsAlphabet,
+                            );
+
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -272,7 +279,9 @@ class _ContactScreenState extends State<ContactScreen> {
                                 padding: EdgeInsets.fromLTRB(
                                   context.dp(12),
                                   context.dp(4),
-                                  context.dp(4),
+                                  showAlphabet
+                                      ? context.dp(4)
+                                      : context.dp(12),
                                   context.dp(16),
                                 ),
                                 itemCount: sortedKeys.length,
@@ -289,20 +298,21 @@ class _ContactScreenState extends State<ContactScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: context.dp(4),
-                                          horizontal: context.dp(6),
-                                        ),
-                                        child: Text(
-                                          letter,
-                                          style: TextStyle(
-                                            fontSize: context.sp(13),
-                                            fontWeight: FontWeight.bold,
-                                            color: colorScheme.primary,
+                                      if (showAlphabet)
+                                        Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            vertical: context.dp(4),
+                                            horizontal: context.dp(6),
+                                          ),
+                                          child: Text(
+                                            letter,
+                                            style: TextStyle(
+                                              fontSize: context.sp(13),
+                                              fontWeight: FontWeight.bold,
+                                              color: colorScheme.primary,
+                                            ),
                                           ),
                                         ),
-                                      ),
                                       ...sectionUsers.map((userDoc) {
                                         final data =
                                             userDoc.data()
@@ -490,7 +500,8 @@ class _ContactScreenState extends State<ContactScreen> {
                             ),
 
                             // Alphabet Scrollbar
-                            Padding(
+                            if (showAlphabet)
+                              Padding(
                               padding: EdgeInsets.only(
                                 right: context.dp(6),
                                 left: context.dp(2),

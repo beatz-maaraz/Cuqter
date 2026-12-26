@@ -28,6 +28,9 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     final showNavLabels = context.select<ThemeProvider, bool>(
       (provider) => provider.showNavigationLabels,
     );
+    final showFriendsAlphabet = context.select<ThemeProvider, bool>(
+      (provider) => provider.showFriendsAlphabet,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.primaryBg(
@@ -74,6 +77,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   colorScheme: colorScheme,
                   statusInNavigation: statusInNavigation,
                   showNavLabels: showNavLabels,
+                  showFriendsAlphabet: showFriendsAlphabet,
                 ),
                 SizedBox(height: context.dp(20)),
               ],
@@ -419,6 +423,7 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     required ColorScheme colorScheme,
     required bool statusInNavigation,
     required bool showNavLabels,
+    required bool showFriendsAlphabet,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
@@ -456,10 +461,24 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   ? 'Show tab names (Chats, Calls, Profile) under icons'
                   : 'Hide tab names for a clean icon-only navigation bar',
               value: showNavLabels,
-              showDivider: false,
+              showDivider: true,
               onChanged: (value) {
                 HapticFeedback.selectionClick();
                 context.read<ThemeProvider>().setShowNavigationLabels(value);
+              },
+            ),
+            _buildLayoutToggleTile(
+              isDark: isDark,
+              icon: huge.HugeIcons.strokeRoundedUserGroup,
+              title: 'Friends Alphabet Letters',
+              subtitle: showFriendsAlphabet
+                  ? 'Show A–Z section letters and quick-jump sidebar on Friends'
+                  : 'Hide A–Z letters and sidebar for a clean continuous list',
+              value: showFriendsAlphabet,
+              showDivider: false,
+              onChanged: (value) {
+                HapticFeedback.selectionClick();
+                context.read<ThemeProvider>().setShowFriendsAlphabet(value);
               },
             ),
           ],
