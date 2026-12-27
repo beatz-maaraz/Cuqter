@@ -28,7 +28,7 @@ Widget _wrapWithApp({
 void main() {
   group('ChatFilterChips Widget Tests', () {
     testWidgets(
-      'renders All, Unread, Groups, and Calls chips with All selected by default',
+      'renders All, Unread, and Groups chips with All selected by default',
       (WidgetTester tester) async {
         var selected = ChatFilter.all;
 
@@ -48,7 +48,7 @@ void main() {
         expect(find.text('All'), findsOneWidget);
         expect(find.text('Unread'), findsOneWidget);
         expect(find.text('Groups'), findsOneWidget);
-        expect(find.text('Calls'), findsOneWidget);
+        expect(find.text('Calls'), findsNothing);
 
         // Active chip has accentHighlight background in dark mode.
         final allContainer = tester.widget<AnimatedContainer>(
@@ -74,14 +74,10 @@ void main() {
         final unreadDecoration = unreadContainer.decoration as BoxDecoration;
         expect(unreadDecoration.color, equals(AppColors.accentHighlight));
 
-        // Tap Groups and Calls.
+        // Tap Groups.
         await tester.tap(find.text('Groups'));
         await tester.pumpAndSettle();
         expect(selected, equals(ChatFilter.groups));
-
-        await tester.tap(find.text('Calls'));
-        await tester.pumpAndSettle();
-        expect(selected, equals(ChatFilter.calls));
       },
     );
 
@@ -107,17 +103,17 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byType(SingleChildScrollView), findsOneWidget);
 
-        // Scroll horizontally to bring Calls into view and tap it.
+        // Scroll horizontally to bring Groups into view and tap it.
         await tester.drag(
           find.byType(SingleChildScrollView),
           const Offset(-400, 0),
         );
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Calls'));
+        await tester.ensureVisible(find.text('Groups'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Calls'));
+        await tester.tap(find.text('Groups'));
         await tester.pump();
-        expect(tapped, equals(ChatFilter.calls));
+        expect(tapped, equals(ChatFilter.groups));
       },
     );
 
@@ -127,9 +123,7 @@ void main() {
         await tester.pumpWidget(
           _wrapWithApp(
             disableAnimations: true,
-            child: EmptyChatListState(
-              onStartChat: () {},
-            ),
+            child: EmptyChatListState(onStartChat: () {}),
           ),
         );
         await tester.pumpAndSettle();
@@ -138,10 +132,7 @@ void main() {
           find.bySemanticsLabel('Friendly waving chat mascot'),
           findsOneWidget,
         );
-        expect(
-          find.bySemanticsLabel('User profile avatars'),
-          findsOneWidget,
-        );
+        expect(find.bySemanticsLabel('User profile avatars'), findsOneWidget);
         expect(find.text('Start Chat'), findsOneWidget);
       },
     );

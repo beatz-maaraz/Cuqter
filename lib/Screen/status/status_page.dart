@@ -287,12 +287,13 @@ class _StatusPageState extends State<StatusPage>
     final hasPic = profilePic.isNotEmpty;
 
     return RepaintBoundary(
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceCard(isDark),
+      child: Material(
+        color: AppColors.surfaceCard(isDark),
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(context.dp(18)),
-          border: Border.all(color: AppColors.dividerColor(isDark)),
+          side: BorderSide(color: AppColors.dividerColor(isDark)),
         ),
+        clipBehavior: Clip.antiAlias,
         child: ListTile(
           contentPadding: EdgeInsets.symmetric(
             horizontal: context.dp(12),

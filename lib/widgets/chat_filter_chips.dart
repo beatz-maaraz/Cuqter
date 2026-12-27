@@ -1,8 +1,8 @@
 import 'package:cuqter/utils/colors.dart';
 import 'package:flutter/material.dart';
 
-/// Filter options shown beneath the chat list search bar.
-enum ChatFilter { all, unread, groups, calls }
+/// Filter options shown beneath the chat list search bar (or below Status).
+enum ChatFilter { all, unread, groups }
 
 extension ChatFilterX on ChatFilter {
   String get label {
@@ -13,8 +13,6 @@ extension ChatFilterX on ChatFilter {
         return 'Unread';
       case ChatFilter.groups:
         return 'Groups';
-      case ChatFilter.calls:
-        return 'Calls';
     }
   }
 
@@ -30,8 +28,6 @@ extension ChatFilterX on ChatFilter {
             : Icons.mark_chat_unread_outlined;
       case ChatFilter.groups:
         return selected ? Icons.group_rounded : Icons.group_outlined;
-      case ChatFilter.calls:
-        return selected ? Icons.call_rounded : Icons.call_outlined;
     }
   }
 
@@ -43,8 +39,6 @@ extension ChatFilterX on ChatFilter {
         return 'No unread messages — You\'re all caught up';
       case ChatFilter.groups:
         return 'No group chats yet — Start the conversation';
-      case ChatFilter.calls:
-        return 'No calls yet — Start the conversation';
     }
   }
 }
@@ -114,8 +108,9 @@ class _FilterChipPill extends StatelessWidget {
     final Color foregroundColor;
 
     if (isSelected) {
-      backgroundColor =
-          isDark ? AppColors.accentHighlight : colorScheme.primary;
+      backgroundColor = isDark
+          ? AppColors.accentHighlight
+          : colorScheme.primary;
       borderColor = backgroundColor;
       foregroundColor = isDark ? AppColors.baseScreen : colorScheme.onPrimary;
     } else {
@@ -139,8 +134,9 @@ class _FilterChipPill extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
-          splashColor: (isDark ? AppColors.accentHighlight : colorScheme.primary)
-              .withValues(alpha: 0.16),
+          splashColor:
+              (isDark ? AppColors.accentHighlight : colorScheme.primary)
+                  .withValues(alpha: 0.16),
           highlightColor: Colors.transparent,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),

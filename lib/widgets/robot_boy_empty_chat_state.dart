@@ -93,12 +93,14 @@ class _RobotBoyEmptyChatStateState extends State<RobotBoyEmptyChatState>
       value: widget.isSending ? 1.0 : 0.0,
     );
 
-    _entranceFade = CurvedAnimation(
-      parent: _introWaveController,
-      curve: const Interval(0.0, 0.16, curve: Curves.easeOut),
+    _entranceFade = Tween<double>(begin: 0.15, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _introWaveController,
+        curve: const Interval(0.0, 0.16, curve: Curves.easeOut),
+      ),
     );
 
-    _entranceScale = Tween<double>(begin: 0.88, end: 1.0).animate(
+    _entranceScale = Tween<double>(begin: 0.90, end: 1.0).animate(
       CurvedAnimation(
         parent: _introWaveController,
         curve: const Interval(0.0, 0.20, curve: Curves.easeOutBack),
@@ -136,7 +138,7 @@ class _RobotBoyEmptyChatStateState extends State<RobotBoyEmptyChatState>
       } else {
         if (!_introWaveController.isCompleted &&
             !_introWaveController.isAnimating) {
-          _introWaveController.forward();
+          _introWaveController.forward(from: _introWaveController.value);
         }
         if (!_idleController.isAnimating) {
           _idleController.repeat();
@@ -270,15 +272,15 @@ class _RobotBoyEmptyChatStateState extends State<RobotBoyEmptyChatState>
                       border: Border.all(
                         color: widget.isTyping
                             ? (isDark
-                                ? AppColors.accentHighlight.withValues(
-                                    alpha: 0.55,
-                                  )
-                                : colorScheme.primary.withValues(alpha: 0.45))
+                                  ? AppColors.accentHighlight.withValues(
+                                      alpha: 0.55,
+                                    )
+                                  : colorScheme.primary.withValues(alpha: 0.45))
                             : (isDark
-                                ? AppColors.interactiveContainer.withValues(
-                                    alpha: 0.4,
-                                  )
-                                : const Color(0xFFE5E7EB)),
+                                  ? AppColors.interactiveContainer.withValues(
+                                      alpha: 0.4,
+                                    )
+                                  : const Color(0xFFE5E7EB)),
                         width: 1,
                       ),
                     ),
@@ -375,7 +377,9 @@ class _RobotBoyPainter extends CustomPainter {
 
     // Gentle friendly head tilt during wave; slight attentive nod while typing.
     final headTilt =
-        0.065 * effectiveRaise * (0.7 + 0.3 * math.sin(introProgress * math.pi * 6)) +
+        0.065 *
+            effectiveRaise *
+            (0.7 + 0.3 * math.sin(introProgress * math.pi * 6)) +
         typingProgress * -0.025;
     final headDropY = typingProgress * 3.0 - sendingProgress * 5.0;
 
@@ -430,8 +434,9 @@ class _RobotBoyPainter extends CustomPainter {
     final glassFrame = isDark
         ? const Color(0xFF07223B)
         : const Color(0xFF12324F);
-    final blushColor = const Color(0xFFF497A9)
-        .withValues(alpha: isDark ? 0.52 : 0.44);
+    final blushColor = const Color(
+      0xFFF497A9,
+    ).withValues(alpha: isDark ? 0.52 : 0.44);
     final shadowColor = isDark
         ? Colors.black.withValues(alpha: 0.34)
         : const Color(0xFF0A4174).withValues(alpha: 0.14);
@@ -456,8 +461,9 @@ class _RobotBoyPainter extends CustomPainter {
     );
 
     // Floating warm accent sparkles around the sticker
-    final sparkleGold = const Color(0xFFF7C97E)
-        .withValues(alpha: 0.85 * (0.65 + 0.35 * antennaPulse));
+    final sparkleGold = const Color(
+      0xFFF7C97E,
+    ).withValues(alpha: 0.85 * (0.65 + 0.35 * antennaPulse));
     _drawSparkle(
       canvas,
       Offset(cx - 64, cy - 44 + math.sin(idlePhase + 1.0) * 2.2),
@@ -671,11 +677,7 @@ class _RobotBoyPainter extends CustomPainter {
         ..color = glowColor.withValues(alpha: 0.28 * antennaPulse)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
     );
-    canvas.drawCircle(
-      coreCenter,
-      6.2,
-      Paint()..color = metalDark,
-    );
+    canvas.drawCircle(coreCenter, 6.2, Paint()..color = metalDark);
     canvas.drawCircle(
       coreCenter,
       3.8,
@@ -767,11 +769,7 @@ class _RobotBoyPainter extends CustomPainter {
           )
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
       );
-      canvas.drawCircle(
-        tip,
-        2.6,
-        Paint()..color = glowColor,
-      );
+      canvas.drawCircle(tip, 2.6, Paint()..color = glowColor);
     }
   }
 
@@ -804,11 +802,7 @@ class _RobotBoyPainter extends CustomPainter {
           ..color = glowColor.withValues(alpha: 0.35 * antennaPulse)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
       );
-      canvas.drawCircle(
-        mastTip,
-        3.5,
-        Paint()..color = glowColor,
-      );
+      canvas.drawCircle(mastTip, 3.5, Paint()..color = glowColor);
       canvas.drawCircle(
         Offset(mastTip.dx - 1, mastTip.dy - 1),
         1.2,
@@ -817,11 +811,7 @@ class _RobotBoyPainter extends CustomPainter {
 
       // Sleek ear pod housing
       final podRect = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(side * 37, -18),
-          width: 12,
-          height: 24,
-        ),
+        Rect.fromCenter(center: Offset(side * 37, -18), width: 12, height: 24),
         const Radius.circular(6),
       );
       canvas.drawRRect(
@@ -843,11 +833,7 @@ class _RobotBoyPainter extends CustomPainter {
       // Inner LED accent bar on ear pod
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(side * 39, -18),
-            width: 3,
-            height: 11,
-          ),
+          Rect.fromCenter(center: Offset(side * 39, -18), width: 3, height: 11),
           const Radius.circular(2),
         ),
         Paint()..color = glowColor.withValues(alpha: 0.8),
@@ -1034,8 +1020,9 @@ class _RobotBoyPainter extends CustomPainter {
       canvas.drawPath(
         Path.from(smilePath)..close(),
         Paint()
-          ..color = const Color(0xFF0B355C)
-              .withValues(alpha: (smileOpenness * 0.85).clamp(0.0, 1.0)),
+          ..color = const Color(
+            0xFF0B355C,
+          ).withValues(alpha: (smileOpenness * 0.85).clamp(0.0, 1.0)),
       );
     }
     canvas.drawPath(
@@ -1049,7 +1036,11 @@ class _RobotBoyPainter extends CustomPainter {
 
     // Stylish sleek modern glasses
     final leftLens = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: const Offset(-13.5, -17.5), width: 21, height: 15),
+      Rect.fromCenter(
+        center: const Offset(-13.5, -17.5),
+        width: 21,
+        height: 15,
+      ),
       const Radius.circular(5.5),
     );
     final rightLens = RRect.fromRectAndRadius(
@@ -1058,7 +1049,9 @@ class _RobotBoyPainter extends CustomPainter {
     );
 
     final lensTint = Paint()
-      ..color = AppColors.accentHighlight.withValues(alpha: isDark ? 0.16 : 0.12);
+      ..color = AppColors.accentHighlight.withValues(
+        alpha: isDark ? 0.16 : 0.12,
+      );
     final framePaint = Paint()
       ..color = glassFrame
       ..style = PaintingStyle.stroke
@@ -1076,11 +1069,7 @@ class _RobotBoyPainter extends CustomPainter {
       const Offset(-35, -19),
       framePaint..strokeWidth = 2.1,
     );
-    canvas.drawLine(
-      const Offset(24, -19),
-      const Offset(35, -19),
-      framePaint,
-    );
+    canvas.drawLine(const Offset(24, -19), const Offset(35, -19), framePaint);
 
     // Crisp diagonal glass glare lines
     final glarePaint = Paint()
@@ -1146,11 +1135,7 @@ class _RobotBoyPainter extends CustomPainter {
       ).createShader(palmRect.outerRect);
     for (final fingerX in const [-3.8, 0.0, 3.8]) {
       final finger = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(fingerX, 6.2),
-          width: 3.6,
-          height: 7.0,
-        ),
+        Rect.fromCenter(center: Offset(fingerX, 6.2), width: 3.6, height: 7.0),
         const Radius.circular(1.8),
       );
       canvas.drawRRect(finger, handPaint);
@@ -1230,11 +1215,7 @@ class _RobotBoyPainter extends CustomPainter {
     );
 
     // Sleek metallic elbow joint ring for robotic polish
-    canvas.drawCircle(
-      const Offset(0, 0),
-      5.8,
-      Paint()..color = suitBottom,
-    );
+    canvas.drawCircle(const Offset(0, 0), 5.8, Paint()..color = suitBottom);
     canvas.drawCircle(
       const Offset(0, 0),
       5.8,
@@ -1274,11 +1255,7 @@ class _RobotBoyPainter extends CustomPainter {
     // Tiny friendly fingers fanning slightly during wave
     for (final fingerX in const [-3.8, 0.0, 3.8]) {
       final finger = RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(fingerX, 6.2),
-          width: 3.6,
-          height: 7.0,
-        ),
+        Rect.fromCenter(center: Offset(fingerX, 6.2), width: 3.6, height: 7.0),
         const Radius.circular(1.8),
       );
       canvas.drawRRect(finger, handPaint);
@@ -1302,7 +1279,9 @@ class _RobotBoyPainter extends CustomPainter {
     // Subtle motion wave arcs around the waving hand
     if (waveArcAlpha > 0.05) {
       final arcPaint = Paint()
-        ..color = glowColor.withValues(alpha: (0.72 * waveArcAlpha).clamp(0.0, 1.0))
+        ..color = glowColor.withValues(
+          alpha: (0.72 * waveArcAlpha).clamp(0.0, 1.0),
+        )
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round;
