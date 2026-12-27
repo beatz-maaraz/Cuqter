@@ -6,7 +6,10 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:provider/provider.dart';
 import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
+import 'package:cuqter/Screen/home/search_screen.dart';
 import 'package:cuqter/Screen/profile/qr_scanner_page.dart';
+import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 
 class ContactScreen extends StatefulWidget {
@@ -162,6 +165,26 @@ class _ContactScreenState extends State<ContactScreen> {
                     });
                   },
                 ),
+              ),
+
+              // Quick action rows directly below the search bar
+              FriendsQuickActions(
+                onNewContact: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const SearchScreen(),
+                    ),
+                  );
+                },
+                onNewGroup: () {
+                  showCustomSnackBar(
+                    context,
+                    'Group chats are coming soon!',
+                    type: SnackBarType.info,
+                    duration: const Duration(seconds: 2),
+                  );
+                },
               ),
 
               Expanded(
@@ -562,6 +585,205 @@ class _ContactScreenState extends State<ContactScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Action rows displayed directly below the Friends search bar:
+/// an active "New contact" row and an in-development "New group" row with a
+/// "Coming Soon" badge.
+class FriendsQuickActions extends StatelessWidget {
+  final VoidCallback onNewContact;
+  final VoidCallback onNewGroup;
+
+  const FriendsQuickActions({
+    super.key,
+    required this.onNewContact,
+    required this.onNewGroup,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.dp(12),
+        context.dp(2),
+        context.dp(12),
+        context.dp(4),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _QuickActionRow(
+            icon: huge.HugeIcons.strokeRoundedUserAdd01,
+            title: 'New contact',
+            subtitle: 'Find & add friends by name or @username',
+            colorScheme: colorScheme,
+            isDark: isDark,
+            semanticLabel: 'New contact',
+            onTap: onNewContact,
+          ),
+          _QuickActionRow(
+            icon: huge.HugeIcons.strokeRoundedUserGroup,
+            title: 'New group',
+            subtitle: 'Create group chats with friends',
+            colorScheme: colorScheme,
+            isDark: isDark,
+            isComingSoon: true,
+            semanticLabel: 'New group, coming soon',
+            onTap: onNewGroup,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActionRow extends StatelessWidget {
+  final dynamic icon;
+  final String title;
+  final String subtitle;
+  final ColorScheme colorScheme;
+  final bool isDark;
+  final bool isComingSoon;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  const _QuickActionRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.colorScheme,
+    required this.isDark,
+    this.isComingSoon = false,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(context.dp(14));
+    final contentOpacity = isComingSoon ? 0.7 : 1.0;
+
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Container(
+        margin: EdgeInsets.only(bottom: context.dp(5)),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest.withValues(
+            alpha: isComingSoon ? 0.2 : 0.3,
+          ),
+          borderRadius: radius,
+          border: Border.all(
+            color: colorScheme.onSurface.withValues(alpha: 0.05),
+          ),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(12),
+                vertical: context.dp(8),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Opacity(
+                    opacity: contentOpacity,
+                    child: CircleAvatar(
+                      radius: context.dp(18),
+                      backgroundColor: colorScheme.primary.withValues(
+                        alpha: isComingSoon ? 0.08 : 0.12,
+                      ),
+                      child: huge.HugeIcon(
+                        icon: icon,
+                        size: context.dp(17),
+                        color: isComingSoon
+                            ? colorScheme.onSurface.withValues(alpha: 0.7)
+                            : colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: context.dp(12)),
+                  Expanded(
+                    child: Opacity(
+                      opacity: contentOpacity,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: context.sp(14.5),
+                              color: colorScheme.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: context.sp(12),
+                              color: colorScheme.onSurface.withValues(
+                                alpha: 0.55,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: context.dp(8)),
+                  if (isComingSoon)
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(9),
+                        vertical: context.dp(4),
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.elevatedSurface(isDark),
+                        borderRadius: BorderRadius.circular(context.dp(20)),
+                        border: Border.all(
+                          color: AppColors.dividerColor(isDark),
+                        ),
+                      ),
+                      child: Text(
+                        'Coming Soon',
+                        style: TextStyle(
+                          fontSize: context.sp(10.5),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.1,
+                          color: AppColors.textMuted(isDark),
+                        ),
+                      ),
+                    )
+                  else
+                    huge.HugeIcon(
+                      icon: huge.HugeIcons.strokeRoundedArrowRight01,
+                      size: context.dp(16),
+                      color: colorScheme.onSurface.withValues(alpha: 0.3),
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

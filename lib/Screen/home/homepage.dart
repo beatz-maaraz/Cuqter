@@ -25,6 +25,8 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:cuqter/Screen/chat/share_intent_screen.dart';
 import 'package:cuqter/utils/responsive.dart';
+import 'package:cuqter/widgets/chat_filter_chips.dart';
+import 'package:cuqter/widgets/empty_chat_list_state.dart';
 
 class Homepage extends StatefulWidget {
   final bool isDesktop;
@@ -72,9 +74,12 @@ class _HomepageState extends State<Homepage>
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final MessageService _messageService = MessageService();
   String searchQuery = "";
+  ChatFilter _selectedFilter = ChatFilter.all;
   Stream<DocumentSnapshot>? _currentUserStream;
   Stream<QuerySnapshot>? _usersStream;
-  final Map<String, Stream<int>> _unreadCountStreams = {};
+  Stream<QuerySnapshot>? _callHistoryStream;
+  final Map<String, int> _unreadCounts = {};
+  final Map<String, StreamSubscription<int>> _unreadCountSubscriptions = {};
   final Map<String, Message?> _lastMessages = {};
   final Map<String, StreamSubscription<Message?>> _lastMessageSubscriptions =
       {};
@@ -91,9 +96,13 @@ class _HomepageState extends State<Homepage>
     super.initState();
     getUsername();
     if (_auth.currentUser != null) {
-      _currentUserStream = _firestore
+      final uid = _auth.currentUser!.uid;
+      _currentUserStream = _firestore.collection('users').doc(uid).snapshots();
+      _callHistoryStream = _firestore
           .collection('users')
-          .doc(_auth.currentUser!.uid)
+          .doc(uid)
+          .collection('call_history')
+          .orderBy('timestamp', descending: true)
           .snapshots();
     }
     _usersStream = _firestore.collection('users').snapshots();
@@ -130,16 +139,13 @@ class _HomepageState extends State<Homepage>
     );
   }
 
-  Stream<int> _getUnreadCountStream(String chatId, String currentUserId) {
-    return _unreadCountStreams.putIfAbsent(
-      chatId,
-      () => _messageService.getUnreadMessageCountStream(chatId, currentUserId),
-    );
-  }
-
   @override
   void dispose() {
     _intentSub?.cancel();
+    for (var sub in _unreadCountSubscriptions.values) {
+      sub.cancel();
+    }
+    _unreadCountSubscriptions.clear();
     for (var sub in _lastMessageSubscriptions.values) {
       sub.cancel();
     }
@@ -593,6 +599,32 @@ class _HomepageState extends State<Homepage>
     );
   }
 
+  void _openContactList() {
+    Navigator.push(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const ContactScreen(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return SlideTransition(
+            position:
+                Tween<Offset>(
+                  begin: const Offset(1.0, 0.0),
+                  end: Offset.zero,
+                ).animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  ),
+                ),
+            child: FadeTransition(opacity: animation, child: child),
+          );
+        },
+        transitionDuration: const Duration(milliseconds: 250),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
@@ -833,6 +865,20 @@ class _HomepageState extends State<Homepage>
 
             SizedBox(height: context.dp(8)),
 
+            ChatFilterChips(
+              selectedFilter: _selectedFilter,
+              padding: EdgeInsets.symmetric(horizontal: context.dp(24)),
+              onSelected: (filter) {
+                if (_selectedFilter != filter) {
+                  setState(() {
+                    _selectedFilter = filter;
+                  });
+                }
+              },
+            ),
+
+            SizedBox(height: context.dp(8)),
+
             if (!widget.isDesktop && !statusInNavigation) ...[
               // Status List
               _buildStatusList(context),
@@ -873,30 +919,37 @@ class _HomepageState extends State<Homepage>
                         return const Center(child: CircularProgressIndicator());
                       }
 
-                      var users =
-                          snapshot.data?.docs.where((doc) {
-                            if (_auth.currentUser == null) return false;
-                            if (doc.id == _auth.currentUser!.uid) return false;
+                      final allUserDocs = snapshot.data?.docs ?? [];
+                      final currentUid = _auth.currentUser?.uid;
 
-                            if (searchQuery.isNotEmpty) {
-                              var data = doc.data() as Map<String, dynamic>?;
-                              String username = (data?['username'] ?? '')
-                                  .toString()
-                                  .toLowerCase();
-                              return username.contains(searchQuery);
-                            }
-                            return myContacts.contains(doc.id);
-                          }).toList() ??
-                          [];
+                      if (_selectedFilter == ChatFilter.calls) {
+                        return _buildFilteredCallList(
+                          allUserDocs,
+                          colorScheme,
+                          isDark,
+                        );
+                      }
 
-                      // Setup subscriptions for last messages if not already present
-                      if (_auth.currentUser != null) {
-                        for (var doc in users) {
+                      var baseUsers = allUserDocs.where((doc) {
+                        if (currentUid == null) return false;
+                        if (doc.id == currentUid) return false;
+
+                        if (searchQuery.isNotEmpty) {
+                          var data = doc.data() as Map<String, dynamic>?;
+                          String username = (data?['username'] ?? '')
+                              .toString()
+                              .toLowerCase();
+                          return username.contains(searchQuery);
+                        }
+                        return myContacts.contains(doc.id);
+                      }).toList();
+
+                      // Setup subscriptions for last messages and unread counts
+                      // on all contacts so switching filters is instant.
+                      if (currentUid != null) {
+                        for (var doc in baseUsers) {
                           String userId = doc.id;
-                          String chatId = getChatId(
-                            _auth.currentUser!.uid,
-                            userId,
-                          );
+                          String chatId = getChatId(currentUid, userId);
                           if (!_lastMessageSubscriptions.containsKey(chatId)) {
                             _lastMessageSubscriptions[chatId] = _messageService
                                 .getLastMessage(chatId)
@@ -905,11 +958,36 @@ class _HomepageState extends State<Homepage>
                                   _scheduleUpdate();
                                 });
                           }
+                          if (!_unreadCountSubscriptions.containsKey(chatId)) {
+                            _unreadCountSubscriptions[chatId] = _messageService
+                                .getUnreadMessageCountStream(chatId, currentUid)
+                                .listen((unreadCount) {
+                                  _unreadCounts[chatId] = unreadCount;
+                                  _scheduleUpdate();
+                                });
+                          }
                         }
                       }
 
+                      var users = baseUsers.where((doc) {
+                        if (currentUid == null) return false;
+                        switch (_selectedFilter) {
+                          case ChatFilter.all:
+                            return true;
+                          case ChatFilter.unread:
+                            final chatId = getChatId(currentUid, doc.id);
+                            return (_unreadCounts[chatId] ?? 0) > 0;
+                          case ChatFilter.groups:
+                            final data = doc.data() as Map<String, dynamic>?;
+                            return data?['isGroup'] == true ||
+                                data?['type'] == 'group';
+                          case ChatFilter.calls:
+                            return false;
+                        }
+                      }).toList();
+
                       // Sort users: pinned chats at top (LIFO order), then others by message date
-                      if (_auth.currentUser != null && users.isNotEmpty) {
+                      if (currentUid != null && users.isNotEmpty) {
                         users.sort((a, b) {
                           bool isPinnedA = pinnedChats.contains(a.id);
                           bool isPinnedB = pinnedChats.contains(b.id);
@@ -922,14 +1000,8 @@ class _HomepageState extends State<Homepage>
                           if (isPinnedA) return -1;
                           if (isPinnedB) return 1;
 
-                          String chatIdA = getChatId(
-                            _auth.currentUser!.uid,
-                            a.id,
-                          );
-                          String chatIdB = getChatId(
-                            _auth.currentUser!.uid,
-                            b.id,
-                          );
+                          String chatIdA = getChatId(currentUid, a.id);
+                          String chatIdB = getChatId(currentUid, b.id);
                           Message? msgA = _lastMessages[chatIdA];
                           Message? msgB = _lastMessages[chatIdB];
 
@@ -944,17 +1016,9 @@ class _HomepageState extends State<Homepage>
                       }
 
                       if (users.isEmpty) {
-                        return Center(
-                          child: Text(
-                            'No messages yet',
-                            style: TextStyle(
-                              color: isDark
-                                  ? colorScheme.onSurface.withValues(
-                                      alpha: 0.4,
-                                    )
-                                  : const Color(0xFF4B5563),
-                            ),
-                          ),
+                        return EmptyChatListState(
+                          onStartChat: _openContactList,
+                          message: _selectedFilter.emptyStateMessage,
                         );
                       }
 
@@ -1395,14 +1459,11 @@ class _HomepageState extends State<Homepage>
                                                   ],
                                                 ),
                                               ),
-                                              StreamBuilder<int>(
-                                                stream: _getUnreadCountStream(
-                                                  chatId,
-                                                  _auth.currentUser!.uid,
-                                                ),
-                                                builder: (context, unreadSnapshot) {
+                                              Builder(
+                                                builder: (context) {
                                                   int count =
-                                                      unreadSnapshot.data ?? 0;
+                                                      _unreadCounts[chatId] ??
+                                                      0;
                                                   if (count > 0 ||
                                                       userName == "Luv 🌺💕") {
                                                     // Demo match for screenshot
@@ -1514,36 +1575,7 @@ class _HomepageState extends State<Homepage>
                   SizedBox(height: context.dp(10)),
                   FloatingActionButton(
                     heroTag: 'contacts_fab',
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        PageRouteBuilder(
-                          pageBuilder:
-                              (context, animation, secondaryAnimation) =>
-                                  const ContactScreen(),
-                          transitionsBuilder:
-                              (context, animation, secondaryAnimation, child) {
-                                return SlideTransition(
-                                  position:
-                                      Tween<Offset>(
-                                        begin: const Offset(1.0, 0.0),
-                                        end: Offset.zero,
-                                      ).animate(
-                                        CurvedAnimation(
-                                          parent: animation,
-                                          curve: Curves.easeOutCubic,
-                                        ),
-                                      ),
-                                  child: FadeTransition(
-                                    opacity: animation,
-                                    child: child,
-                                  ),
-                                );
-                              },
-                          transitionDuration: const Duration(milliseconds: 250),
-                        ),
-                      );
-                    },
+                    onPressed: _openContactList,
                     backgroundColor: colorScheme.primaryContainer,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(context.dp(16)),
@@ -1557,6 +1589,248 @@ class _HomepageState extends State<Homepage>
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _buildFilteredCallList(
+    List<QueryDocumentSnapshot> allUserDocs,
+    ColorScheme colorScheme,
+    bool isDark,
+  ) {
+    final userMap = <String, Map<String, dynamic>>{
+      for (final doc in allUserDocs)
+        if (doc.data() is Map<String, dynamic>)
+          doc.id: doc.data() as Map<String, dynamic>,
+    };
+
+    return StreamBuilder<QuerySnapshot>(
+      stream: _callHistoryStream ?? const Stream.empty(),
+      builder: (context, callSnapshot) {
+        if (callSnapshot.connectionState == ConnectionState.waiting &&
+            !callSnapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = callSnapshot.data?.docs ?? [];
+        if (docs.isEmpty) {
+          return EmptyChatListState(
+            onStartChat: _openContactList,
+            message: ChatFilter.calls.emptyStateMessage,
+          );
+        }
+
+        return Scrollbar(
+          child: ListView.separated(
+            padding: const EdgeInsets.only(top: 8, bottom: 90),
+            physics: kIsWeb || widget.isDesktop
+                ? const ClampingScrollPhysics(
+                    parent: RangeMaintainingScrollPhysics(),
+                  )
+                : const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
+            itemCount: docs.length,
+            separatorBuilder: (context, index) => Divider(
+              height: 1,
+              thickness: 1,
+              color: isDark ? AppColors.divider : const Color(0xFFF3F4F6),
+              indent: 80,
+              endIndent: 16,
+            ),
+            itemBuilder: (context, index) {
+              final data = docs[index].data() as Map<String, dynamic>? ?? {};
+              final peerId = data['peerId']?.toString() ?? '';
+              final peerData = userMap[peerId];
+              final peerName =
+                  peerData?['name']?.toString() ?? 'Unknown User';
+              final profilePic = peerData?['profilepic']?.toString() ?? '';
+              final isOnline = peerData?['isOnline'] == true;
+              final callType = data['type']?.toString() ?? 'voice';
+              final status = data['status']?.toString() ?? '';
+              final timestamp = data['timestamp'] as Timestamp?;
+
+              final isMissed = status == 'missed' || status == 'declined';
+              final isOutgoing = status == 'outgoing';
+              final IconData statusIcon = isMissed
+                  ? Icons.call_missed_rounded
+                  : (isOutgoing
+                        ? Icons.call_made_rounded
+                        : Icons.call_received_rounded);
+              final Color statusColor = isMissed
+                  ? AppColors.errorFailed
+                  : (isOutgoing
+                        ? AppColors.onlineSuccess
+                        : AppColors.accentHighlight);
+              final String statusLabel = isMissed
+                  ? (status == 'declined' ? 'Declined' : 'Missed')
+                  : (isOutgoing ? 'Outgoing' : 'Incoming');
+              final String typeLabel =
+                  callType == 'video' ? 'Video call' : 'Voice call';
+              final String timeText = _formatDateTime(timestamp?.toDate());
+
+              return InkWell(
+                onTap: peerId.isEmpty
+                    ? null
+                    : () {
+                        if (widget.isDesktop &&
+                            widget.onChatSelected != null) {
+                          widget.onChatSelected!(
+                            peerId,
+                            peerName,
+                            profilePic.isNotEmpty ? profilePic : null,
+                            isOnline,
+                          );
+                        } else {
+                          Navigator.push(
+                            context,
+                            PageRouteBuilder(
+                              pageBuilder:
+                                  (context, animation, secondaryAnimation) =>
+                                      ChatScreen(
+                                        receiverId: peerId,
+                                        receiverName: peerName,
+                                        receiverProfilePic:
+                                            profilePic.isNotEmpty
+                                            ? profilePic
+                                            : null,
+                                        receiverIsOnline: isOnline,
+                                        isDesktop: widget.isDesktop,
+                                      ),
+                              transitionsBuilder:
+                                  (
+                                    context,
+                                    animation,
+                                    secondaryAnimation,
+                                    child,
+                                  ) {
+                                    return SlideTransition(
+                                      position:
+                                          Tween<Offset>(
+                                            begin: const Offset(1.0, 0.0),
+                                            end: Offset.zero,
+                                          ).animate(
+                                            CurvedAnimation(
+                                              parent: animation,
+                                              curve: Curves.easeOutCubic,
+                                            ),
+                                          ),
+                                      child: FadeTransition(
+                                        opacity: animation,
+                                        child: child,
+                                      ),
+                                    );
+                                  },
+                              transitionDuration: const Duration(
+                                milliseconds: 250,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24.0,
+                    vertical: 10.0,
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 26,
+                        backgroundColor: colorScheme.primaryContainer,
+                        backgroundImage:
+                            profilePic.isNotEmpty &&
+                                profilePic.startsWith('http')
+                            ? ResizeImage(
+                                CachedNetworkImageProvider(profilePic),
+                                width: 140,
+                                height: 140,
+                              )
+                            : null,
+                        child: profilePic.isEmpty
+                            ? Icon(
+                                Icons.person,
+                                color: isDark
+                                    ? AppColors.textSecondary
+                                    : Colors.grey,
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    peerName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 16,
+                                      color: isMissed
+                                          ? AppColors.errorFailed
+                                          : (isDark
+                                                ? AppColors.textPrimary
+                                                : const Color(0xFF111827)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  timeText,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark
+                                        ? AppColors.textSecondary
+                                        : const Color(0xFF4B5563),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Icon(statusIcon, size: 15, color: statusColor),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    '$statusLabel · $typeLabel',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: isDark
+                                          ? AppColors.textSecondary
+                                          : const Color(0xFF4B5563),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        callType == 'video'
+                            ? Icons.videocam_outlined
+                            : Icons.call_outlined,
+                        size: 20,
+                        color: isDark
+                            ? AppColors.accentHighlight
+                            : colorScheme.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
