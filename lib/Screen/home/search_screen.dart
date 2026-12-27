@@ -144,6 +144,39 @@ class _SearchScreenState extends State<SearchScreen> {
                             );
                           }
 
+                          if (_searchQuery.isEmpty) {
+                            return Center(
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: context.dp(32),
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.search_rounded,
+                                      size: context.dp(48),
+                                      color: colorScheme.onSurface.withValues(
+                                        alpha: 0.3,
+                                      ),
+                                    ),
+                                    SizedBox(height: context.dp(12)),
+                                    Text(
+                                      'Search by name or @username',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: context.sp(14),
+                                        color: colorScheme.onSurface.withValues(
+                                          alpha: 0.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+
                           var users =
                               snapshot.data?.docs.where((doc) {
                                 if (_auth.currentUser == null) return false;
@@ -174,11 +207,8 @@ class _SearchScreenState extends State<SearchScreen> {
                                   return false;
                                 }
 
-                                if (_searchQuery.isNotEmpty) {
-                                  return username.contains(_searchQuery) ||
-                                      name.contains(_searchQuery);
-                                }
-                                return true;
+                                return username.contains(_searchQuery) ||
+                                    name.contains(_searchQuery);
                               }).toList() ??
                               [];
 

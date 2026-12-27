@@ -1,13 +1,20 @@
-import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
+import 'package:cuqter/Screen/calls/call_screen.dart';
+import 'package:cuqter/Screen/chat/chat_screen.dart';
+import 'package:cuqter/services/message_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
+import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:hugeicons/hugeicons.dart' as huge;
 
+/// Monochrome user profile screen for viewing another Cuqter user, matching
+/// [ProfileScreen]'s visual hierarchy with live status, copyable handle,
+/// direct messaging/calling actions, favorites, and safety controls.
 class UserProfilePage extends StatefulWidget {
   final String userId;
   final String name;
@@ -33,10 +40,260 @@ class UserProfilePage extends StatefulWidget {
 }
 
 class _UserProfilePageState extends State<UserProfilePage> {
-  void _confirmAndBlockUser(BuildContext context) {
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final MessageService _messageService = MessageService();
+
+  bool _localIsRequested = false;
+  bool _isUpdatingRelationship = false;
+  Stream<DocumentSnapshot>? _targetUserStream;
+  Stream<DocumentSnapshot>? _currentUserStream;
+  Stream<DocumentSnapshot>? _friendRequestStream;
+  String? _currentUserId;
+
+  @override
+  void initState() {
+    super.initState();
+    _localIsRequested = widget.isRequested;
+    _currentUserId = FirebaseAuth.instance.currentUser?.uid;
+
+    _targetUserStream = _firestore
+        .collection('users')
+        .doc(widget.userId)
+        .snapshots();
+
+    if (_currentUserId != null) {
+      _currentUserStream = _firestore
+          .collection('users')
+          .doc(_currentUserId)
+          .snapshots();
+      _friendRequestStream = _firestore
+          .collection('friend_requests')
+          .doc('${_currentUserId}_${widget.userId}')
+          .snapshots();
+    }
+  }
+
+  String _chatIdWith(String otherUserId) {
+    final myUid = _currentUserId ?? '';
+    if (otherUserId.compareTo(myUid) > 0) {
+      return '${otherUserId}_$myUid';
+    }
+    return '${myUid}_$otherUserId';
+  }
+
+  String _formatLastSeen(dynamic rawLastSeen) {
+    DateTime? lastSeen;
+    if (rawLastSeen is Timestamp) {
+      lastSeen = rawLastSeen.toDate();
+    } else if (rawLastSeen is DateTime) {
+      lastSeen = rawLastSeen;
+    }
+    if (lastSeen == null) return '';
+
+    final diff = DateTime.now().difference(lastSeen);
+    if (diff.inMinutes < 1) return 'Active just now';
+    if (diff.inMinutes < 60) return 'Active ${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return 'Active ${diff.inHours}h ago';
+    if (diff.inDays == 1) return 'Active yesterday';
+    if (diff.inDays < 7) return 'Active ${diff.inDays}d ago';
+    return 'Active ${lastSeen.day}/${lastSeen.month}/${lastSeen.year}';
+  }
+
+  void _copyToClipboard(String value, String label) {
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: trimmed));
+    showCustomSnackBar(
+      context,
+      'Copied $label to clipboard',
+      type: SnackBarType.info,
+      duration: const Duration(seconds: 2),
+    );
+  }
+
+  void _openChat({
+    required String name,
+    required String profilePic,
+    required bool isOnline,
+  }) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatScreen(
+          receiverId: widget.userId,
+          receiverName: name,
+          receiverProfilePic: profilePic.isNotEmpty ? profilePic : null,
+          receiverIsOnline: isOnline,
+        ),
+      ),
+    );
+  }
+
+  void _startCall({
+    required String peerName,
+    required bool isVideo,
+  }) {
+    final myUid = _currentUserId;
+    if (myUid == null) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CallScreen(
+          isVideoCall: isVideo,
+          receiverName: peerName,
+          receiverId: widget.userId,
+          onRoomCreated: (roomId) async {
+            final chatId = _chatIdWith(widget.userId);
+            await _messageService.sendMessage(
+              chatId: chatId,
+              senderId: myUid,
+              receiverId: widget.userId,
+              text: roomId,
+              type: isVideo ? 'video_call' : 'voice_call',
+            );
+            await _messageService.logCall(
+              currentUserId: myUid,
+              peerId: widget.userId,
+              type: isVideo ? 'video' : 'voice',
+              status: 'outgoing',
+              roomId: roomId,
+            );
+            await _messageService.logCall(
+              currentUserId: widget.userId,
+              peerId: myUid,
+              type: isVideo ? 'video' : 'voice',
+              status: 'incoming',
+              roomId: roomId,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleFriendRequest({required bool isRequested}) async {
+    final myUid = _currentUserId;
+    if (myUid == null || _isUpdatingRelationship) return;
+
+    final requestId = '${myUid}_${widget.userId}';
+    setState(() {
+      _isUpdatingRelationship = true;
+      _localIsRequested = !isRequested;
+    });
+
+    try {
+      if (isRequested) {
+        await _firestore.collection('friend_requests').doc(requestId).delete();
+        await _firestore
+            .collection('notifications')
+            .doc('friend_request_$requestId')
+            .delete();
+        if (mounted) {
+          showCustomSnackBar(
+            context,
+            'Friend request cancelled',
+            type: SnackBarType.info,
+          );
+        }
+      } else {
+        final myDoc = await _firestore.collection('users').doc(myUid).get();
+        final myData = myDoc.data();
+        final myName = myData?['name']?.toString() ?? 'Unknown User';
+        final myPic = myData?['profilepic']?.toString() ?? '';
+
+        await _firestore.collection('friend_requests').doc(requestId).set({
+          'senderId': myUid,
+          'receiverId': widget.userId,
+          'status': 'pending',
+          'senderName': myName,
+          'senderProfilePic': myPic,
+          'timestamp': FieldValue.serverTimestamp(),
+        });
+
+        await _firestore
+            .collection('notifications')
+            .doc('friend_request_$requestId')
+            .set({
+              'notificationId': 'friend_request_$requestId',
+              'type': 'friend_request',
+              'requestId': requestId,
+              'senderId': myUid,
+              'receiverId': widget.userId,
+              'senderName': myName,
+              'senderProfilePic': myPic,
+              'title': 'Friend Request',
+              'body': '$myName sent you a friend request',
+              'timestamp': FieldValue.serverTimestamp(),
+              'isRead': false,
+            });
+
+        if (mounted) {
+          showCustomSnackBar(
+            context,
+            'Friend request sent!',
+            type: SnackBarType.success,
+          );
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _localIsRequested = isRequested;
+        });
+        showCustomSnackBar(
+          context,
+          isRequested ? 'Failed to cancel request' : 'Failed to send request',
+          type: SnackBarType.error,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUpdatingRelationship = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _toggleFavorite({
+    required bool isFavorite,
+    required String displayName,
+  }) async {
+    final myUid = _currentUserId;
+    if (myUid == null) return;
+
+    try {
+      await _firestore.collection('users').doc(myUid).update({
+        'favorite_contacts': isFavorite
+            ? FieldValue.arrayRemove([widget.userId])
+            : FieldValue.arrayUnion([widget.userId]),
+      });
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          isFavorite
+              ? 'Removed $displayName from favorites'
+              : 'Added $displayName to favorites',
+          type: isFavorite ? SnackBarType.info : SnackBarType.success,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          'Failed to update favorites: $e',
+          type: SnackBarType.error,
+        );
+      }
+    }
+  }
+
+  void _confirmAndRemoveFriend(BuildContext context, String displayName) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final textMain = AppColors.textMain(isDark);
+    final textMuted = AppColors.textMuted(isDark);
 
     showDialog(
       context: context,
@@ -47,60 +304,198 @@ class _UserProfilePageState extends State<UserProfilePage> {
           borderRadius: BorderRadius.circular(24),
           side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: colorScheme.errorContainer.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.elevatedSurface(isDark),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.dividerColor(isDark)),
+                  ),
+                  child: huge.HugeIcon(
+                    icon: huge.HugeIcons.strokeRoundedUserRemove01,
+                    color: textMain,
+                    size: 28,
+                  ),
                 ),
-                child: huge.HugeIcon(
-                  icon: huge.HugeIcons.strokeRoundedUserBlock01,
-                  color: colorScheme.error,
-                  size: 32,
+                const SizedBox(height: 18),
+                Text(
+                  'Remove $displayName?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: textMain,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Block ${widget.name}?',
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
+                const SizedBox(height: 10),
+                Text(
+                  'They will be removed from your friends list. You can send a friend request again anytime.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13.5, height: 1.45, color: textMuted),
                 ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Blocked users will not be able to call you, send you messages, or see your profile. They will also be removed from your friends list.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colorScheme.onSurface.withValues(alpha: 0.6),
-                ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colorScheme.error,
-                    foregroundColor: colorScheme.onError,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: textMain,
+                      foregroundColor: isDark
+                          ? AppColors.darkBackground
+                          : AppColors.lightBackground,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () async {
+                      Navigator.pop(dialogContext);
+                      final myUid = _currentUserId;
+                      if (myUid == null) return;
+                      try {
+                        await _firestore.collection('users').doc(myUid).update({
+                          'contacts': FieldValue.arrayRemove([widget.userId]),
+                          'favorite_contacts': FieldValue.arrayRemove([
+                            widget.userId,
+                          ]),
+                        });
+                        await _firestore
+                            .collection('users')
+                            .doc(widget.userId)
+                            .update({
+                              'contacts': FieldValue.arrayRemove([myUid]),
+                            });
+                        if (context.mounted) {
+                          showCustomSnackBar(
+                            context,
+                            'Removed from friend list',
+                            type: SnackBarType.info,
+                          );
+                        }
+                      } catch (_) {
+                        if (context.mounted) {
+                          showCustomSnackBar(
+                            context,
+                            'Failed to remove friend',
+                            type: SnackBarType.error,
+                          );
+                        }
+                      }
+                    },
+                    child: const Text(
+                      'Remove Friend',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
-                  onPressed: () async {
-                    Navigator.pop(dialogContext); // Close the dialog
-                    if (_currentUserId != null) {
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: textMuted,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _confirmAndBlockUser(BuildContext context, String displayName) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final textMain = AppColors.textMain(isDark);
+    final textMuted = AppColors.textMuted(isDark);
+
+    showDialog(
+      context: context,
+      barrierColor: AppColors.modalScrim(isDark),
+      builder: (dialogContext) => Dialog(
+        backgroundColor: AppColors.modalSurface(isDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppColors.errorFailed.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const huge.HugeIcon(
+                    icon: huge.HugeIcons.strokeRoundedUserBlock01,
+                    color: AppColors.errorFailed,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Block $displayName?',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: textMain,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Blocked users will not be able to call you, send you messages, or see your profile. They will also be removed from your friends list.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.45,
+                    color: textMuted,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.errorFailed,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () async {
+                      Navigator.pop(dialogContext);
+                      final myUid = _currentUserId;
+                      if (myUid == null) return;
                       try {
-                        // 1. Add to blocked_users collection
-                        await FirebaseFirestore.instance
+                        await _firestore
                             .collection('users')
-                            .doc(_currentUserId)
+                            .doc(myUid)
                             .collection('blocked_users')
                             .doc(widget.userId)
                             .set({
@@ -108,28 +503,23 @@ class _UserProfilePageState extends State<UserProfilePage> {
                               'blockedAt': FieldValue.serverTimestamp(),
                             });
 
-                        // 2. Remove from contacts list (unfriend)
-                        await FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(_currentUserId)
-                            .update({
-                              'contacts': FieldValue.arrayRemove([
-                                widget.userId,
-                              ]),
-                            });
-                        await FirebaseFirestore.instance
+                        await _firestore.collection('users').doc(myUid).update({
+                          'contacts': FieldValue.arrayRemove([widget.userId]),
+                          'favorite_contacts': FieldValue.arrayRemove([
+                            widget.userId,
+                          ]),
+                        });
+                        await _firestore
                             .collection('users')
                             .doc(widget.userId)
                             .update({
-                              'contacts': FieldValue.arrayRemove([
-                                _currentUserId,
-                              ]),
+                              'contacts': FieldValue.arrayRemove([myUid]),
                             });
 
                         if (context.mounted) {
                           showCustomSnackBar(
                             context,
-                            '${widget.name} has been blocked',
+                            '$displayName has been blocked',
                             type: SnackBarType.info,
                           );
                         }
@@ -142,410 +532,28 @@ class _UserProfilePageState extends State<UserProfilePage> {
                           );
                         }
                       }
-                    }
-                  },
-                  child: const Text(
-                    'Block',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    backgroundColor: colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.5),
-                    foregroundColor: colorScheme.onSurface,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showCallComingSoon(BuildContext context, {required bool isVideo}) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    showModalBottomSheet(
-      context: context,
-      barrierColor: AppColors.modalScrim(isDark),
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return Container(
-          decoration: BoxDecoration(
-            color: AppColors.modalSurface(isDark),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(
-              color: AppColors.modalBorder(isDark),
-              width: 1.25,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.2),
-                blurRadius: 32,
-                offset: const Offset(0, -8),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.fromLTRB(28, 16, 28, 48),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colorScheme.onSurface.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 32),
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: isVideo
-                        ? [colorScheme.primary, colorScheme.tertiary]
-                        : [colorScheme.secondary, colorScheme.primary],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colorScheme.primary.withValues(alpha: 0.35),
-                      blurRadius: 28,
-                      spreadRadius: 4,
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  isVideo ? Icons.videocam_rounded : Icons.call_rounded,
-                  color: Colors.white,
-                  size: 42,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  'COMING SOON',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: colorScheme.onPrimaryContainer,
-                    letterSpacing: 2,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                isVideo ? 'Video Calls' : 'Voice Calls',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                isVideo
-                    ? 'HD video calling is on its way.\nStay tuned for face-to-face conversations!'
-                    : 'Crystal-clear voice calling is coming.\nWe\'re working hard to bring it to you!',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colorScheme.onSurface.withValues(alpha: 0.6),
-                  height: 1.6,
-                ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text(
-                    'Got it!',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  bool _localIsRequested = false;
-  Stream<DocumentSnapshot>? _currentUserStream;
-  Stream<DocumentSnapshot>? _friendRequestStream;
-  final String? _currentUserId = FirebaseAuth.instance.currentUser?.uid;
-
-  @override
-  void initState() {
-    super.initState();
-    _localIsRequested = widget.isRequested;
-
-    if (_currentUserId != null) {
-      _currentUserStream = FirebaseFirestore.instance
-          .collection('users')
-          .doc(_currentUserId)
-          .snapshots();
-      _friendRequestStream = FirebaseFirestore.instance
-          .collection('friend_requests')
-          .doc('${_currentUserId}_${widget.userId}')
-          .snapshots();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.username.isNotEmpty ? widget.username : widget.name),
-        actions: [
-          IconButton(icon: const Icon(Icons.more_vert), onPressed: () {}),
-        ],
-      ),
-      body: Stack(
-        children: [
-          SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              context.dp(18),
-              context.dp(16),
-              context.dp(18),
-              context.dp(90),
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: context.sp(21),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: context.dp(3)),
-                          Text(
-                            '@${widget.username}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: context.sp(14.5),
-                              fontWeight: FontWeight.w500,
-                              color: colorScheme.onSurface.withValues(
-                                alpha: 0.6,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(width: context.dp(12)),
-                    GestureDetector(
-                      onTap: () {
-                        if (widget.profilepic.isNotEmpty) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => FullScreenProfilePicPage(
-                                imageUrl: widget.profilepic,
-                                heroTag: 'profile_pic_hero_${widget.username}',
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                      child: Hero(
-                        tag: 'profile_pic_hero_${widget.username}',
-                        child: CircleAvatar(
-                          radius: context.dp(34),
-                          backgroundColor: colorScheme.surfaceContainerHighest,
-                          backgroundImage: widget.profilepic.isNotEmpty
-                              ? (widget.profilepic.startsWith('http')
-                                        ? CachedNetworkImageProvider(
-                                            widget.profilepic,
-                                          )
-                                        : AssetImage(widget.profilepic))
-                                    as ImageProvider
-                              : null,
-                          child: !(widget.profilepic.isNotEmpty)
-                              ? Icon(
-                                  Icons.person,
-                                  color: Colors.grey,
-                                  size: context.dp(28),
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: context.dp(18)),
-                if (widget.bio.isNotEmpty) ...[
-                  Text(
-                    widget.bio,
-                    style: TextStyle(fontSize: context.sp(14.5), height: 1.45),
-                  ),
-                  SizedBox(height: context.dp(18)),
-                ],
-                Center(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      // Action to follow
                     },
-                    style: OutlinedButton.styleFrom(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: context.dp(36),
-                        vertical: context.dp(10),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(30),
-                      ),
-                      side: BorderSide(color: colorScheme.primary, width: 1.5),
-                    ),
-                    child: Text(
-                      'Follow',
-                      style: TextStyle(
-                        fontSize: context.sp(15),
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.primary,
-                      ),
+                    child: const Text(
+                      'Block User',
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
-                SizedBox(height: context.dp(24)),
-                // Chat and Call actions
-                Container(
+                const SizedBox(height: 10),
+                SizedBox(
                   width: double.infinity,
-                  constraints: BoxConstraints(minHeight: context.dp(46)),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(context.dp(18)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      IconButton(
-                        onPressed: () {
-                          // navigate to chat
-                        },
-                        icon: huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedChat01,
-                          color: colorScheme.onSurface,
-                          size: context.dp(22),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () =>
-                            _showCallComingSoon(context, isVideo: true),
-                        icon: huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedVideo01,
-                          color: colorScheme.onSurface,
-                          size: context.dp(22),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () =>
-                            _showCallComingSoon(context, isVideo: false),
-                        icon: huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedCall,
-                          color: colorScheme.onSurface,
-                          size: context.dp(22),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: context.dp(16)),
-                // Luv Colab Banner
-                Center(
-                  child: Container(
-                    height: context.hp(0.16).clamp(110.0, 160.0),
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          colorScheme.primaryContainer.withValues(alpha: 0.7),
-                          colorScheme.tertiaryContainer.withValues(alpha: 0.7),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: colorScheme.primary.withValues(alpha: 0.3),
-                        width: 1.5,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: textMuted,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: Stack(
-                      children: [
-                        Align(
-                          alignment: Alignment.center,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const TwoHeartsAnimation(),
-                              const SizedBox(height: 16),
-                              Text(
-                                "Luv Colab",
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
@@ -554,673 +562,1183 @@ class _UserProfilePageState extends State<UserProfilePage> {
           ),
         ),
       ),
-      Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 32.0),
-              child: StreamBuilder<DocumentSnapshot>(
-                stream: _currentUserStream,
-                builder: (context, userSnapshot) {
-                  bool isFriend = widget.isFriend;
-                  if (userSnapshot.hasData &&
-                      userSnapshot.data?.exists == true) {
-                    var data =
-                        userSnapshot.data!.data() as Map<String, dynamic>?;
-                    if (data != null) {
-                      List<dynamic> contacts = data['contacts'] ?? [];
-                      isFriend = contacts.contains(widget.userId);
-                    }
-                  }
-
-                  return StreamBuilder<DocumentSnapshot>(
-                    stream: _friendRequestStream,
-                    builder: (context, requestSnapshot) {
-                      bool isRequested = _localIsRequested;
-                      if (requestSnapshot.hasData &&
-                          requestSnapshot.data?.exists == true) {
-                        var reqData =
-                            requestSnapshot.data!.data()
-                                as Map<String, dynamic>?;
-                        if (reqData != null && reqData['status'] == 'pending') {
-                          isRequested = true;
-                        } else {
-                          isRequested = false;
-                        }
-                      }
-
-                      return Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ElevatedButton.icon(
-                            onPressed: () async {
-                              if (isFriend) return;
-                              if (_currentUserId == null) return;
-
-                              String requestId =
-                                  '${_currentUserId}_${widget.userId}';
-
-                              if (isRequested) {
-                                // Cancel request
-                                setState(() {
-                                  _localIsRequested = false;
-                                });
-                                try {
-                                  await FirebaseFirestore.instance
-                                      .collection('friend_requests')
-                                      .doc(requestId)
-                                      .delete();
-                                  await FirebaseFirestore.instance
-                                      .collection('notifications')
-                                      .doc('friend_request_$requestId')
-                                      .delete();
-                                  if (context.mounted) {
-                                    showCustomSnackBar(
-                                      context,
-                                      'Friend request cancelled',
-                                      type: SnackBarType.info,
-                                    );
-                                  }
-                                } catch (e) {
-                                  setState(() {
-                                    _localIsRequested = true;
-                                  });
-                                  if (context.mounted) {
-                                    showCustomSnackBar(
-                                      context,
-                                      'Failed to cancel request',
-                                      type: SnackBarType.error,
-                                    );
-                                  }
-                                }
-                              } else {
-                                // Send request
-                                setState(() {
-                                  _localIsRequested = true;
-                                });
-
-                                try {
-                                  DocumentSnapshot myDoc =
-                                      await FirebaseFirestore.instance
-                                          .collection('users')
-                                          .doc(_currentUserId)
-                                          .get();
-                                  String myName =
-                                      (myDoc.data()
-                                          as Map<String, dynamic>?)?['name'] ??
-                                      'Unknown User';
-                                  String myPic =
-                                      (myDoc.data()
-                                          as Map<
-                                            String,
-                                            dynamic
-                                          >?)?['profilepic'] ??
-                                      '';
-
-                                  await FirebaseFirestore.instance
-                                      .collection('friend_requests')
-                                      .doc(requestId)
-                                      .set({
-                                        'senderId': _currentUserId,
-                                        'receiverId': widget.userId,
-                                        'status': 'pending',
-                                        'senderName': myName,
-                                        'senderProfilePic': myPic,
-                                        'timestamp':
-                                            FieldValue.serverTimestamp(),
-                                      });
-
-                                  await FirebaseFirestore.instance
-                                      .collection('notifications')
-                                      .doc('friend_request_$requestId')
-                                      .set({
-                                        'notificationId':
-                                            'friend_request_$requestId',
-                                        'type': 'friend_request',
-                                        'requestId': requestId,
-                                        'senderId': _currentUserId,
-                                        'receiverId': widget.userId,
-                                        'senderName': myName,
-                                        'senderProfilePic': myPic,
-                                        'title': 'Friend Request',
-                                        'body':
-                                            '$myName sent you a friend request',
-                                        'timestamp':
-                                            FieldValue.serverTimestamp(),
-                                        'isRead': false,
-                                      });
-
-                                  if (context.mounted) {
-                                    showCustomSnackBar(
-                                      context,
-                                      'Friend request sent!',
-                                      type: SnackBarType.success,
-                                    );
-                                  }
-                                } catch (e) {
-                                  setState(() {
-                                    _localIsRequested = false;
-                                  });
-                                  if (context.mounted) {
-                                    showCustomSnackBar(
-                                      context,
-                                      'Failed to send request',
-                                      type: SnackBarType.error,
-                                    );
-                                  }
-                                }
-                              }
-                            },
-                            icon: Icon(
-                              isFriend
-                                  ? Icons.check
-                                  : (isRequested
-                                        ? Icons.access_time
-                                        : Icons.person_add),
-                              size: 20,
-                            ),
-                            label: Text(
-                              isFriend
-                                  ? 'Friend'
-                                  : (isRequested ? 'Requested' : 'Add Friend'),
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: isFriend || isRequested
-                                  ? colorScheme.secondaryContainer
-                                  : colorScheme.primary,
-                              foregroundColor: isFriend || isRequested
-                                  ? colorScheme.onSecondaryContainer
-                                  : colorScheme.onPrimary,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 48,
-                                vertical: 16,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                              elevation: 6,
-                              shadowColor: colorScheme.primary.withValues(
-                                alpha: 0.5,
-                              ),
-                            ),
-                          ),
-                          if (isFriend) ...[
-                            const SizedBox(width: 12),
-                            AnimatedThreeDotsMenu(
-                              colorScheme: colorScheme,
-                              onRemove: () async {
-                                if (_currentUserId != null) {
-                                  try {
-                                    await FirebaseFirestore.instance
-                                        .collection('users')
-                                        .doc(_currentUserId)
-                                        .update({
-                                          'contacts': FieldValue.arrayRemove([
-                                            widget.userId,
-                                          ]),
-                                        });
-                                    await FirebaseFirestore.instance
-                                        .collection('users')
-                                        .doc(widget.userId)
-                                        .update({
-                                          'contacts': FieldValue.arrayRemove([
-                                            _currentUserId,
-                                          ]),
-                                        });
-                                    if (context.mounted) {
-                                      showCustomSnackBar(
-                                        context,
-                                        'Removed from friend list',
-                                        type: SnackBarType.info,
-                                      );
-                                    }
-                                  } catch (e) {
-                                    if (context.mounted) {
-                                      showCustomSnackBar(
-                                        context,
-                                        'Failed to remove friend',
-                                        type: SnackBarType.error,
-                                      );
-                                    }
-                                  }
-                                }
-                              },
-                              onBlock: () => _confirmAndBlockUser(context),
-                              onFavorite: () async {
-                                if (_currentUserId != null) {
-                                  try {
-                                    final myDoc = await FirebaseFirestore
-                                        .instance
-                                        .collection('users')
-                                        .doc(_currentUserId)
-                                        .get();
-                                    final myData = myDoc.data();
-                                    final List<dynamic> favorites =
-                                        myData?['favorite_contacts'] ?? [];
-                                    final isFav = favorites.contains(
-                                      widget.userId,
-                                    );
-
-                                    if (isFav) {
-                                      await FirebaseFirestore.instance
-                                          .collection('users')
-                                          .doc(_currentUserId)
-                                          .update({
-                                            'favorite_contacts':
-                                                FieldValue.arrayRemove([
-                                                  widget.userId,
-                                                ]),
-                                          });
-                                      if (context.mounted) {
-                                        showCustomSnackBar(
-                                          context,
-                                          'Removed ${widget.name} from favorites',
-                                          type: SnackBarType.info,
-                                        );
-                                      }
-                                    } else {
-                                      await FirebaseFirestore.instance
-                                          .collection('users')
-                                          .doc(_currentUserId)
-                                          .update({
-                                            'favorite_contacts':
-                                                FieldValue.arrayUnion([
-                                                  widget.userId,
-                                                ]),
-                                          });
-                                      if (context.mounted) {
-                                        showCustomSnackBar(
-                                          context,
-                                          'Added ${widget.name} to favorites',
-                                          type: SnackBarType.success,
-                                        );
-                                      }
-                                    }
-                                  } catch (e) {
-                                    if (context.mounted) {
-                                      showCustomSnackBar(
-                                        context,
-                                        'Failed to update favorites: $e',
-                                        type: SnackBarType.error,
-                                      );
-                                    }
-                                  }
-                                }
-                              },
-                            ),
-                          ],
-                        ],
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
-}
 
-class TwoHeartsAnimation extends StatefulWidget {
-  const TwoHeartsAnimation({super.key});
-
-  @override
-  State<TwoHeartsAnimation> createState() => _TwoHeartsAnimationState();
-}
-
-class _TwoHeartsAnimationState extends State<TwoHeartsAnimation>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _moveLeft;
-  late Animation<double> _moveRight;
-  late Animation<double> _scale;
-  late Animation<double> _opacity;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2500),
-    );
-
-    _moveLeft = Tween<double>(begin: -40.0, end: -6.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.4, curve: Curves.easeOutCubic),
-      ),
-    );
-    _moveRight = Tween<double>(begin: 40.0, end: 6.0).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: const Interval(0.0, 0.4, curve: Curves.easeOutCubic),
-      ),
-    );
-    _scale = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.0), weight: 40),
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 1.0,
-          end: 1.3,
-        ).chain(CurveTween(curve: Curves.easeOut)),
-        weight: 10,
-      ),
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 1.3,
-          end: 1.0,
-        ).chain(CurveTween(curve: Curves.easeIn)),
-        weight: 10,
-      ),
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 1.0,
-          end: 1.3,
-        ).chain(CurveTween(curve: Curves.easeOut)),
-        weight: 10,
-      ),
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 1.3,
-          end: 1.0,
-        ).chain(CurveTween(curve: Curves.easeIn)),
-        weight: 10,
-      ),
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.0), weight: 20),
-    ]).animate(_controller);
-
-    _opacity = TweenSequence<double>([
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 0.0,
-          end: 1.0,
-        ).chain(CurveTween(curve: Curves.easeIn)),
-        weight: 10,
-      ),
-      TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.0), weight: 70),
-      TweenSequenceItem(
-        tween: Tween(
-          begin: 1.0,
-          end: 0.0,
-        ).chain(CurveTween(curve: Curves.easeOut)),
-        weight: 20,
-      ),
-    ]).animate(_controller);
-
-    _controller.repeat();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
+  ImageProvider? _resolveImageProvider(String path) {
+    if (path.isEmpty) return null;
+    if (path.startsWith('http')) {
+      return ResizeImage(
+        CachedNetworkImageProvider(path),
+        width: 256,
+        height: 256,
+      );
+    }
+    return AssetImage(path);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        return Opacity(
-          opacity: _opacity.value,
-          child: Transform.scale(
-            scale: _scale.value,
-            child: SizedBox(
-              width: 100,
-              height: 50,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Transform.translate(
-                    offset: Offset(_moveLeft.value, 0),
-                    child: const Icon(
-                      Icons.favorite,
-                      color: Colors.pinkAccent,
-                      size: 40,
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final textMain = AppColors.textMain(isDark);
+    final textMuted = AppColors.textMuted(isDark);
+    final cardBg = AppColors.surfaceCard(isDark);
+    final elevatedBg = AppColors.elevatedSurface(isDark);
+    final dividerColor = AppColors.dividerColor(isDark);
+    final inverseFg = isDark
+        ? AppColors.darkBackground
+        : AppColors.lightBackground;
+
+    return StreamBuilder<DocumentSnapshot>(
+      stream: _targetUserStream,
+      builder: (context, targetSnapshot) {
+        var displayName = widget.name;
+        var displayUsername = widget.username;
+        var displayBio = widget.bio;
+        var displayPic = widget.profilepic;
+        var isOnline = false;
+        var isPrivate = false;
+        dynamic lastSeen;
+        var targetContactsCount = 0;
+
+        if (targetSnapshot.hasData && targetSnapshot.data?.exists == true) {
+          final data = targetSnapshot.data!.data() as Map<String, dynamic>?;
+          if (data != null) {
+            final liveName = data['name']?.toString() ?? '';
+            final liveUsername = data['username']?.toString() ?? '';
+            final liveBio = data['bio']?.toString();
+            final livePic = data['profilepic']?.toString();
+
+            if (liveName.trim().isNotEmpty) displayName = liveName;
+            if (liveUsername.trim().isNotEmpty) displayUsername = liveUsername;
+            if (liveBio != null) displayBio = liveBio;
+            if (livePic != null) displayPic = livePic;
+            isOnline = data['isOnline'] == true;
+            isPrivate =
+                data['isPrivate'] == true || data['privacy_is_private'] == true;
+            lastSeen = data['lastSeen'];
+            final rawContacts = data['contacts'] as List<dynamic>? ?? [];
+            targetContactsCount = rawContacts
+                .whereType<String>()
+                .where((id) => id.trim().isNotEmpty && id != widget.userId)
+                .toSet()
+                .length;
+          }
+        }
+
+        final effectiveName = displayName.trim().isNotEmpty
+            ? displayName.trim()
+            : 'Cuqter User';
+        final cleanUsername = displayUsername.trim();
+        final initials = effectiveName[0].toUpperCase();
+        final profileSlug = cleanUsername.isNotEmpty
+            ? cleanUsername
+            : widget.userId;
+        final profileUrl = 'https://cuqter.com/$profileSlug';
+        final lastSeenText = isOnline ? 'Online' : _formatLastSeen(lastSeen);
+
+        return StreamBuilder<DocumentSnapshot>(
+          stream: _currentUserStream,
+          builder: (context, currentSnapshot) {
+            var isFriend = widget.isFriend;
+            var isFavorite = false;
+            if (currentSnapshot.hasData &&
+                currentSnapshot.data?.exists == true) {
+              final myData =
+                  currentSnapshot.data!.data() as Map<String, dynamic>?;
+              if (myData != null) {
+                final contacts = myData['contacts'] as List<dynamic>? ?? [];
+                final favorites =
+                    myData['favorite_contacts'] as List<dynamic>? ?? [];
+                isFriend = contacts.contains(widget.userId);
+                isFavorite = favorites.contains(widget.userId);
+              }
+            }
+
+            return StreamBuilder<DocumentSnapshot>(
+              stream: _friendRequestStream,
+              builder: (context, requestSnapshot) {
+                var isRequested = _localIsRequested;
+                if (requestSnapshot.hasData &&
+                    requestSnapshot.data?.exists == true) {
+                  final reqData =
+                      requestSnapshot.data!.data() as Map<String, dynamic>?;
+                  isRequested = reqData != null && reqData['status'] == 'pending';
+                }
+
+                return Scaffold(
+                  backgroundColor: theme.scaffoldBackgroundColor,
+                  body: SafeArea(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Column(
+                          children: [
+                            // Top Bar matching ProfileScreen
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                context.dp(16),
+                                context.dp(10),
+                                context.dp(16),
+                                context.dp(4),
+                              ),
+                              child: Row(
+                                children: [
+                                  _ProfileHeaderButton(
+                                    tooltip: 'Back',
+                                    icon: huge.HugeIcons.strokeRoundedArrowLeft01,
+                                    onPressed: () =>
+                                        Navigator.maybePop(context),
+                                  ),
+                                  SizedBox(width: context.dp(12)),
+                                  Expanded(
+                                    child: Text(
+                                      cleanUsername.isNotEmpty
+                                          ? '@$cleanUsername'
+                                          : effectiveName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: context.sp(17),
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: -0.3,
+                                        color: textMain,
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(width: context.dp(8)),
+                                  _ProfileOverflowButton(
+                                    isDark: isDark,
+                                    isFriend: isFriend,
+                                    isFavorite: isFavorite,
+                                    hasUsername: cleanUsername.isNotEmpty,
+                                    onCopyUsername: () => _copyToClipboard(
+                                      '@$cleanUsername',
+                                      '@$cleanUsername',
+                                    ),
+                                    onCopyLink: () => _copyToClipboard(
+                                      profileUrl,
+                                      'profile link',
+                                    ),
+                                    onToggleFavorite: () => _toggleFavorite(
+                                      isFavorite: isFavorite,
+                                      displayName: effectiveName,
+                                    ),
+                                    onRemoveFriend: () =>
+                                        _confirmAndRemoveFriend(
+                                          context,
+                                          effectiveName,
+                                        ),
+                                    onBlock: () => _confirmAndBlockUser(
+                                      context,
+                                      effectiveName,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            // Scrollable Profile Body
+                            Expanded(
+                              child: SingleChildScrollView(
+                                padding: EdgeInsets.fromLTRB(
+                                  context.dp(16),
+                                  context.dp(10),
+                                  context.dp(16),
+                                  context.dp(28),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    // Hero Identity Card
+                                    Container(
+                                      padding: EdgeInsets.fromLTRB(
+                                        context.dp(18),
+                                        context.dp(22),
+                                        context.dp(18),
+                                        context.dp(18),
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: cardBg,
+                                        borderRadius: BorderRadius.circular(
+                                          context.dp(22),
+                                        ),
+                                        border: Border.all(color: dividerColor),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          // Ringed Avatar + Online Indicator
+                                          Stack(
+                                            clipBehavior: Clip.none,
+                                            children: [
+                                              Semantics(
+                                                button: displayPic.isNotEmpty,
+                                                label: displayPic.isNotEmpty
+                                                    ? 'View profile photo'
+                                                    : '$effectiveName avatar',
+                                                child: GestureDetector(
+                                                  onTap: displayPic.isNotEmpty
+                                                      ? () {
+                                                          Navigator.push(
+                                                            context,
+                                                            MaterialPageRoute(
+                                                              builder: (context) =>
+                                                                  FullScreenProfilePicPage(
+                                                                    imageUrl:
+                                                                        displayPic,
+                                                                    heroTag:
+                                                                        'profile_pic_hero_$cleanUsername',
+                                                                  ),
+                                                            ),
+                                                          );
+                                                        }
+                                                      : null,
+                                                  child: Container(
+                                                    padding: EdgeInsets.all(
+                                                      context.dp(3),
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      shape: BoxShape.circle,
+                                                      border: Border.all(
+                                                        color: isOnline
+                                                            ? AppColors
+                                                                  .onlineSuccess
+                                                            : dividerColor,
+                                                        width: isOnline
+                                                            ? 2.0
+                                                            : 1.5,
+                                                      ),
+                                                    ),
+                                                    child: Hero(
+                                                      tag:
+                                                          'profile_pic_hero_$cleanUsername',
+                                                      child: CircleAvatar(
+                                                        radius: context.dp(44),
+                                                        backgroundColor:
+                                                            elevatedBg,
+                                                        backgroundImage:
+                                                            _resolveImageProvider(
+                                                              displayPic,
+                                                            ),
+                                                        onBackgroundImageError:
+                                                            displayPic
+                                                                .isNotEmpty
+                                                            ? (_, _) {}
+                                                            : null,
+                                                        child:
+                                                            displayPic.isEmpty
+                                                            ? Text(
+                                                                initials,
+                                                                style: TextStyle(
+                                                                  fontSize:
+                                                                      context
+                                                                          .sp(
+                                                                            28,
+                                                                          ),
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w800,
+                                                                  color:
+                                                                      textMain,
+                                                                ),
+                                                              )
+                                                            : null,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                              if (isOnline)
+                                                Positioned(
+                                                  bottom: 4,
+                                                  right: 4,
+                                                  child: Container(
+                                                    width: context.dp(16),
+                                                    height: context.dp(16),
+                                                    decoration: BoxDecoration(
+                                                      color: AppColors
+                                                          .onlineSuccess,
+                                                      shape: BoxShape.circle,
+                                                      border: Border.all(
+                                                        color: cardBg,
+                                                        width: 2.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                          SizedBox(height: context.dp(14)),
+                                          Text(
+                                            effectiveName,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: context.sp(21),
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -0.4,
+                                              color: textMain,
+                                            ),
+                                          ),
+                                          if (cleanUsername.isNotEmpty ||
+                                              isPrivate ||
+                                              lastSeenText.isNotEmpty) ...[
+                                            SizedBox(height: context.dp(8)),
+                                            Wrap(
+                                              alignment: WrapAlignment.center,
+                                              crossAxisAlignment:
+                                                  WrapCrossAlignment.center,
+                                              spacing: context.dp(6),
+                                              runSpacing: context.dp(6),
+                                              children: [
+                                                if (cleanUsername.isNotEmpty)
+                                                  _StatusPill(
+                                                    isDark: isDark,
+                                                    label: '@$cleanUsername',
+                                                    trailingIcon: huge
+                                                        .HugeIcons
+                                                        .strokeRoundedCopy01,
+                                                    onTap: () =>
+                                                        _copyToClipboard(
+                                                          '@$cleanUsername',
+                                                          '@$cleanUsername',
+                                                        ),
+                                                  ),
+                                                if (isOnline)
+                                                  _StatusPill(
+                                                    isDark: isDark,
+                                                    label: 'Online',
+                                                    leadingDotColor:
+                                                        AppColors.onlineSuccess,
+                                                  )
+                                                else if (lastSeenText
+                                                    .isNotEmpty)
+                                                  _StatusPill(
+                                                    isDark: isDark,
+                                                    label: lastSeenText,
+                                                  ),
+                                                if (isPrivate)
+                                                  _StatusPill(
+                                                    isDark: isDark,
+                                                    label: 'Private',
+                                                    leadingIcon: huge
+                                                        .HugeIcons
+                                                        .strokeRoundedLockPassword,
+                                                  ),
+                                              ],
+                                            ),
+                                          ],
+                                          SizedBox(height: context.dp(12)),
+                                          Text(
+                                            displayBio.trim().isNotEmpty
+                                                ? displayBio.trim()
+                                                : 'No bio yet',
+                                            textAlign: TextAlign.center,
+                                            maxLines: 4,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: context.sp(13.5),
+                                              height: 1.45,
+                                              fontStyle:
+                                                  displayBio.trim().isEmpty
+                                                  ? FontStyle.italic
+                                                  : FontStyle.normal,
+                                              color:
+                                                  displayBio.trim().isNotEmpty
+                                                  ? textMain.withValues(
+                                                      alpha: 0.86,
+                                                    )
+                                                  : textMuted,
+                                            ),
+                                          ),
+                                          SizedBox(height: context.dp(18)),
+
+                                          // Primary Action Bar (Message / Call / Friend)
+                                          if (isFriend)
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: SizedBox(
+                                                    height: context.dp(42),
+                                                    child: FilledButton.icon(
+                                                      style:
+                                                          FilledButton.styleFrom(
+                                                            backgroundColor:
+                                                                textMain,
+                                                            foregroundColor:
+                                                                inverseFg,
+                                                            elevation: 0,
+                                                            shape: RoundedRectangleBorder(
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    context.dp(
+                                                                      13,
+                                                                    ),
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                      onPressed: () =>
+                                                          _openChat(
+                                                            name: effectiveName,
+                                                            profilePic:
+                                                                displayPic,
+                                                            isOnline: isOnline,
+                                                          ),
+                                                      icon: huge.HugeIcon(
+                                                        icon: huge
+                                                            .HugeIcons
+                                                            .strokeRoundedChat01,
+                                                        color: inverseFg,
+                                                        size: context.dp(17),
+                                                      ),
+                                                      label: Text(
+                                                        'Message',
+                                                        style: TextStyle(
+                                                          fontSize: context.sp(
+                                                            13.5,
+                                                          ),
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                SizedBox(width: context.dp(8)),
+                                                _QuickActionSquareButton(
+                                                  tooltip: 'Voice call',
+                                                  icon: huge
+                                                      .HugeIcons
+                                                      .strokeRoundedCall,
+                                                  isDark: isDark,
+                                                  onPressed: () => _startCall(
+                                                    peerName: effectiveName,
+                                                    isVideo: false,
+                                                  ),
+                                                ),
+                                                SizedBox(width: context.dp(8)),
+                                                _QuickActionSquareButton(
+                                                  tooltip: 'Video call',
+                                                  icon: huge
+                                                      .HugeIcons
+                                                      .strokeRoundedVideo01,
+                                                  isDark: isDark,
+                                                  onPressed: () => _startCall(
+                                                    peerName: effectiveName,
+                                                    isVideo: true,
+                                                  ),
+                                                ),
+                                                SizedBox(width: context.dp(8)),
+                                                _QuickActionSquareButton(
+                                                  tooltip: isFavorite
+                                                      ? 'Remove favorite'
+                                                      : 'Add favorite',
+                                                  icon: huge
+                                                      .HugeIcons
+                                                      .strokeRoundedStar,
+                                                  isDark: isDark,
+                                                  isActive: isFavorite,
+                                                  onPressed: () =>
+                                                      _toggleFavorite(
+                                                        isFavorite: isFavorite,
+                                                        displayName:
+                                                            effectiveName,
+                                                      ),
+                                                ),
+                                              ],
+                                            )
+                                          else
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: SizedBox(
+                                                    height: context.dp(42),
+                                                    child: FilledButton.icon(
+                                                      style: FilledButton.styleFrom(
+                                                        backgroundColor:
+                                                            isRequested
+                                                            ? elevatedBg
+                                                            : textMain,
+                                                        foregroundColor:
+                                                            isRequested
+                                                            ? textMain
+                                                            : inverseFg,
+                                                        elevation: 0,
+                                                        side: isRequested
+                                                            ? BorderSide(
+                                                                color:
+                                                                    dividerColor,
+                                                              )
+                                                            : null,
+                                                        shape: RoundedRectangleBorder(
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                context.dp(13),
+                                                              ),
+                                                        ),
+                                                      ),
+                                                      onPressed:
+                                                          _isUpdatingRelationship
+                                                          ? null
+                                                          : () =>
+                                                                _toggleFriendRequest(
+                                                                  isRequested:
+                                                                      isRequested,
+                                                                ),
+                                                      icon: Icon(
+                                                        isRequested
+                                                            ? Icons
+                                                                  .schedule_rounded
+                                                            : Icons
+                                                                  .person_add_alt_1_rounded,
+                                                        size: context.dp(17),
+                                                      ),
+                                                      label: Text(
+                                                        isRequested
+                                                            ? 'Requested'
+                                                            : 'Add Friend',
+                                                        style: TextStyle(
+                                                          fontSize: context.sp(
+                                                            13.5,
+                                                          ),
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                SizedBox(width: context.dp(8)),
+                                                _QuickActionSquareButton(
+                                                  tooltip: 'Message',
+                                                  icon: huge
+                                                      .HugeIcons
+                                                      .strokeRoundedChat01,
+                                                  isDark: isDark,
+                                                  onPressed: () => _openChat(
+                                                    name: effectiveName,
+                                                    profilePic: displayPic,
+                                                    isOnline: isOnline,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+
+                                    SizedBox(height: context.dp(14)),
+
+                                    // Info & Actions Grouped Card
+                                    _ProfileGroupedCard(
+                                      isDark: isDark,
+                                      children: [
+                                        _ProfileInfoTile(
+                                          isDark: isDark,
+                                          icon: huge
+                                              .HugeIcons
+                                              .strokeRoundedUserGroup,
+                                          title: isFriend
+                                              ? 'Connected Friend'
+                                              : (isRequested
+                                                    ? 'Friend Request Pending'
+                                                    : 'Connections'),
+                                          subtitle: targetContactsCount == 1
+                                              ? '1 friend on Cuqter'
+                                              : '$targetContactsCount friends on Cuqter',
+                                          trailingBadge: isFriend
+                                              ? 'Friend'
+                                              : null,
+                                        ),
+                                        Divider(
+                                          height: 1,
+                                          indent: context.dp(58),
+                                          color: dividerColor,
+                                        ),
+                                        if (isFriend) ...[
+                                          _ProfileInfoTile(
+                                            isDark: isDark,
+                                            icon: huge
+                                                .HugeIcons
+                                                .strokeRoundedStar,
+                                            title: isFavorite
+                                                ? 'Favorited Contact'
+                                                : 'Add to Favorites',
+                                            subtitle: isFavorite
+                                                ? 'Pinned for quicker access'
+                                                : 'Keep this friend easy to reach',
+                                            trailingBadge: isFavorite
+                                                ? 'Saved'
+                                                : null,
+                                            onTap: () => _toggleFavorite(
+                                              isFavorite: isFavorite,
+                                              displayName: effectiveName,
+                                            ),
+                                          ),
+                                          Divider(
+                                            height: 1,
+                                            indent: context.dp(58),
+                                            color: dividerColor,
+                                          ),
+                                        ],
+                                        _ProfileInfoTile(
+                                          isDark: isDark,
+                                          icon: huge
+                                              .HugeIcons
+                                              .strokeRoundedLink01,
+                                          title: 'Copy Profile Link',
+                                          subtitle: 'cuqter.com/$profileSlug',
+                                          onTap: () => _copyToClipboard(
+                                            profileUrl,
+                                            'profile link',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+
+                                    SizedBox(height: context.dp(14)),
+
+                                    // Safety Actions Card
+                                    _ProfileGroupedCard(
+                                      isDark: isDark,
+                                      children: [
+                                        if (isFriend) ...[
+                                          _ProfileInfoTile(
+                                            isDark: isDark,
+                                            icon: huge
+                                                .HugeIcons
+                                                .strokeRoundedUserRemove01,
+                                            title: 'Remove Friend',
+                                            subtitle:
+                                                'Remove from your friends list',
+                                            onTap: () =>
+                                                _confirmAndRemoveFriend(
+                                                  context,
+                                                  effectiveName,
+                                                ),
+                                          ),
+                                          Divider(
+                                            height: 1,
+                                            indent: context.dp(58),
+                                            color: dividerColor,
+                                          ),
+                                        ],
+                                        _ProfileInfoTile(
+                                          isDark: isDark,
+                                          icon: huge
+                                              .HugeIcons
+                                              .strokeRoundedUserBlock01,
+                                          title: 'Block $effectiveName',
+                                          subtitle:
+                                              'Stop messages, calls & profile access',
+                                          isDestructive: true,
+                                          onTap: () => _confirmAndBlockUser(
+                                            context,
+                                            effectiveName,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  Transform.translate(
-                    offset: Offset(_moveRight.value, 0),
-                    child: const Icon(
-                      Icons.favorite,
-                      color: Colors.redAccent,
-                      size: 40,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+                );
+              },
+            );
+          },
         );
       },
     );
   }
 }
 
-class AnimatedThreeDotsMenu extends StatefulWidget {
-  final ColorScheme colorScheme;
-  final VoidCallback? onRemove;
-  final VoidCallback? onBlock;
-  final VoidCallback? onFavorite;
+class _ProfileHeaderButton extends StatelessWidget {
+  final String tooltip;
+  final dynamic icon;
+  final VoidCallback onPressed;
 
-  const AnimatedThreeDotsMenu({
-    super.key,
-    required this.colorScheme,
-    this.onRemove,
-    this.onBlock,
-    this.onFavorite,
+  const _ProfileHeaderButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
   });
 
   @override
-  State<AnimatedThreeDotsMenu> createState() => _AnimatedThreeDotsMenuState();
-}
-
-class _AnimatedThreeDotsMenuState extends State<AnimatedThreeDotsMenu>
-    with SingleTickerProviderStateMixin {
-  final LayerLink _layerLink = LayerLink();
-  OverlayEntry? _overlayEntry;
-  bool _isOpen = false;
-  late AnimationController _animationController;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _fadeAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _animationController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    _scaleAnimation = CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOutBack,
-    );
-    _fadeAnimation = CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeIn,
-    );
-  }
-
-  @override
-  void dispose() {
-    _animationController.dispose();
-    if (_isOpen) {
-      _overlayEntry?.remove();
-    }
-    super.dispose();
-  }
-
-  void _toggleMenu() {
-    if (_isOpen) {
-      _closeMenu();
-    } else {
-      _showMenu();
-    }
-  }
-
-  void _showMenu() {
-    _overlayEntry = _createOverlayEntry();
-    Overlay.of(context).insert(_overlayEntry!);
-    _animationController.forward();
-    setState(() {
-      _isOpen = true;
-    });
-  }
-
-  void _closeMenu() {
-    _animationController.reverse().then((_) {
-      if (_isOpen && mounted) {
-        _overlayEntry?.remove();
-        _overlayEntry = null;
-        setState(() {
-          _isOpen = false;
-        });
-      }
-    });
-  }
-
-  OverlayEntry _createOverlayEntry() {
-    return OverlayEntry(
-      builder: (context) => Stack(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: _closeMenu,
-            child: Container(color: Colors.transparent),
-          ),
-          Positioned(
-            width: 160,
-            child: CompositedTransformFollower(
-              link: _layerLink,
-              showWhenUnlinked: false,
-              offset: const Offset(-112, -165),
-              child: Material(
-                color: Colors.transparent,
-                child: ScaleTransition(
-                  scale: _scaleAnimation,
-                  alignment: Alignment.bottomRight,
-                  child: FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: widget.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.15),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                        border: Border.all(
-                          color: widget.colorScheme.outline.withValues(
-                            alpha: 0.1,
-                          ),
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildMenuItem(
-                            Icons.person_remove_rounded,
-                            'Remove',
-                            () {
-                              _closeMenu();
-                              if (widget.onRemove != null) widget.onRemove!();
-                            },
-                          ),
-                          Divider(
-                            height: 1,
-                            color: widget.colorScheme.onSurface.withValues(
-                              alpha: 0.1,
-                            ),
-                          ),
-                          _buildMenuItem(Icons.block_rounded, 'Block', () {
-                            _closeMenu();
-                            if (widget.onBlock != null) widget.onBlock!();
-                          }),
-                          Divider(
-                            height: 1,
-                            color: widget.colorScheme.onSurface.withValues(
-                              alpha: 0.1,
-                            ),
-                          ),
-                          _buildMenuItem(
-                            Icons.favorite_border_rounded,
-                            'Favorite',
-                            () {
-                              _closeMenu();
-                              if (widget.onFavorite != null) {
-                                widget.onFavorite!();
-                              }
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: AppColors.surfaceCard(isDark),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(context.dp(12)),
+        side: BorderSide(color: AppColors.dividerColor(isDark)),
       ),
-    );
-  }
-
-  Widget _buildMenuItem(IconData icon, String text, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: widget.colorScheme.onSurface),
-            const SizedBox(width: 12),
-            Text(
-              text,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: widget.colorScheme.onSurface,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(context.dp(12)),
+        onTap: onPressed,
+        child: Tooltip(
+          message: tooltip,
+          child: SizedBox(
+            width: context.dp(38),
+            height: context.dp(38),
+            child: Center(
+              child: huge.HugeIcon(
+                icon: icon,
+                color: AppColors.textMain(isDark),
+                size: context.dp(18),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _ProfileOverflowButton extends StatelessWidget {
+  final bool isDark;
+  final bool isFriend;
+  final bool isFavorite;
+  final bool hasUsername;
+  final VoidCallback onCopyUsername;
+  final VoidCallback onCopyLink;
+  final VoidCallback onToggleFavorite;
+  final VoidCallback onRemoveFriend;
+  final VoidCallback onBlock;
+
+  const _ProfileOverflowButton({
+    required this.isDark,
+    required this.isFriend,
+    required this.isFavorite,
+    required this.hasUsername,
+    required this.onCopyUsername,
+    required this.onCopyLink,
+    required this.onToggleFavorite,
+    required this.onRemoveFriend,
+    required this.onBlock,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return CompositedTransformTarget(
-      link: _layerLink,
-      child: Container(
-        decoration: BoxDecoration(
-          color: widget.colorScheme.secondaryContainer,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: widget.colorScheme.primary.withValues(alpha: 0.2),
-              blurRadius: 6,
-              offset: const Offset(0, 3),
+    final textMain = AppColors.textMain(isDark);
+
+    return PopupMenuButton<String>(
+      tooltip: 'More options',
+      color: AppColors.modalSurface(isDark),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: AppColors.modalBorder(isDark)),
+      ),
+      onSelected: (value) {
+        switch (value) {
+          case 'copy_username':
+            onCopyUsername();
+            break;
+          case 'copy_link':
+            onCopyLink();
+            break;
+          case 'favorite':
+            onToggleFavorite();
+            break;
+          case 'remove':
+            onRemoveFriend();
+            break;
+          case 'block':
+            onBlock();
+            break;
+        }
+      },
+      itemBuilder: (context) => [
+        if (hasUsername)
+          PopupMenuItem(
+            value: 'copy_username',
+            child: Row(
+              children: [
+                huge.HugeIcon(
+                  icon: huge.HugeIcons.strokeRoundedCopy01,
+                  color: textMain,
+                  size: 18,
+                ),
+                const SizedBox(width: 12),
+                Text('Copy username', style: TextStyle(color: textMain)),
+              ],
             ),
-          ],
-        ),
-        child: IconButton(
-          icon: Icon(
-            Icons.more_horiz,
-            color: widget.colorScheme.onSecondaryContainer,
           ),
-          onPressed: _toggleMenu,
+        PopupMenuItem(
+          value: 'copy_link',
+          child: Row(
+            children: [
+              huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedLink01,
+                color: textMain,
+                size: 18,
+              ),
+              const SizedBox(width: 12),
+              Text('Copy profile link', style: TextStyle(color: textMain)),
+            ],
+          ),
+        ),
+        if (isFriend) ...[
+          PopupMenuItem(
+            value: 'favorite',
+            child: Row(
+              children: [
+                huge.HugeIcon(
+                  icon: huge.HugeIcons.strokeRoundedStar,
+                  color: textMain,
+                  size: 18,
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  isFavorite ? 'Remove favorite' : 'Add to favorites',
+                  style: TextStyle(color: textMain),
+                ),
+              ],
+            ),
+          ),
+          PopupMenuItem(
+            value: 'remove',
+            child: Row(
+              children: [
+                huge.HugeIcon(
+                  icon: huge.HugeIcons.strokeRoundedUserRemove01,
+                  color: textMain,
+                  size: 18,
+                ),
+                const SizedBox(width: 12),
+                Text('Remove friend', style: TextStyle(color: textMain)),
+              ],
+            ),
+          ),
+        ],
+        const PopupMenuDivider(height: 1),
+        const PopupMenuItem(
+          value: 'block',
+          child: Row(
+            children: [
+              huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedUserBlock01,
+                color: AppColors.errorFailed,
+                size: 18,
+              ),
+              SizedBox(width: 12),
+              Text(
+                'Block user',
+                style: TextStyle(
+                  color: AppColors.errorFailed,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+      child: Container(
+        width: context.dp(38),
+        height: context.dp(38),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceCard(isDark),
+          borderRadius: BorderRadius.circular(context.dp(12)),
+          border: Border.all(color: AppColors.dividerColor(isDark)),
+        ),
+        child: Center(
+          child: huge.HugeIcon(
+            icon: huge.HugeIcons.strokeRoundedMoreVertical,
+            color: textMain,
+            size: context.dp(18),
+          ),
         ),
       ),
     );
+  }
+}
+
+class _QuickActionSquareButton extends StatelessWidget {
+  final String tooltip;
+  final dynamic icon;
+  final bool isDark;
+  final bool isActive;
+  final VoidCallback onPressed;
+
+  const _QuickActionSquareButton({
+    required this.tooltip,
+    required this.icon,
+    required this.isDark,
+    this.isActive = false,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = isActive
+        ? AppColors.textMain(isDark)
+        : AppColors.elevatedSurface(isDark);
+    final fg = isActive
+        ? (isDark ? AppColors.darkBackground : AppColors.lightBackground)
+        : AppColors.textMain(isDark);
+
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(13)),
+          side: BorderSide(
+            color: isActive ? bg : AppColors.dividerColor(isDark),
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(context.dp(13)),
+          onTap: onPressed,
+          child: SizedBox(
+            width: context.dp(42),
+            height: context.dp(42),
+            child: Center(
+              child: huge.HugeIcon(
+                icon: icon,
+                color: fg,
+                size: context.dp(18),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  final bool isDark;
+  final String label;
+  final Color? leadingDotColor;
+  final dynamic leadingIcon;
+  final dynamic trailingIcon;
+  final VoidCallback? onTap;
+
+  const _StatusPill({
+    required this.isDark,
+    required this.label,
+    this.leadingDotColor,
+    this.leadingIcon,
+    this.trailingIcon,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textMuted = AppColors.textMuted(isDark);
+    final textMain = AppColors.textMain(isDark);
+    final pill = Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: context.dp(10),
+        vertical: context.dp(4.5),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.elevatedSurface(isDark),
+        borderRadius: BorderRadius.circular(context.dp(20)),
+        border: Border.all(color: AppColors.dividerColor(isDark)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leadingDotColor != null) ...[
+            Container(
+              width: context.dp(7),
+              height: context.dp(7),
+              decoration: BoxDecoration(
+                color: leadingDotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            SizedBox(width: context.dp(5)),
+          ],
+          if (leadingIcon != null) ...[
+            huge.HugeIcon(
+              icon: leadingIcon,
+              color: textMain,
+              size: context.dp(12),
+            ),
+            SizedBox(width: context.dp(4)),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: context.sp(11.5),
+                fontWeight: FontWeight.w600,
+                color: leadingDotColor != null || leadingIcon != null
+                    ? textMain
+                    : textMuted,
+              ),
+            ),
+          ),
+          if (trailingIcon != null) ...[
+            SizedBox(width: context.dp(5)),
+            huge.HugeIcon(
+              icon: trailingIcon,
+              color: textMuted,
+              size: context.dp(12),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (onTap == null) return pill;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(context.dp(20)),
+      child: pill,
+    );
+  }
+}
+
+class _ProfileGroupedCard extends StatelessWidget {
+  final bool isDark;
+  final List<Widget> children;
+
+  const _ProfileGroupedCard({
+    required this.isDark,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard(isDark),
+        borderRadius: BorderRadius.circular(context.dp(18)),
+        border: Border.all(color: AppColors.dividerColor(isDark)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: children),
+    );
+  }
+}
+
+class _ProfileInfoTile extends StatelessWidget {
+  final bool isDark;
+  final dynamic icon;
+  final String title;
+  final String subtitle;
+  final String? trailingBadge;
+  final bool isDestructive;
+  final VoidCallback? onTap;
+
+  const _ProfileInfoTile({
+    required this.isDark,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailingBadge,
+    this.isDestructive = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textMain = isDestructive
+        ? AppColors.errorFailed
+        : AppColors.textMain(isDark);
+    final textMuted = AppColors.textMuted(isDark);
+    final iconBg = isDestructive
+        ? AppColors.errorFailed.withValues(alpha: 0.12)
+        : AppColors.elevatedSurface(isDark);
+
+    final content = Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: context.dp(14),
+        vertical: context.dp(13),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: context.dp(34),
+            height: context.dp(34),
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(context.dp(10)),
+            ),
+            child: Center(
+              child: huge.HugeIcon(
+                icon: icon,
+                color: textMain,
+                size: context.dp(17),
+              ),
+            ),
+          ),
+          SizedBox(width: context.dp(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: context.sp(14),
+                    fontWeight: FontWeight.w600,
+                    color: textMain,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: context.sp(12),
+                    color: textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (trailingBadge != null) ...[
+            SizedBox(width: context.dp(8)),
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(9),
+                vertical: context.dp(3),
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.elevatedSurface(isDark),
+                borderRadius: BorderRadius.circular(context.dp(12)),
+                border: Border.all(color: AppColors.dividerColor(isDark)),
+              ),
+              child: Text(
+                trailingBadge!,
+                style: TextStyle(
+                  fontSize: context.sp(11),
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textMain(isDark),
+                ),
+              ),
+            ),
+          ] else if (onTap != null) ...[
+            SizedBox(width: context.dp(6)),
+            huge.HugeIcon(
+              icon: huge.HugeIcons.strokeRoundedArrowRight01,
+              color: textMuted,
+              size: context.dp(16),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (onTap == null) return content;
+    return InkWell(onTap: onTap, child: content);
   }
 }
