@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Screen/profile/userprofile.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
@@ -63,24 +64,50 @@ class _SearchScreenState extends State<SearchScreen> {
                 children: [
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.arrow_back, color: colorScheme.onSurface),
+                    icon: huge.HugeIcon(
+                      icon: huge.HugeIcons.strokeRoundedArrowLeft01,
+                      color: colorScheme.onSurface,
+                      size: context.dp(22),
+                      strokeWidth: 1.9,
+                    ),
                     onPressed: () => Navigator.pop(context),
                   ),
                   Expanded(
                     child: TextField(
                       controller: _searchController,
                       autofocus: true,
-                      style: TextStyle(fontSize: context.sp(14.5)),
+                      textAlignVertical: TextAlignVertical.center,
+                      style: TextStyle(fontSize: context.sp(14.5), height: 1.2),
                       decoration: InputDecoration(
                         isDense: true,
                         hintText: 'Search...',
-                        hintStyle: TextStyle(fontSize: context.sp(14)),
+                        hintStyle: TextStyle(
+                          fontSize: context.sp(14),
+                          height: 1.2,
+                        ),
+                        prefixIcon: Padding(
+                          padding: EdgeInsets.only(
+                            left: context.dp(14),
+                            right: context.dp(10),
+                          ),
+                          child: huge.HugeIcon(
+                            icon: huge.HugeIcons.strokeRoundedSearch01,
+                            size: context.dp(18),
+                            color: colorScheme.onSurface.withValues(alpha: 0.6),
+                            strokeWidth: 1.9,
+                          ),
+                        ),
+                        prefixIconConstraints: const BoxConstraints(
+                          minWidth: 0,
+                          minHeight: 0,
+                        ),
                         filled: true,
                         fillColor: colorScheme.surfaceContainerHighest
                             .withValues(alpha: 0.3),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: context.dp(14),
-                          vertical: context.dp(9),
+                        contentPadding: EdgeInsets.only(
+                          right: context.dp(12),
+                          top: context.dp(10),
+                          bottom: context.dp(10),
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(context.dp(20)),
@@ -88,7 +115,14 @@ class _SearchScreenState extends State<SearchScreen> {
                         ),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
-                                icon: const Icon(Icons.close, size: 20),
+                                icon: huge.HugeIcon(
+                                  icon: huge.HugeIcons.strokeRoundedCancel01,
+                                  size: context.dp(18),
+                                  color: colorScheme.onSurface.withValues(
+                                    alpha: 0.7,
+                                  ),
+                                  strokeWidth: 1.9,
+                                ),
                                 onPressed: () {
                                   _searchController.clear();
                                   setState(() {

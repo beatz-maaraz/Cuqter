@@ -40,6 +40,12 @@ class EmptyChatListState extends StatefulWidget {
   /// beneath the "Start Chat" button (used on the Groups tab).
   final VoidCallback? onCreateGroup;
 
+  /// Optional subtle status text displayed below the avatars (e.g., on Unread).
+  final String? subtitleText;
+
+  /// Whether to show the horizontal layered row of circular avatars.
+  final bool showAvatarRow;
+
   const EmptyChatListState({
     super.key,
     required this.onStartChat,
@@ -47,6 +53,8 @@ class EmptyChatListState extends StatefulWidget {
     this.mood = MascotMood.waving,
     this.showStartChatButton = true,
     this.onCreateGroup,
+    this.subtitleText,
+    this.showAvatarRow = true,
   });
 
   @override
@@ -244,10 +252,40 @@ class _EmptyChatListStateState extends State<EmptyChatListState>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _LayeredAvatarRow(
-                        avatarUrls: widget.avatarUrls,
-                        isDark: isDark,
-                      ),
+                      if (widget.showAvatarRow)
+                        _LayeredAvatarRow(
+                          avatarUrls: widget.avatarUrls,
+                          isDark: isDark,
+                        ),
+                      if (widget.subtitleText != null) ...[
+                        if (widget.showAvatarRow) const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceCard(isDark),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: AppColors.dividerColor(isDark),
+                              width: 1.0,
+                            ),
+                          ),
+                          child: Text(
+                            widget.subtitleText!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textMuted(isDark),
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ),
+                      ],
                       if (widget.showStartChatButton) ...[
                         const SizedBox(height: 22),
                         FilledButton.icon(

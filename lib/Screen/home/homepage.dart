@@ -797,6 +797,7 @@ class _HomepageState extends State<Homepage>
                 ),
                 child: TextField(
                   readOnly: true,
+                  textAlignVertical: TextAlignVertical.center,
                   onTap: () {
                     Navigator.push(
                       context,
@@ -832,19 +833,32 @@ class _HomepageState extends State<Homepage>
                     hintStyle: TextStyle(
                       color: AppColors.textMuted(isDark),
                       fontSize: context.sp(14),
+                      height: 1.2,
                     ),
-                    prefixIcon: Icon(
-                      Icons.search,
-                      size: context.dp(20),
-                      color: AppColors.textMuted(isDark),
+                    prefixIcon: Padding(
+                      padding: EdgeInsets.only(
+                        left: context.dp(14),
+                        right: context.dp(10),
+                      ),
+                      child: huge.HugeIcon(
+                        icon: huge.HugeIcons.strokeRoundedSearch01,
+                        size: context.dp(18),
+                        color: AppColors.textMuted(isDark),
+                        strokeWidth: 1.9,
+                      ),
+                    ),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 0,
+                      minHeight: 0,
                     ),
                     filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: context.dp(14),
-                      vertical: context.dp(9),
+                    contentPadding: EdgeInsets.only(
+                      right: context.dp(14),
+                      top: context.dp(10),
+                      bottom: context.dp(10),
                     ),
                   ),
                 ),
@@ -880,6 +894,7 @@ class _HomepageState extends State<Homepage>
                   });
                 }
               },
+              onAddFilter: () {},
             ),
 
             SizedBox(height: context.dp(8)),
@@ -908,8 +923,16 @@ class _HomepageState extends State<Homepage>
                   return StreamBuilder<QuerySnapshot>(
                     stream: _usersStream,
                     builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
+                      if (snapshot.connectionState == ConnectionState.waiting &&
+                          !snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
+                      }
+                      if (snapshot.hasError && !snapshot.hasData) {
+                        return EmptyChatListState(
+                          mood: MascotMood.waving,
+                          showStartChatButton: true,
+                          onStartChat: _openContactList,
+                        );
                       }
 
                       final allUserDocs = snapshot.data?.docs ?? [];
@@ -940,16 +963,21 @@ class _HomepageState extends State<Homepage>
                             _lastMessageSubscriptions[chatId] = _messageService
                                 .getLastMessage(chatId)
                                 .listen((message) {
-                                  _lastMessages[chatId] = message;
-                                  _scheduleUpdate();
+                                  if (_lastMessages[chatId]?.id !=
+                                      message?.id) {
+                                    _lastMessages[chatId] = message;
+                                    _scheduleUpdate();
+                                  }
                                 });
                           }
                           if (!_unreadCountSubscriptions.containsKey(chatId)) {
                             _unreadCountSubscriptions[chatId] = _messageService
                                 .getUnreadMessageCountStream(chatId, currentUid)
                                 .listen((unreadCount) {
-                                  _unreadCounts[chatId] = unreadCount;
-                                  _scheduleUpdate();
+                                  if (_unreadCounts[chatId] != unreadCount) {
+                                    _unreadCounts[chatId] = unreadCount;
+                                    _scheduleUpdate();
+                                  }
                                 });
                           }
                         }
@@ -1005,23 +1033,37 @@ class _HomepageState extends State<Homepage>
                           ChatFilter.groups => MascotMood.lively,
                           ChatFilter.all => MascotMood.waving,
                         };
-                        return EmptyChatListState(
-                          mood: mood,
-                          showStartChatButton:
-                              _selectedFilter == ChatFilter.all,
-                          onCreateGroup: _selectedFilter == ChatFilter.groups
-                              ? () => showCustomSnackBar(
-                                  context,
-                                  'Create Group is coming soon!',
-                                  type: SnackBarType.info,
-                                  duration: const Duration(seconds: 2),
-                                )
-                              : null,
-                          onStartChat: _openContactList,
-                          avatarUrls: _extractPreviewAvatarUrls(
-                            allUserDocs,
-                            myContacts,
-                            currentUid,
+                        return AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          child: RepaintBoundary(
+                            key: ValueKey('empty_${_selectedFilter.name}'),
+                            child: EmptyChatListState(
+                              mood: mood,
+                              showAvatarRow:
+                                  _selectedFilter != ChatFilter.unread,
+                              showStartChatButton:
+                                  _selectedFilter == ChatFilter.all,
+                              subtitleText: _selectedFilter == ChatFilter.unread
+                                  ? 'No unread chats'
+                                  : null,
+                              onCreateGroup:
+                                  _selectedFilter == ChatFilter.groups
+                                  ? () => showCustomSnackBar(
+                                      context,
+                                      'Create Group is coming soon!',
+                                      type: SnackBarType.info,
+                                      duration: const Duration(seconds: 2),
+                                    )
+                                  : null,
+                              onStartChat: _openContactList,
+                              avatarUrls: _extractPreviewAvatarUrls(
+                                allUserDocs,
+                                myContacts,
+                                currentUid,
+                              ),
+                            ),
                           ),
                         );
                       }
