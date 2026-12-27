@@ -38,6 +38,7 @@ import 'package:cuqter/services/web_lifecycle.dart';
 import 'package:cuqter/services/notification_service.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cuqter/Screen/chat/dropped_files_preview_dialog.dart';
+import 'package:cuqter/widgets/robot_boy_empty_chat_state.dart';
 
 class ChatScreen extends StatefulWidget {
   final String receiverId;
@@ -75,6 +76,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final FocusNode _focusNode = FocusNode();
   bool _alwaysShowSend = false;
   bool _hasText = false;
+  bool _isChatEmpty = true;
+  bool _isSendingFirstMessage = false;
   double _fontSize = 17.0;
   bool _isAttachmentMenuOpen = false;
   bool _isUploading = false;
@@ -162,32 +165,47 @@ class _ChatScreenState extends State<ChatScreen> {
   void sendMessage() async {
     final text = _messageController.text.trim();
     if (text.isNotEmpty) {
+      final wasEmpty = _isChatEmpty;
+      if (wasEmpty && mounted) {
+        setState(() {
+          _isSendingFirstMessage = true;
+        });
+      }
       _messageController.clear(); // Clear immediately for better UX
 
       String chatId = getChatId(_auth.currentUser!.uid, widget.receiverId);
       final replyParams = _getReplyParams();
       _clearReply();
 
-      // Use MessageService to send message with isRead field
-      await _messageService.sendMessage(
-        chatId: chatId,
-        senderId: _auth.currentUser!.uid,
-        receiverId: widget.receiverId,
-        text: text,
-        replyToId: replyParams['replyToId'],
-        replyToText: replyParams['replyToText'],
-        replyToSenderId: replyParams['replyToSenderId'],
-        replyToType: replyParams['replyToType'],
-      );
+      try {
+        // Use MessageService to send message with isRead field
+        await _messageService.sendMessage(
+          chatId: chatId,
+          senderId: _auth.currentUser!.uid,
+          receiverId: widget.receiverId,
+          text: text,
+          replyToId: replyParams['replyToId'],
+          replyToText: replyParams['replyToText'],
+          replyToSenderId: replyParams['replyToSenderId'],
+          replyToType: replyParams['replyToType'],
+        );
 
-      // Update contacts
-      await _firestore.collection('users').doc(_auth.currentUser!.uid).set({
-        'contacts': FieldValue.arrayUnion([widget.receiverId]),
-      }, SetOptions(merge: true));
+        // Update contacts
+        await _firestore.collection('users').doc(_auth.currentUser!.uid).set({
+          'contacts': FieldValue.arrayUnion([widget.receiverId]),
+        }, SetOptions(merge: true));
 
-      await _firestore.collection('users').doc(widget.receiverId).set({
-        'contacts': FieldValue.arrayUnion([_auth.currentUser!.uid]),
-      }, SetOptions(merge: true));
+        await _firestore.collection('users').doc(widget.receiverId).set({
+          'contacts': FieldValue.arrayUnion([_auth.currentUser!.uid]),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        if (wasEmpty && mounted && _isChatEmpty) {
+          setState(() {
+            _isSendingFirstMessage = false;
+          });
+        }
+        rethrow;
+      }
     }
   }
 
@@ -2264,26 +2282,55 @@ class _ChatScreenState extends State<ChatScreen> {
                       child: StreamBuilder<QuerySnapshot>(
                         stream: _messageStream,
                         builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return const Center(
-                              child: CircularProgressIndicator(),
-                            );
-                          }
-
-                          if (!snapshot.hasData ||
-                              snapshot.data!.docs.isEmpty) {
-                            return Center(
-                              child: Text(
-                                'No messages yet.',
-                                style: TextStyle(
-                                  color: colorScheme.onSurface.withValues(
-                                    alpha: 0.5,
+                          return AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 350),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) =>
+                                FadeTransition(
+                                  opacity: animation,
+                                  child: ScaleTransition(
+                                    scale: Tween<double>(
+                                      begin: 0.96,
+                                      end: 1.0,
+                                    ).animate(animation),
+                                    child: child,
                                   ),
                                 ),
+                            child: Builder(
+                              key: ValueKey(
+                                snapshot.connectionState ==
+                                        ConnectionState.waiting
+                                    ? 'loading'
+                                    : (!snapshot.hasData ||
+                                              snapshot.data!.docs.isEmpty
+                                          ? 'empty'
+                                          : 'messages'),
                               ),
-                            );
-                          }
+                              builder: (context) {
+                                if (snapshot.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return const Center(
+                                    child: CircularProgressIndicator(),
+                                  );
+                                }
+
+                                final isEmpty =
+                                    !snapshot.hasData ||
+                                    snapshot.data!.docs.isEmpty;
+                                _isChatEmpty = isEmpty;
+                                if (!isEmpty) {
+                                  _isSendingFirstMessage = false;
+                                }
+
+                                if (isEmpty) {
+                                  return RobotBoyEmptyChatState(
+                                    isTyping: _hasText,
+                                    isSending: _isSendingFirstMessage,
+                                    onPromptTap: () =>
+                                        _focusNode.requestFocus(),
+                                  );
+                                }
 
                           var allMessages = snapshot.data!.docs;
                           // Apply search filter
@@ -2816,6 +2863,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                 ),
                               );
                             },
+                          );
+                              },
+                            ),
                           );
                         },
                       ),
