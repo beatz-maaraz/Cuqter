@@ -303,10 +303,16 @@ class _HomepageState extends State<Homepage>
     final String currentUserId = _auth.currentUser!.uid;
     final String chatId = getChatId(currentUserId, otherUserId);
 
-    // 1. Remove from contacts list on Firestore
+    // 1. Hide chat thread from the home screen list only (and unpin if pinned).
+    //    Keep the contact in `contacts` so it remains accessible in Friends.
     await _firestore.collection('users').doc(currentUserId).update({
-      'contacts': FieldValue.arrayRemove([otherUserId]),
+      'hiddenChats': FieldValue.arrayUnion([otherUserId]),
+      'pinnedChats': FieldValue.arrayRemove([otherUserId]),
     });
+
+    // Clear cached preview/unread state for the removed thread.
+    _lastMessages.remove(chatId);
+    _unreadCounts.remove(chatId);
 
     // 2. Delete messages subcollection
     final messagesSnapshot = await _firestore
@@ -352,7 +358,7 @@ class _HomepageState extends State<Homepage>
           constraints: Responsive.dialogConstraints(context, maxWidth: 380),
           child: SingleChildScrollView(
             child: Text(
-              'Are you sure you want to delete the selected ${_selectedUserIds.length} chat(s) and all their messages? This action cannot be undone.',
+              'Remove the selected ${_selectedUserIds.length} chat thread(s) and their messages from your home screen? Your contacts will remain in your Friends list.',
               style: TextStyle(
                 fontSize: context.sp(13.5),
                 color: AppColors.textMuted(isDark),
@@ -901,6 +907,7 @@ class _HomepageState extends State<Homepage>
                 builder: (context, userSnapshot) {
                   List<dynamic> myContacts = [];
                   List<dynamic> pinnedChats = [];
+                  List<dynamic> hiddenChats = [];
                   if (userSnapshot.hasData &&
                       userSnapshot.data?.exists == true) {
                     var myData =
@@ -909,6 +916,8 @@ class _HomepageState extends State<Homepage>
                       myContacts = myData['contacts'] as List<dynamic>? ?? [];
                       pinnedChats =
                           myData['pinnedChats'] as List<dynamic>? ?? [];
+                      hiddenChats =
+                          myData['hiddenChats'] as List<dynamic>? ?? [];
                     }
                   }
 
@@ -925,6 +934,8 @@ class _HomepageState extends State<Homepage>
                       if (_selectedFilter == ChatFilter.calls) {
                         return _buildFilteredCallList(
                           allUserDocs,
+                          myContacts,
+                          currentUid,
                           colorScheme,
                           isDark,
                         );
@@ -941,7 +952,8 @@ class _HomepageState extends State<Homepage>
                               .toLowerCase();
                           return username.contains(searchQuery);
                         }
-                        return myContacts.contains(doc.id);
+                        return myContacts.contains(doc.id) &&
+                            !hiddenChats.contains(doc.id);
                       }).toList();
 
                       // Setup subscriptions for last messages and unread counts
@@ -1018,7 +1030,11 @@ class _HomepageState extends State<Homepage>
                       if (users.isEmpty) {
                         return EmptyChatListState(
                           onStartChat: _openContactList,
-                          message: _selectedFilter.emptyStateMessage,
+                          avatarUrls: _extractPreviewAvatarUrls(
+                            allUserDocs,
+                            myContacts,
+                            currentUid,
+                          ),
                         );
                       }
 
@@ -1592,8 +1608,28 @@ class _HomepageState extends State<Homepage>
     );
   }
 
+  List<String> _extractPreviewAvatarUrls(
+    List<QueryDocumentSnapshot> allUserDocs,
+    List<dynamic> myContacts,
+    String? currentUid,
+  ) {
+    final urls = <String>[];
+    for (final doc in allUserDocs) {
+      if (doc.id == currentUid || !myContacts.contains(doc.id)) continue;
+      final data = doc.data() as Map<String, dynamic>?;
+      final pic = data?['profilepic']?.toString().trim() ?? '';
+      if (pic.isNotEmpty) {
+        urls.add(pic);
+        if (urls.length >= 5) break;
+      }
+    }
+    return urls;
+  }
+
   Widget _buildFilteredCallList(
     List<QueryDocumentSnapshot> allUserDocs,
+    List<dynamic> myContacts,
+    String? currentUid,
     ColorScheme colorScheme,
     bool isDark,
   ) {
@@ -1615,7 +1651,11 @@ class _HomepageState extends State<Homepage>
         if (docs.isEmpty) {
           return EmptyChatListState(
             onStartChat: _openContactList,
-            message: ChatFilter.calls.emptyStateMessage,
+            avatarUrls: _extractPreviewAvatarUrls(
+              allUserDocs,
+              myContacts,
+              currentUid,
+            ),
           );
         }
 

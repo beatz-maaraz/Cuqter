@@ -13,8 +13,15 @@ Widget _wrapWithTheme({
       brightness: brightness,
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.interactiveFocus,
+        seedColor: AppColors.primaryBrand,
         brightness: brightness,
+      ).copyWith(
+        primary: brightness == Brightness.dark
+            ? AppColors.accentMonochromeDark
+            : AppColors.accentMonochromeLight,
+        onPrimary: brightness == Brightness.dark
+            ? AppColors.darkBackground
+            : AppColors.lightBackground,
       ),
     ),
     home: MediaQuery(
@@ -27,7 +34,7 @@ Widget _wrapWithTheme({
 void main() {
   group('EmptyChatListState Widget Tests', () {
     testWidgets(
-      'renders animated mascot, heading, and Start Chat button in dark mode',
+      'orders mascot, layered avatars, and Start Chat vertically with no empty-state text',
       (WidgetTester tester) async {
         var tapped = 0;
 
@@ -42,18 +49,45 @@ void main() {
         await tester.pump(const Duration(milliseconds: 700));
         await tester.pump(const Duration(milliseconds: 2200));
 
+        final mascotFinder = find.bySemanticsLabel(
+          'Friendly waving chat mascot',
+        );
+        final avatarsFinder = find.bySemanticsLabel('User profile avatars');
+        final buttonFinder = find.text('Start Chat');
+
+        expect(mascotFinder, findsOneWidget);
+        expect(avatarsFinder, findsOneWidget);
+        expect(buttonFinder, findsOneWidget);
         expect(
           find.text('No messages yet — Start the conversation'),
-          findsOneWidget,
-        );
-        expect(find.text('Start Chat'), findsOneWidget);
-        expect(
-          find.bySemanticsLabel('Friendly waving chat mascot'),
-          findsOneWidget,
+          findsNothing,
         );
 
+        // Verify strict top-to-bottom order: mascot -> avatars -> Start Chat.
+        final mascotY = tester.getTopLeft(mascotFinder).dy;
+        final avatarsY = tester.getTopLeft(avatarsFinder).dy;
+        final buttonY = tester.getTopLeft(buttonFinder).dy;
+        expect(mascotY, lessThan(avatarsY));
+        expect(avatarsY, lessThan(buttonY));
+
+        // Verify the 5 circular avatars overlap slightly in a Stack.
+        final avatarStack = tester.widget<Stack>(
+          find.descendant(
+            of: avatarsFinder,
+            matching: find.byType(Stack),
+          ),
+        );
+        expect(avatarStack.children.length, equals(5));
+        final positions = avatarStack.children
+            .whereType<Positioned>()
+            .map((p) => p.left!)
+            .toList()
+          ..sort();
+        expect(positions.last, lessThan(170));
+        expect(positions[1] - positions[0], lessThan(36));
+
         // Tap the primary action button and verify callback invocation.
-        await tester.tap(find.text('Start Chat'));
+        await tester.tap(buttonFinder);
         await tester.pump();
         expect(tapped, equals(1));
       },
@@ -77,10 +111,14 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(
-          find.text('No messages yet — Start the conversation'),
+          find.bySemanticsLabel('User profile avatars'),
           findsOneWidget,
         );
         expect(find.text('Start Chat'), findsOneWidget);
+        expect(
+          find.text('No messages yet — Start the conversation'),
+          findsNothing,
+        );
       },
     );
 
@@ -98,7 +136,11 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('No messages yet — Start the conversation'),
+          find.bySemanticsLabel('Friendly waving chat mascot'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel('User profile avatars'),
           findsOneWidget,
         );
         expect(find.text('Start Chat'), findsOneWidget);

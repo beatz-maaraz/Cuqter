@@ -163,12 +163,15 @@ class MessageService {
           .collection('messages')
           .add(messageData);
 
-      // Ensure both users are in each other's contacts so they appear on the homepage
+      // Ensure both users are in each other's contacts and unhide the thread
+      // so it reappears on the homepage when a new message is sent.
       await _firestore.collection('users').doc(senderId).set({
         'contacts': FieldValue.arrayUnion([receiverId]),
+        'hiddenChats': FieldValue.arrayRemove([receiverId]),
       }, SetOptions(merge: true));
       await _firestore.collection('users').doc(receiverId).set({
         'contacts': FieldValue.arrayUnion([senderId]),
+        'hiddenChats': FieldValue.arrayRemove([senderId]),
       }, SetOptions(merge: true));
     } catch (e) {
       debugPrint('Error sending message: $e');

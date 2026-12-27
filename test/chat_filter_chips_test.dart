@@ -122,27 +122,27 @@ void main() {
     );
 
     testWidgets(
-      'displays filter-specific message in EmptyChatListState with mascot',
+      'renders EmptyChatListState with mascot, layered avatars, and Start Chat button',
       (WidgetTester tester) async {
-        for (final filter in ChatFilter.values) {
-          await tester.pumpWidget(
-            _wrapWithApp(
-              disableAnimations: true,
-              child: EmptyChatListState(
-                onStartChat: () {},
-                message: filter.emptyStateMessage,
-              ),
+        await tester.pumpWidget(
+          _wrapWithApp(
+            disableAnimations: true,
+            child: EmptyChatListState(
+              onStartChat: () {},
             ),
-          );
-          await tester.pumpAndSettle();
+          ),
+        );
+        await tester.pumpAndSettle();
 
-          expect(find.text(filter.emptyStateMessage), findsOneWidget);
-          expect(
-            find.bySemanticsLabel('Friendly waving chat mascot'),
-            findsOneWidget,
-          );
-          expect(find.text('Start Chat'), findsOneWidget);
-        }
+        expect(
+          find.bySemanticsLabel('Friendly waving chat mascot'),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel('User profile avatars'),
+          findsOneWidget,
+        );
+        expect(find.text('Start Chat'), findsOneWidget);
       },
     );
   });

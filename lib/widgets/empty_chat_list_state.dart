@@ -1,22 +1,26 @@
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:flutter/material.dart';
 
 /// Warm, engaging empty state displayed in the chat list when no conversations
-/// exist yet. Features a custom animated waving mascot, muted heading, and a
-/// primary action button to open the contact list.
+/// exist yet. Places the animated waving mascot at the top, followed by a
+/// horizontal layered row of overlapping circular user avatars, and the
+/// primary "Start Chat" button underneath.
 class EmptyChatListState extends StatefulWidget {
   /// Called when the user taps the "Start Chat" button.
   final VoidCallback onStartChat;
 
-  /// Optional heading message displayed beneath the mascot.
-  final String message;
+  /// Optional profile image URLs (or asset paths) displayed in the overlapping
+  /// circular avatar row beneath the mascot. Remaining slots fall back to
+  /// stylized placeholder user avatars so the layered row stays balanced.
+  final List<String> avatarUrls;
 
   const EmptyChatListState({
     super.key,
     required this.onStartChat,
-    this.message = 'No messages yet — Start the conversation',
+    this.avatarUrls = const [],
   });
 
   @override
@@ -116,8 +120,6 @@ class _EmptyChatListStateState extends State<EmptyChatListState>
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
 
-    final headingColor =
-        isDark ? AppColors.textSecondary : const Color(0xFF4B5563);
     final buttonBackground =
         isDark ? AppColors.accentHighlight : colorScheme.primary;
     final buttonForeground =
@@ -132,7 +134,7 @@ class _EmptyChatListStateState extends State<EmptyChatListState>
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Animated waving mascot
+              // Animated waving mascot at the top
               FadeTransition(
                 opacity: _mascotFade,
                 child: ScaleTransition(
@@ -163,9 +165,9 @@ class _EmptyChatListStateState extends State<EmptyChatListState>
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
-              // Muted heading + primary action button
+              // Layered overlapping avatar row + primary Start Chat button
               FadeTransition(
                 opacity: _contentFade,
                 child: SlideTransition(
@@ -173,16 +175,9 @@ class _EmptyChatListStateState extends State<EmptyChatListState>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        widget.message,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          height: 1.45,
-                          letterSpacing: -0.2,
-                          color: headingColor,
-                        ),
+                      _LayeredAvatarRow(
+                        avatarUrls: widget.avatarUrls,
+                        isDark: isDark,
                       ),
                       const SizedBox(height: 22),
                       FilledButton.icon(
@@ -216,6 +211,150 @@ class _EmptyChatListStateState extends State<EmptyChatListState>
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Horizontal, layered row of 5 slightly overlapping circular user avatars
+/// with the center avatar rendered prominently on top.
+class _LayeredAvatarRow extends StatelessWidget {
+  final List<String> avatarUrls;
+  final bool isDark;
+
+  const _LayeredAvatarRow({
+    required this.avatarUrls,
+    required this.isDark,
+  });
+
+  static const _slotSpecs = <({double left, double size})>[
+    (left: 0, size: 36),
+    (left: 30, size: 42),
+    (left: 61, size: 48),
+    (left: 98, size: 42),
+    (left: 134, size: 36),
+  ];
+
+  // Paint outer avatars first, then inner, then the center avatar on top.
+  static const _paintOrder = <int>[0, 4, 1, 3, 2];
+
+  ImageProvider? _resolveImage(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('http')) {
+      return ResizeImage(
+        CachedNetworkImageProvider(trimmed),
+        width: 128,
+        height: 128,
+      );
+    }
+    return AssetImage(trimmed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ringColor = AppColors.primaryBg(isDark);
+    final borderColor = AppColors.dividerColor(isDark);
+
+    const placeholderFillsDark = <Color>[
+      Color(0xFF1F1F23),
+      Color(0xFF2B2B31),
+      Color(0xFF3A3A42),
+      Color(0xFF2B2B31),
+      Color(0xFF1F1F23),
+    ];
+    const placeholderFillsLight = <Color>[
+      Color(0xFFE4E4E7),
+      Color(0xFFD4D4D8),
+      Color(0xFFC4C4CC),
+      Color(0xFFD4D4D8),
+      Color(0xFFE4E4E7),
+    ];
+    final placeholderFills =
+        isDark ? placeholderFillsDark : placeholderFillsLight;
+    final iconColor = isDark
+        ? AppColors.darkTextPrimary.withValues(alpha: 0.78)
+        : AppColors.lightTextPrimary.withValues(alpha: 0.68);
+
+    // Map provided avatar URLs center-outward so the frontmost avatars get
+    // real user photos first.
+    final urlBySlot = List<String>.filled(_slotSpecs.length, '');
+    const fillPriority = <int>[2, 1, 3, 0, 4];
+    for (var i = 0; i < avatarUrls.length && i < fillPriority.length; i++) {
+      urlBySlot[fillPriority[i]] = avatarUrls[i];
+    }
+
+    return Semantics(
+      label: 'User profile avatars',
+      image: true,
+      excludeSemantics: true,
+      child: SizedBox(
+        width: 170,
+        height: 54,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (final index in _paintOrder)
+              Positioned(
+                left: _slotSpecs[index].left,
+                top: (54 - _slotSpecs[index].size) / 2,
+                child: Container(
+                  width: _slotSpecs[index].size,
+                  height: _slotSpecs[index].size,
+                  padding: const EdgeInsets.all(2.5),
+                  decoration: BoxDecoration(
+                    color: ringColor,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: placeholderFills[index],
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: borderColor,
+                        width: index == 2 ? 1.2 : 0.9,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: _buildAvatarContent(
+                      url: urlBySlot[index],
+                      iconColor: iconColor,
+                      iconSize: _slotSpecs[index].size * 0.46,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAvatarContent({
+    required String url,
+    required Color iconColor,
+    required double iconSize,
+  }) {
+    final provider = _resolveImage(url);
+    if (provider == null) {
+      return Center(
+        child: Icon(
+          Icons.person_rounded,
+          size: iconSize,
+          color: iconColor,
+        ),
+      );
+    }
+
+    return Image(
+      image: provider,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => Center(
+        child: Icon(
+          Icons.person_rounded,
+          size: iconSize,
+          color: iconColor,
         ),
       ),
     );
@@ -275,9 +414,9 @@ class _WavingMascotPainter extends CustomPainter {
     final bodyTopColor =
         isDark ? AppColors.textPrimary : const Color(0xFFEAF4FB);
     final bodyBottomColor =
-        isDark ? AppColors.accentHighlight : const Color(0xFFBBDDF2);
+        isDark ? const Color(0xFFD4D4D8) : const Color(0xFFBBDDF2);
     final bodyOutlineColor = isDark
-        ? Colors.white.withValues(alpha: 0.22)
+        ? const Color(0xFFA1A1AA).withValues(alpha: 0.45)
         : accentColor.withValues(alpha: 0.35);
     final faceColor = isDark ? const Color(0xFF06294A) : AppColors.persistentBar;
     final blushColor = const Color(0xFFF497A9)
