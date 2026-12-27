@@ -86,6 +86,7 @@ class _ChatScreenState extends State<ChatScreen>
   String? _lastUnreadMarkedId;
   bool _showEmojiPicker = false;
   bool _emojiPickerMounted = false;
+  double _lastKeyboardHeight = 0.0;
   Config? _cachedEmojiConfig;
   String? _cachedEmojiConfigKey;
   late final FocusNode _focusNode;
@@ -3353,11 +3354,27 @@ class _ChatScreenState extends State<ChatScreen>
                             final double bottomInset = MediaQuery.paddingOf(
                               context,
                             ).bottom;
-                            final double pickerHeight = (context.hp(
-                              0.34,
-                            )).clamp(context.dp(248), context.dp(320));
+                            final double kbHeight = MediaQuery.viewInsetsOf(
+                              context,
+                            ).bottom;
+                            if (kbHeight >= 180.0) {
+                              _lastKeyboardHeight = kbHeight;
+                            }
+                            final double fallbackHeight = (context.hp(
+                              0.36,
+                            )).clamp(context.dp(260), context.dp(340));
                             final double totalHeight =
-                                pickerHeight + bottomInset;
+                                _lastKeyboardHeight >= 180.0
+                                ? _lastKeyboardHeight.clamp(
+                                    context.dp(240),
+                                    context.hp(0.50),
+                                  )
+                                : (fallbackHeight + bottomInset);
+                            final double pickerHeight =
+                                (totalHeight - bottomInset).clamp(
+                                  context.dp(220),
+                                  context.hp(0.50),
+                                );
                             final double emojiSize =
                                 context.dp(paneWidth < 360 ? 23.0 : 26.0) *
                                 (kIsWeb ? 1.0 : (Platform.isIOS ? 1.18 : 1.0));
