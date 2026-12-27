@@ -2608,29 +2608,58 @@ class _ChatScreenState extends State<ChatScreen>
                               StreamBuilder<QuerySnapshot>(
                                 stream: _messageStream,
                                 builder: (context, snapshot) {
-                                  if (snapshot.connectionState ==
-                                      ConnectionState.waiting) {
-                                    return const Center(
-                                      child: CircularProgressIndicator(),
-                                    );
-                                  }
+                                  return AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 350),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    transitionBuilder: (child, animation) =>
+                                        FadeTransition(
+                                          opacity: animation,
+                                          child: ScaleTransition(
+                                            scale: Tween<double>(
+                                              begin: 0.96,
+                                              end: 1.0,
+                                            ).animate(animation),
+                                            child: child,
+                                          ),
+                                        ),
+                                    child: Builder(
+                                      key: ValueKey(
+                                        snapshot.connectionState ==
+                                                ConnectionState.waiting
+                                            ? 'loading'
+                                            : (!snapshot.hasData ||
+                                                      snapshot
+                                                          .data!
+                                                          .docs
+                                                          .isEmpty
+                                                  ? 'empty'
+                                                  : 'messages'),
+                                      ),
+                                      builder: (context) {
+                                        if (snapshot.connectionState ==
+                                            ConnectionState.waiting) {
+                                          return const Center(
+                                            child: CircularProgressIndicator(),
+                                          );
+                                        }
 
-                                  final isEmpty =
-                                      !snapshot.hasData ||
-                                      snapshot.data!.docs.isEmpty;
-                                  _isChatEmpty = isEmpty;
-                                  if (!isEmpty) {
-                                    _isSendingFirstMessage = false;
-                                  }
+                                        final isEmpty =
+                                            !snapshot.hasData ||
+                                            snapshot.data!.docs.isEmpty;
+                                        _isChatEmpty = isEmpty;
+                                        if (!isEmpty) {
+                                          _isSendingFirstMessage = false;
+                                        }
 
-                                  if (isEmpty) {
-                                    return RobotBoyEmptyChatState(
-                                      isTyping: _hasText,
-                                      isSending: _isSendingFirstMessage,
-                                      onPromptTap: () =>
-                                          _focusNode.requestFocus(),
-                                    );
-                                  }
+                                        if (isEmpty) {
+                                          return RobotBoyEmptyChatState(
+                                            isTyping: _hasText,
+                                            isSending: _isSendingFirstMessage,
+                                            onPromptTap: () =>
+                                                _focusNode.requestFocus(),
+                                          );
+                                        }
 
                                   var allMessages = snapshot.data!.docs;
                                   // Apply search filter (skip raw media URLs so searches match actual message content)
@@ -3344,6 +3373,9 @@ class _ChatScreenState extends State<ChatScreen>
                                         ),
                                       );
                                     },
+                                  );
+                                      },
+                                    ),
                                   );
                                 },
                               ),

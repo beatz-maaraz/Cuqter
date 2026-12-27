@@ -346,8 +346,9 @@ class _SearchScreenState extends State<SearchScreen> {
                                       child: Center(
                                         child: GestureDetector(
                                           onTap: () async {
-                                            if (_auth.currentUser == null)
+                                            if (_auth.currentUser == null) {
                                               return;
+                                            }
                                             String currentUserId =
                                                 _auth.currentUser!.uid;
                                             String targetUserId =

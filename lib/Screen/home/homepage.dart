@@ -961,8 +961,8 @@ class _HomepageState extends State<Homepage>
                           if (!_unreadCountSubscriptions.containsKey(chatId)) {
                             _unreadCountSubscriptions[chatId] = _messageService
                                 .getUnreadMessageCountStream(chatId, currentUid)
-                                .listen((count) {
-                                  _unreadCounts[chatId] = count;
+                                .listen((unreadCount) {
+                                  _unreadCounts[chatId] = unreadCount;
                                   _scheduleUpdate();
                                 });
                           }
