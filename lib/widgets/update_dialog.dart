@@ -1,3 +1,4 @@
+import 'package:cuqter/Screen/settings/app_update_screen.dart';
 import 'package:cuqter/services/update_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
@@ -10,25 +11,10 @@ import 'package:url_launcher/url_launcher.dart';
 class UpdateDialog extends StatelessWidget {
   final UpdateInfo info;
 
-  static bool _isShowing = false;
-
   const UpdateDialog({super.key, required this.info});
 
   static Future<void> show(BuildContext context, UpdateInfo info) async {
-    if (_isShowing || !context.mounted) return;
-    _isShowing = true;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    try {
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: !info.forceUpdate,
-        barrierColor: AppColors.modalScrim(isDark),
-        builder: (_) => UpdateDialog(info: info),
-      );
-    } finally {
-      _isShowing = false;
-    }
+    await AppUpdateScreen.show(context, info);
   }
 
   Future<void> _openDownload(BuildContext context) async {
@@ -124,9 +110,10 @@ class _DialogCardState extends State<_DialogCard>
       vsync: this,
       duration: const Duration(milliseconds: 220),
     );
-    _scale = Tween<double>(begin: 0.95, end: 1.0).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic),
-    );
+    _scale = Tween<double>(
+      begin: 0.95,
+      end: 1.0,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeOutCubic));
     _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
     _ctrl.forward();
   }
@@ -176,9 +163,7 @@ class _DialogCardState extends State<_DialogCard>
                   decoration: BoxDecoration(
                     color: AppColors.elevatedSurface(isDark),
                     border: Border(
-                      bottom: BorderSide(
-                        color: AppColors.dividerColor(isDark),
-                      ),
+                      bottom: BorderSide(color: AppColors.dividerColor(isDark)),
                     ),
                   ),
                   child: Row(
@@ -306,7 +291,8 @@ class _DialogCardState extends State<_DialogCard>
                                 child: SizedBox(
                                   height: context.dp(38),
                                   child: TextButton(
-                                    onPressed: () => Navigator.of(context).pop(),
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(),
                                     style: TextButton.styleFrom(
                                       backgroundColor:
                                           AppColors.elevatedSurface(isDark),
