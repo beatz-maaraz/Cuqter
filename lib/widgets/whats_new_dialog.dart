@@ -54,31 +54,23 @@ class WhatsNewDialog extends StatelessWidget {
 
       if (!context.mounted) return;
 
-      final isDark = Theme.of(context).brightness == Brightness.dark;
       await Navigator.of(context, rootNavigator: true).push<void>(
         PageRouteBuilder<void>(
-          opaque: false,
+          opaque: true,
           fullscreenDialog: true,
-          barrierDismissible: false,
-          barrierColor: AppColors.modalScrim(isDark),
-          transitionDuration: const Duration(milliseconds: 240),
-          reverseTransitionDuration: const Duration(milliseconds: 180),
+          transitionDuration: const Duration(milliseconds: 260),
+          reverseTransitionDuration: const Duration(milliseconds: 200),
           pageBuilder: (_, _, _) => WhatsNewDialog(
             version: installedVersion,
             changes: resolvedChanges,
           ),
           transitionsBuilder: (_, animation, _, child) {
-            final curved = CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-              reverseCurve: Curves.easeInCubic,
-            );
             return FadeTransition(
-              opacity: curved,
-              child: ScaleTransition(
-                scale: Tween<double>(begin: 0.96, end: 1.0).animate(curved),
-                child: child,
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOutCubic,
               ),
+              child: child,
             );
           },
         ),
@@ -103,6 +95,8 @@ class WhatsNewDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = AppColors.primaryBg(isDark);
+    final cardBg = AppColors.surfaceCard(isDark);
     final fg = AppColors.textMain(isDark);
     final muted = AppColors.textMuted(isDark);
     final elevatedBg = AppColors.elevatedSurface(isDark);
@@ -110,183 +104,225 @@ class WhatsNewDialog extends StatelessWidget {
     final inverseFg = isDark
         ? AppColors.darkBackground
         : AppColors.lightBackground;
+    final parsedNotes = parseWhatsNewNotes(changes);
 
     return PopScope(
       canPop: false,
-      child: Center(
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: context.dp(20),
-            vertical: context.dp(24),
-          ),
-          child: Material(
-            color: Colors.transparent,
+      child: Scaffold(
+        backgroundColor: bg,
+        body: SafeArea(
+          child: Center(
             child: ConstrainedBox(
-              constraints: Responsive.dialogConstraints(
-                context,
-                maxWidth: 360,
-                maxHeightFraction: 0.78,
-              ),
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: AppColors.modalDecoration(
-                  context,
-                  borderRadius: context.dp(20),
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  context.dp(20),
+                  context.dp(20),
+                  context.dp(20),
+                  context.dp(18),
                 ),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Header
-                    Container(
-                      width: double.infinity,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: context.dp(18),
-                        vertical: context.dp(16),
-                      ),
-                      decoration: BoxDecoration(
-                        color: elevatedBg,
-                        border: Border(bottom: BorderSide(color: divider)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: context.dp(40),
-                            height: context.dp(40),
-                            decoration: BoxDecoration(
-                              color: fg,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: huge.HugeIcon(
-                                icon: huge.HugeIcons.strokeRoundedSparkles,
-                                color: inverseFg,
-                                size: context.dp(20),
-                                strokeWidth: 2.0,
+                    // Header (matches AppUpdateScreen)
+                    Column(
+                      children: [
+                        Container(
+                          width: context.dp(60),
+                          height: context.dp(60),
+                          decoration: BoxDecoration(
+                            color: fg,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? 0.45 : 0.14,
+                                ),
+                                blurRadius: 18,
+                                offset: const Offset(0, 6),
                               ),
+                            ],
+                          ),
+                          child: Center(
+                            child: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedSparkles,
+                              color: inverseFg,
+                              size: context.dp(26),
+                              strokeWidth: 2.0,
                             ),
                           ),
-                          SizedBox(width: context.dp(12)),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "What's New",
-                                  style: TextStyle(
-                                    color: fg,
-                                    fontSize: context.sp(17),
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.3,
-                                  ),
-                                ),
-                                SizedBox(height: context.dp(2)),
-                                Text(
-                                  'Cuqter v$version',
-                                  style: TextStyle(
-                                    color: muted,
-                                    fontSize: context.sp(12),
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                        ),
+                        SizedBox(height: context.dp(16)),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.dp(10),
+                            vertical: context.dp(4),
+                          ),
+                          decoration: BoxDecoration(
+                            color: fg.withValues(alpha: isDark ? 0.12 : 0.08),
+                            borderRadius: BorderRadius.circular(context.dp(20)),
+                            border: Border.all(color: divider),
+                          ),
+                          child: Text(
+                            'UPDATED',
+                            style: TextStyle(
+                              fontSize: context.sp(10),
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.0,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: context.dp(10)),
+                        Text(
+                          "What's New",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: context.sp(22),
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                            color: fg,
+                          ),
+                        ),
+                        SizedBox(height: context.dp(6)),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.dp(12),
+                            vertical: context.dp(5),
+                          ),
+                          decoration: BoxDecoration(
+                            color: elevatedBg,
+                            borderRadius: BorderRadius.circular(context.dp(20)),
+                            border: Border.all(color: divider),
+                          ),
+                          child: Text(
+                            'Cuqter v$version',
+                            style: TextStyle(
+                              fontSize: context.sp(12.5),
+                              fontWeight: FontWeight.w700,
+                              color: fg,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
                               ],
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
 
-                    // Ordered release notes (emoji-aware parser)
-                    Flexible(
-                      child: Builder(
-                        builder: (context) {
-                          final parsedNotes = parseWhatsNewNotes(changes);
-                          return ListView.separated(
-                            shrinkWrap: true,
-                            padding: EdgeInsets.symmetric(
-                              horizontal: context.dp(18),
-                              vertical: context.dp(14),
-                            ),
-                            itemCount: parsedNotes.length,
-                            separatorBuilder: (_, _) =>
-                                SizedBox(height: context.dp(10)),
-                            itemBuilder: (context, index) {
-                              final note = parsedNotes[index];
-                              return Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: context.dp(24),
-                                    height: context.dp(24),
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: elevatedBg,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: divider),
-                                    ),
-                                    child: Text(
-                                      note.emoji ?? '${index + 1}',
-                                      style: TextStyle(
-                                        fontSize: context.sp(
-                                          note.emoji != null ? 12.5 : 10.5,
-                                        ),
-                                        fontWeight: FontWeight.w700,
-                                        color: fg,
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(width: context.dp(10)),
-                                  Expanded(
-                                    child: Padding(
-                                      padding: EdgeInsets.only(
-                                        top: context.dp(2),
-                                      ),
-                                      child: Text(
-                                        note.text,
-                                        style: TextStyle(
-                                          fontSize: context.sp(13),
-                                          height: 1.38,
-                                          color: fg.withValues(alpha: 0.9),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          );
-                        },
-                      ),
-                    ),
+                    SizedBox(height: context.dp(22)),
 
-                    // Action footer
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        context.dp(16),
-                        context.dp(6),
-                        context.dp(16),
-                        context.dp(16),
-                      ),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: context.dp(44),
-                        child: FilledButton(
-                          onPressed: () => _dismissAndPersist(context),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: fg,
-                            foregroundColor: inverseFg,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
+                    // Ordered release notes card (emoji-aware parser)
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(context.dp(18)),
+                          border: Border.all(color: divider),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                context.dp(16),
                                 context.dp(14),
+                                context.dp(16),
+                                context.dp(10),
+                              ),
+                              child: Text(
+                                "WHAT'S NEW",
+                                style: TextStyle(
+                                  fontSize: context.sp(11),
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.0,
+                                  color: muted,
+                                ),
                               ),
                             ),
-                          ),
-                          child: Text(
-                            'Got It',
-                            style: TextStyle(
-                              fontSize: context.sp(14),
-                              fontWeight: FontWeight.w700,
+                            Divider(height: 1, color: divider),
+                            Expanded(
+                              child: ListView.separated(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: context.dp(16),
+                                  vertical: context.dp(14),
+                                ),
+                                itemCount: parsedNotes.length,
+                                separatorBuilder: (_, _) =>
+                                    SizedBox(height: context.dp(12)),
+                                itemBuilder: (context, index) {
+                                  final note = parsedNotes[index];
+                                  return Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        width: context.dp(26),
+                                        height: context.dp(26),
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: elevatedBg,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: divider),
+                                        ),
+                                        child: Text(
+                                          note.emoji ?? '${index + 1}',
+                                          style: TextStyle(
+                                            fontSize: context.sp(
+                                              note.emoji != null ? 13 : 11,
+                                            ),
+                                            fontWeight: FontWeight.w700,
+                                            color: fg,
+                                          ),
+                                        ),
+                                      ),
+                                      SizedBox(width: context.dp(12)),
+                                      Expanded(
+                                        child: Padding(
+                                          padding: EdgeInsets.only(
+                                            top: context.dp(3),
+                                          ),
+                                          child: Text(
+                                            note.text,
+                                            style: TextStyle(
+                                              fontSize: context.sp(13.5),
+                                              height: 1.4,
+                                              color: fg.withValues(alpha: 0.9),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
                             ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    SizedBox(height: context.dp(18)),
+
+                    // Action footer
+                    SizedBox(
+                      width: double.infinity,
+                      height: context.dp(46),
+                      child: FilledButton(
+                        onPressed: () => _dismissAndPersist(context),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: fg,
+                          foregroundColor: inverseFg,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(context.dp(14)),
+                          ),
+                        ),
+                        child: Text(
+                          'Got It',
+                          style: TextStyle(
+                            fontSize: context.sp(14.5),
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),

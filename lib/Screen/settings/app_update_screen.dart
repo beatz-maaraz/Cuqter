@@ -444,15 +444,22 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                             borderRadius: BorderRadius.circular(context.dp(20)),
                             border: Border.all(color: divider),
                           ),
-                          child: Text(
-                            'v${info.currentVersion}  →  v${info.latestVersion}',
-                            style: TextStyle(
-                              fontSize: context.sp(12.5),
-                              fontWeight: FontWeight.w700,
-                              color: fg,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'v${info.currentVersion}  →  v${info.latestVersion}',
+                              maxLines: 1,
+                              textScaler: context.clampedTextScaler(
+                                maxScale: 1.2,
+                              ),
+                              style: TextStyle(
+                                fontSize: context.sp(12.5),
+                                fontWeight: FontWeight.w700,
+                                color: fg,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -556,27 +563,36 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                     // Live download progress or error status
                     if (_phase == _UpdatePhase.downloading) ...[
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Downloading update...',
-                            style: TextStyle(
-                              fontSize: context.sp(12.5),
-                              fontWeight: FontWeight.w600,
-                              color: fg,
+                          Expanded(
+                            child: Text(
+                              'Downloading update...',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: context.sp(12.5),
+                                fontWeight: FontWeight.w600,
+                                color: fg,
+                              ),
                             ),
                           ),
-                          Text(
-                            _totalBytes > 0
-                                ? '${(_progress * 100).round()}%  (${_formatMb(_receivedBytes)} / ${_formatMb(_totalBytes)})'
-                                : _formatMb(_receivedBytes),
-                            style: TextStyle(
-                              fontSize: context.sp(11.5),
-                              fontWeight: FontWeight.w600,
-                              color: muted,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                          SizedBox(width: context.dp(8)),
+                          Flexible(
+                            child: Text(
+                              _totalBytes > 0
+                                  ? '${(_progress * 100).round()}% (${_formatMb(_receivedBytes)} / ${_formatMb(_totalBytes)})'
+                                  : _formatMb(_receivedBytes),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontSize: context.sp(11.5),
+                                fontWeight: FontWeight.w600,
+                                color: muted,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -640,7 +656,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                     // Primary & optional secondary actions
                     if (_phase == _UpdatePhase.downloaded) ...[
                       SizedBox(
-                        height: context.dp(48),
+                        height: context.dp(46),
                         child: FilledButton.icon(
                           onPressed: _installApk,
                           style: FilledButton.styleFrom(
@@ -655,12 +671,14 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                           ),
                           icon: Icon(
                             Icons.install_mobile_rounded,
-                            size: context.dp(19),
+                            size: context.dp(18),
                           ),
                           label: Text(
                             'Install',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: context.sp(15),
+                              fontSize: context.sp(14.5),
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -669,7 +687,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                       if (!info.forceUpdate) ...[
                         SizedBox(height: context.dp(8)),
                         SizedBox(
-                          height: context.dp(44),
+                          height: context.dp(42),
                           child: TextButton(
                             onPressed: () => Navigator.of(context).pop(),
                             style: TextButton.styleFrom(
@@ -682,6 +700,8 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                             ),
                             child: Text(
                               'Download Later',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: context.sp(14),
                                 fontWeight: FontWeight.w600,
@@ -692,7 +712,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                       ],
                     ] else if (_phase != _UpdatePhase.downloading) ...[
                       SizedBox(
-                        height: context.dp(48),
+                        height: context.dp(46),
                         child: FilledButton.icon(
                           onPressed: _startDownload,
                           style: FilledButton.styleFrom(
@@ -709,14 +729,16 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                             _phase == _UpdatePhase.error
                                 ? Icons.refresh_rounded
                                 : Icons.download_rounded,
-                            size: context.dp(19),
+                            size: context.dp(18),
                           ),
                           label: Text(
                             _phase == _UpdatePhase.error
                                 ? 'Retry Download'
                                 : 'Install Now',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: context.sp(15),
+                              fontSize: context.sp(14.5),
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -725,7 +747,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                       if (!info.forceUpdate) ...[
                         SizedBox(height: context.dp(8)),
                         SizedBox(
-                          height: context.dp(44),
+                          height: context.dp(42),
                           child: TextButton(
                             onPressed: () => Navigator.of(context).pop(),
                             style: TextButton.styleFrom(
@@ -738,6 +760,8 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                             ),
                             child: Text(
                               'Download Later',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: context.sp(14),
                                 fontWeight: FontWeight.w600,

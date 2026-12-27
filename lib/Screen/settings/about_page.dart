@@ -4,11 +4,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Screen/settings/faq_page.dart';
 import 'package:cuqter/Screen/settings/report_problem_page.dart';
-import 'package:cuqter/services/update_service.dart';
-import 'package:cuqter/utils/colors.dart';
-import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
-import 'package:cuqter/widgets/update_dialog.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -130,8 +126,8 @@ class AboutPage extends StatelessWidget {
                   builder: (context, snapshot) {
                     final versionText =
                         (snapshot.hasData && snapshot.data != null)
-                            ? 'Version ${snapshot.data!.version} (${snapshot.data!.buildNumber})'
-                            : 'Version 1.4.21'; // Fallback
+                        ? 'Version ${snapshot.data!.version} (${snapshot.data!.buildNumber})'
+                        : 'Version 1.4.21'; // Fallback
                     return Container(
                       padding: EdgeInsets.symmetric(
                         horizontal: context.dp(10),
@@ -153,8 +149,6 @@ class AboutPage extends StatelessWidget {
                     );
                   },
                 ),
-                SizedBox(height: context.dp(10)),
-                const _CheckForUpdatesButton(),
                 SizedBox(height: context.dp(16)),
                 Text(
                   'Cuqter is a next-generation messaging platform built to prioritize your privacy, comfort, and interactive styling. Connect seamlessly with friends, personalize your chat experience, and explore built-in AI generators.',
@@ -289,8 +283,7 @@ class AboutPage extends StatelessWidget {
                           vertical: context.dp(6),
                         ),
                       ),
-                      onPressed: () =>
-                          _launchUrl('https://cuqter.com/privacy'),
+                      onPressed: () => _launchUrl('https://cuqter.com/privacy'),
                       child: Text(
                         'Privacy Policy',
                         style: TextStyle(
@@ -377,94 +370,6 @@ class AboutPage extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _CheckForUpdatesButton extends StatefulWidget {
-  const _CheckForUpdatesButton();
-
-  @override
-  State<_CheckForUpdatesButton> createState() => _CheckForUpdatesButtonState();
-}
-
-class _CheckForUpdatesButtonState extends State<_CheckForUpdatesButton> {
-  bool _isChecking = false;
-
-  Future<void> _onCheckPressed() async {
-    if (_isChecking) return;
-    setState(() => _isChecking = true);
-    try {
-      final info = await UpdateService.checkForUpdate(forceRefresh: true);
-      if (!mounted) return;
-      if (info != null) {
-        await UpdateDialog.show(context, info);
-      } else {
-        showCustomSnackBar(
-          context,
-          'You are on the latest version',
-          type: SnackBarType.success,
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isChecking = false);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textMain = AppColors.textMain(isDark);
-    final textMuted = AppColors.textMuted(isDark);
-
-    return Material(
-      color: AppColors.elevatedSurface(isDark),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(context.dp(18)),
-        side: BorderSide(color: AppColors.dividerColor(isDark)),
-      ),
-      child: InkWell(
-        onTap: _isChecking ? null : _onCheckPressed,
-        borderRadius: BorderRadius.circular(context.dp(18)),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: context.dp(10),
-            vertical: context.dp(5),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_isChecking)
-                SizedBox(
-                  width: context.dp(12),
-                  height: context.dp(12),
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.8,
-                    color: textMain,
-                  ),
-                )
-              else
-                Icon(
-                  Icons.refresh_rounded,
-                  size: context.dp(13),
-                  color: textMain,
-                ),
-              SizedBox(width: context.dp(5)),
-              Text(
-                _isChecking ? 'Checking...' : 'Check for updates',
-                textScaler: context.clampedTextScaler(maxScale: 1.15),
-                style: TextStyle(
-                  fontSize: context.sp(11),
-                  fontWeight: FontWeight.w600,
-                  color: _isChecking ? textMuted : textMain,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

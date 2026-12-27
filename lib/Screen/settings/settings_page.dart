@@ -966,80 +966,83 @@ class _SettingsPageState extends State<SettingsPage> {
         _selectedSettingIndex == settingIndex;
     final themeIconColor = iconColor ?? colorScheme.primary;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 1),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Material(
         color: isSelected
             ? colorScheme.primary.withValues(alpha: 0.12)
             : Colors.transparent,
-        borderRadius: BorderRadius.circular(context.dp(14)),
-        border: Border.all(
-          color: isSelected
-              ? colorScheme.primary.withValues(alpha: 0.4)
-              : Colors.transparent,
-        ),
-      ),
-      child: ListTile(
-        dense: true,
-        visualDensity: const VisualDensity(vertical: -1),
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: context.dp(12),
-          vertical: context.dp(2),
-        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(context.dp(14)),
-        ),
-        onTap: () {
-          if (isDesktop && settingIndex != null) {
-            setState(() {
-              _selectedSettingIndex = settingIndex;
-            });
-          } else {
-            onTap();
-          }
-        },
-        leading: Container(
-          padding: EdgeInsets.all(context.dp(7)),
-          decoration: BoxDecoration(
+          side: BorderSide(
             color: isSelected
-                ? colorScheme.primary
-                : themeIconColor.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-          ),
-          child: huge.HugeIcon(
-            icon: icon,
-            size: context.dp(18),
-            color: isSelected ? colorScheme.onPrimary : themeIconColor,
+                ? colorScheme.primary.withValues(alpha: 0.4)
+                : Colors.transparent,
           ),
         ),
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: context.sp(14.5),
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-            color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          dense: true,
+          visualDensity: const VisualDensity(vertical: -1),
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: context.dp(12),
+            vertical: context.dp(2),
           ),
-        ),
-        subtitle: Text(
-          subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: context.sp(11.5),
-            color: colorScheme.onSurface.withValues(alpha: 0.6),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(context.dp(14)),
           ),
-        ),
-        trailing:
-            trailing ??
-            huge.HugeIcon(
-              icon: huge.HugeIcons.strokeRoundedArrowRight01,
-              size: context.dp(18),
+          onTap: () {
+            if (isDesktop && settingIndex != null) {
+              setState(() {
+                _selectedSettingIndex = settingIndex;
+              });
+            } else {
+              onTap();
+            }
+          },
+          leading: Container(
+            padding: EdgeInsets.all(context.dp(7)),
+            decoration: BoxDecoration(
               color: isSelected
                   ? colorScheme.primary
-                  : colorScheme.onSurface.withValues(alpha: 0.3),
+                  : themeIconColor.withValues(alpha: 0.1),
+              shape: BoxShape.circle,
             ),
+            child: huge.HugeIcon(
+              icon: icon,
+              size: context.dp(18),
+              color: isSelected ? colorScheme.onPrimary : themeIconColor,
+            ),
+          ),
+          title: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: context.sp(14.5),
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+              color: isSelected ? colorScheme.primary : colorScheme.onSurface,
+            ),
+          ),
+          subtitle: Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: context.sp(11.5),
+              color: colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+          trailing:
+              trailing ??
+              huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedArrowRight01,
+                size: context.dp(18),
+                color: isSelected
+                    ? colorScheme.primary
+                    : colorScheme.onSurface.withValues(alpha: 0.3),
+              ),
+        ),
       ),
     );
   }

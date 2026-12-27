@@ -4,6 +4,7 @@ import 'package:cuqter/services/update_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -27,6 +28,7 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
   String _remoteReleaseNotes = '';
   _CheckState _checkState = _CheckState.idle;
   UpdateInfo? _availableUpdate;
+  bool _isPressed = false;
   late final AnimationController _spinController;
 
   @override
@@ -34,7 +36,7 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
     super.initState();
     _spinController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: const Duration(milliseconds: 1050),
     );
     _loadPackageInfo();
     _loadRemoteReleaseNotes();
@@ -68,6 +70,7 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
 
   Future<void> _handleBottomAction() async {
     if (_checkState == _CheckState.checking) return;
+    HapticFeedback.lightImpact();
     if (_checkState == _CheckState.updateAvailable &&
         _availableUpdate != null) {
       await AppUpdateScreen.show(context, _availableUpdate!);
@@ -78,6 +81,7 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
 
   Future<void> _checkForUpdates() async {
     if (_checkState == _CheckState.checking) return;
+    final startedAt = DateTime.now();
     setState(() {
       _checkState = _CheckState.checking;
     });
@@ -86,39 +90,47 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
     try {
       final info = await UpdateService.checkForUpdate(forceRefresh: true);
       final notes = await UpdateService.getReleaseNotes(forceRefresh: false);
+
+      // Ensure at least one smooth beat so fast/cached checks don't flicker.
+      final elapsed = DateTime.now().difference(startedAt);
+      const minDisplay = Duration(milliseconds: 700);
+      if (elapsed < minDisplay) {
+        await Future<void>.delayed(minDisplay - elapsed);
+      }
+
       if (!mounted) return;
       if (notes.isNotEmpty) {
         _remoteReleaseNotes = notes;
       }
-      _stopSpinSmoothly();
       if (info != null) {
         setState(() {
           _availableUpdate = info;
           _checkState = _CheckState.updateAvailable;
         });
+        _spinController.stop();
+        _spinController.reset();
         await AppUpdateScreen.show(context, info);
       } else {
         setState(() {
           _availableUpdate = null;
           _checkState = _CheckState.upToDate;
         });
+        _spinController.stop();
+        _spinController.reset();
       }
     } catch (_) {
+      final elapsed = DateTime.now().difference(startedAt);
+      const minDisplay = Duration(milliseconds: 700);
+      if (elapsed < minDisplay) {
+        await Future<void>.delayed(minDisplay - elapsed);
+      }
       if (!mounted) return;
-      _stopSpinSmoothly();
       setState(() {
         _checkState = _CheckState.error;
       });
+      _spinController.stop();
+      _spinController.reset();
     }
-  }
-
-  void _stopSpinSmoothly() {
-    if (!_spinController.isAnimating) return;
-    _spinController.animateTo(1.0, curve: Curves.easeOutCubic).whenComplete(() {
-      if (mounted && _checkState != _CheckState.checking) {
-        _spinController.reset();
-      }
-    });
   }
 
   Widget _buildBottomActionBar({
@@ -160,12 +172,19 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
         buttonBorder = BorderSide(color: divider);
         iconWidget = RotationTransition(
           key: const ValueKey('icon_checking'),
+          alignment: Alignment.center,
           turns: _spinController,
-          child: huge.HugeIcon(
-            icon: huge.HugeIcons.strokeRoundedRefresh,
-            color: buttonFg,
-            size: context.dp(18),
-            strokeWidth: 2.0,
+          child: SizedBox(
+            width: context.dp(18),
+            height: context.dp(18),
+            child: Center(
+              child: huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedRefresh,
+                color: buttonFg,
+                size: context.dp(18),
+                strokeWidth: 2.0,
+              ),
+            ),
           ),
         );
         labelText = 'Checking for updates...';
@@ -198,13 +217,14 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
         break;
       case _CheckState.error:
         buttonBg = cardBg;
-        buttonFg = muted;
+        buttonFg = fg;
         buttonBorder = BorderSide(color: divider);
-        iconWidget = Icon(
-          Icons.error_outline_rounded,
+        iconWidget = huge.HugeIcon(
           key: const ValueKey('icon_error'),
-          color: isError ? fg : buttonFg,
+          icon: huge.HugeIcons.strokeRoundedAlertCircle,
+          color: buttonFg,
           size: context.dp(18),
+          strokeWidth: 2.0,
         );
         labelText = "Couldn't check · Retry";
         break;
@@ -213,10 +233,7 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
     return SafeArea(
       top: false,
       child: Container(
-        decoration: BoxDecoration(
-          color: bg,
-          border: Border(top: BorderSide(color: divider)),
-        ),
+        color: Colors.transparent,
         child: Center(
           heightFactor: 1.0,
           child: ConstrainedBox(
@@ -228,62 +245,125 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
                 context.dp(14),
                 context.dp(12),
               ),
-              child: Material(
-                color: Colors.transparent,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  width: double.infinity,
-                  height: context.dp(46),
-                  decoration: BoxDecoration(
-                    color: buttonBg,
-                    borderRadius: BorderRadius.circular(context.dp(14)),
-                    border: buttonBorder == BorderSide.none
-                        ? null
-                        : Border.fromBorderSide(buttonBorder),
-                  ),
-                  child: InkWell(
-                    onTap: isChecking ? null : _handleBottomAction,
-                    borderRadius: BorderRadius.circular(context.dp(14)),
-                    splashColor: buttonFg.withValues(alpha: 0.1),
-                    highlightColor: buttonFg.withValues(alpha: 0.06),
-                    child: Center(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        transitionBuilder: (child, animation) => FadeTransition(
-                          opacity: animation,
-                          child: ScaleTransition(
-                            scale: Tween<double>(
-                              begin: 0.96,
-                              end: 1.0,
-                            ).animate(animation),
-                            child: child,
-                          ),
-                        ),
-                        child: Row(
-                          key: ValueKey(_checkState),
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              width: context.dp(18),
-                              height: context.dp(18),
-                              child: Center(child: iconWidget),
-                            ),
-                            SizedBox(width: context.dp(8)),
-                            Text(
-                              labelText,
-                              style: TextStyle(
-                                fontSize: context.sp(14),
-                                fontWeight: FontWeight.w700,
-                                color: isUpToDate
-                                    ? fg.withValues(alpha: isDark ? 0.92 : 0.88)
-                                    : (isError ? fg : buttonFg),
+              child: AnimatedScale(
+                scale: _isPressed && !isChecking ? 0.975 : 1.0,
+                duration: const Duration(milliseconds: 120),
+                curve: Curves.easeOutCubic,
+                child: Material(
+                  color: Colors.transparent,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOutCubic,
+                    width: double.infinity,
+                    height: context.dp(46),
+                    decoration: BoxDecoration(
+                      color: buttonBg,
+                      borderRadius: BorderRadius.circular(context.dp(14)),
+                      border: buttonBorder == BorderSide.none
+                          ? null
+                          : Border.fromBorderSide(buttonBorder),
+                    ),
+                    child: InkWell(
+                      onTap: isChecking ? null : _handleBottomAction,
+                      onHighlightChanged: (pressed) {
+                        if (_isPressed != pressed) {
+                          setState(() => _isPressed = pressed);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(context.dp(14)),
+                      splashColor: buttonFg.withValues(alpha: 0.1),
+                      highlightColor: buttonFg.withValues(alpha: 0.06),
+                      child: Center(
+                        child: AnimatedSize(
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          clipBehavior: Clip.none,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: context.dp(18),
+                                height: context.dp(18),
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 240),
+                                  switchInCurve: Curves.easeOutBack,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  layoutBuilder:
+                                      (currentChild, previousChildren) => Stack(
+                                        alignment: Alignment.center,
+                                        children: [
+                                          ...previousChildren,
+                                          ?currentChild,
+                                        ],
+                                      ),
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                        opacity: animation,
+                                        child: ScaleTransition(
+                                          scale: Tween<double>(
+                                            begin: 0.7,
+                                            end: 1.0,
+                                          ).animate(animation),
+                                          child: child,
+                                        ),
+                                      ),
+                                  child: Center(
+                                    key: ValueKey('icon_${_checkState.name}'),
+                                    child: iconWidget,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                              SizedBox(width: context.dp(8)),
+                              Flexible(
+                                child: ClipRect(
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 220),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    layoutBuilder:
+                                        (currentChild, previousChildren) =>
+                                            Stack(
+                                              alignment: Alignment.center,
+                                              children: [
+                                                ...previousChildren,
+                                                ?currentChild,
+                                              ],
+                                            ),
+                                    transitionBuilder: (child, animation) =>
+                                        FadeTransition(
+                                          opacity: animation,
+                                          child: SlideTransition(
+                                            position: Tween<Offset>(
+                                              begin: const Offset(0, 0.12),
+                                              end: Offset.zero,
+                                            ).animate(animation),
+                                            child: child,
+                                          ),
+                                        ),
+                                    child: Text(
+                                      labelText,
+                                      key: ValueKey(
+                                        'label_${_checkState.name}',
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: context.sp(14),
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.1,
+                                        letterSpacing: -0.1,
+                                        color: isUpToDate || isError
+                                            ? fg
+                                            : buttonFg,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -318,6 +398,7 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
 
     return Scaffold(
       backgroundColor: bg,
+      extendBody: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -543,7 +624,7 @@ class _AppUpdateHubPageState extends State<AppUpdateHubPage>
                   ),
                 );
               }),
-              SizedBox(height: context.dp(16)),
+              SizedBox(height: context.dp(88)),
             ],
           ),
         ),
