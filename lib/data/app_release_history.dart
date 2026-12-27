@@ -6,25 +6,68 @@ class ParsedReleaseNoteItem {
   const ParsedReleaseNoteItem({this.emoji, required this.text});
 }
 
+final RegExp _emojiTokenPattern = RegExp(
+  r'(?:[\u{1F000}-\u{1FAFF}\u{2300}-\u{27BF}\u{2B00}-\u{2BFF}\u{203C}\u{2049}\u{2122}\u{2139}\u{3030}\u{303D}\u{3297}\u{3299}])(?:\uFE0F|\u200D(?:[\u{1F000}-\u{1FAFF}\u{2300}-\u{27BF}\u{2B00}-\u{2BFF}]))*',
+  unicode: true,
+);
+
+/// Splits a single raw line so that every emoji token begins its own segment.
+/// Handles both newline-separated notes and single-line Remote Config strings
+/// where items are separated by spaces or directly follow punctuation
+/// (e.g. `finishes.🔒 Dedicated Update Screen`).
+List<String> splitWhatsNewByEmoji(String rawLine) {
+  final trimmed = rawLine.trim();
+  if (trimmed.isEmpty) return const [];
+
+  final matches = _emojiTokenPattern.allMatches(trimmed).toList();
+  if (matches.isEmpty) return [trimmed];
+
+  final segments = <String>[];
+
+  // Keep any plain heading/text that appears before the first emoji.
+  final prefix = trimmed.substring(0, matches.first.start).trim();
+  if (prefix.isNotEmpty) {
+    segments.add(prefix);
+  }
+
+  for (int i = 0; i < matches.length; i++) {
+    final start = matches[i].start;
+    final end = (i + 1 < matches.length)
+        ? matches[i + 1].start
+        : trimmed.length;
+    final segment = trimmed.substring(start, end).trim();
+    if (segment.isNotEmpty) {
+      segments.add(segment);
+    }
+  }
+
+  return segments;
+}
+
 /// Parses a raw multiline string or list of strings into structured
 /// [ParsedReleaseNoteItem] items, detecting leading emojis (including variation
-/// selectors / ZWJ sequences) and cleaning leading bullet prefixes.
+/// selectors / ZWJ sequences), splitting inline emoji-delimited items into
+/// separate bullet points, and cleaning leading bullet prefixes.
 List<ParsedReleaseNoteItem> parseWhatsNewNotes(Object? input) {
-  final List<String> lines;
+  final List<String> rawLines;
   if (input is String) {
-    lines = input
+    rawLines = input
         .split(RegExp(r'\r?\n'))
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
   } else if (input is List) {
-    lines = input
+    rawLines = input
         .map((e) => e.toString().trim())
         .where((e) => e.isNotEmpty)
         .toList();
   } else {
-    lines = const [];
+    rawLines = const [];
   }
+
+  final lines = <String>[
+    for (final line in rawLines) ...splitWhatsNewByEmoji(line),
+  ];
 
   if (lines.isEmpty) {
     return const [
