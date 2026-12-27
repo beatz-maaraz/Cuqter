@@ -60,3 +60,13 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload to Target Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: beatz-maaraz/PROD---Cuqter
+          token: ${{ secrets.YOUR_DEPLOY_TOKEN }}
+          files: |
+            build/app/outputs/flutter-apk/app-release.apk
+          tag_name: "v${{ github.run_number }}"
