@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/services/update_service.dart';
 import 'package:cuqter/services/notification_service.dart';
 import 'package:cuqter/widgets/update_dialog.dart';
+import 'package:cuqter/widgets/whats_new_dialog.dart';
 import 'package:cuqter/Screen/calls/calls_history_page.dart';
 import 'package:cuqter/Screen/status/status_page.dart';
 import 'package:cuqter/providers/theme_provider.dart';
@@ -126,8 +127,14 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   Future<void> _checkForUpdate() async {
     final info = await UpdateService.checkForUpdate();
-    if (info != null && mounted) {
-      await UpdateDialog.show(context, info);
+    if (info != null) {
+      if (mounted) {
+        await UpdateDialog.show(context, info);
+      }
+      return;
+    }
+    if (mounted) {
+      await WhatsNewDialog.showIfUpdated(context);
     }
   }
 

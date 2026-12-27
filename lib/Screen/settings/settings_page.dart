@@ -12,6 +12,7 @@ import 'package:cuqter/Screen/settings/chat_settings_page.dart';
 import 'package:cuqter/Screen/settings/security_settings_page.dart';
 import 'package:cuqter/Screen/settings/notification_settings_page.dart';
 import 'package:cuqter/Screen/settings/about_page.dart';
+import 'package:cuqter/Screen/settings/app_update_hub_page.dart';
 import 'package:cuqter/Screen/settings/storage_settings_page.dart';
 import 'package:cuqter/Screen/settings/appearance_settings_page.dart';
 import 'package:cuqter/Screen/settings/network_usage_page.dart';
@@ -186,6 +187,8 @@ class _SettingsPageState extends State<SettingsPage> {
         return const NetworkUsagePage();
       case 7:
         return const AboutPage();
+      case 8:
+        return const AppUpdateHubPage();
       default:
         return const AppearanceSettingsPage();
     }
@@ -283,6 +286,14 @@ class _SettingsPageState extends State<SettingsPage> {
               settingIndex: 7,
               isDesktop: isDesktop,
               onTap: () => _pushSmoothRoute(const AboutPage()),
+            ),
+            _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedDownload04,
+              title: 'App Update',
+              subtitle: 'Check for updates & release notes',
+              settingIndex: 8,
+              isDesktop: isDesktop,
+              onTap: () => _pushSmoothRoute(const AppUpdateHubPage()),
             ),
             _buildSettingsTile(
               icon: huge.HugeIcons.strokeRoundedShare01,

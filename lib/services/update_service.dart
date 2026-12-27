@@ -6,13 +6,17 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 /// Remote Config parameter keys — must match the Firebase Console template.
 class _Keys {
-  static const latestVersion = 'latest_version'; // String e.g. "1.6.0" or "1.6.0+10"
-  static const minVersion = 'min_version'; // Optional String minimum required version
-  static const minimumVersion = 'minimum_version'; // Optional alias for min_version
+  static const latestVersion =
+      'latest_version'; // String e.g. "1.6.0" or "1.6.0+10"
+  static const minVersion =
+      'min_version'; // Optional String minimum required version
+  static const minimumVersion =
+      'minimum_version'; // Optional alias for min_version
   static const downloadUrl = 'download_url'; // String direct APK / page URL
   static const updateUrl = 'update_url'; // String alternative key name
   static const releaseNotes = 'release_notes'; // String changelog text
-  static const forceUpdate = 'force_update'; // Boolean or String ("true"/"false")
+  static const forceUpdate =
+      'force_update'; // Boolean or String ("true"/"false")
 }
 
 class UpdateService {
@@ -55,6 +59,28 @@ class UpdateService {
       ),
     );
     return rc;
+  }
+
+  /// Fetches the live `release_notes` string from Firebase Remote Config,
+  /// activating any cached/fresh config safely. Returns an empty string on
+  /// web or when unavailable.
+  static Future<String> getReleaseNotes({bool forceRefresh = false}) async {
+    if (kIsWeb) return '';
+    try {
+      final rc = await _getConfiguredInstance(forceRefresh: forceRefresh);
+      try {
+        await rc.activate();
+      } catch (_) {}
+      try {
+        await rc.fetchAndActivate();
+      } catch (e) {
+        debugPrint('[UpdateService] release_notes fetch fallback to cache: $e');
+      }
+      return rc.getString(_Keys.releaseNotes).trim();
+    } catch (e) {
+      debugPrint('[UpdateService] getReleaseNotes error: $e');
+      return '';
+    }
   }
 
   /// Fetches and activates Remote Config (falling back to any already-fetched
@@ -228,11 +254,7 @@ class UpdateService {
   /// Compares 3-segment semver (`major.minor.patch`) and optional `+build`
   /// numbers when semver segments match and a remote build number is present.
   @visibleForTesting
-  static bool isVersionNewer(
-    String remote,
-    String local, {
-    int? localBuild,
-  }) {
+  static bool isVersionNewer(String remote, String local, {int? localBuild}) {
     final r = _parseVersion(remote);
     final l = _parseVersion(local, fallbackBuild: localBuild);
 

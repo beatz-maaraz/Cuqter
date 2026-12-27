@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cuqter/data/app_release_history.dart';
 import 'package:cuqter/services/update_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
@@ -60,23 +61,10 @@ class AppUpdateScreen extends StatefulWidget {
     }
   }
 
-  /// Parses raw Remote Config `release_notes` into a clean ordered list.
-  static List<String> parseReleaseNotes(String raw) {
-    final lines = raw
-        .replaceAll('\r\n', '\n')
-        .split('\n')
-        .map((line) => line.trim())
-        .where((line) => line.isNotEmpty)
-        .map(
-          (line) => line
-              .replaceFirst(RegExp(r'^[-*•]\s*'), '')
-              .replaceFirst(RegExp(r'^\d+[.)]\s*'), '')
-              .trim(),
-        )
-        .where((line) => line.isNotEmpty)
-        .toList();
-    if (lines.isNotEmpty) return lines;
-    return const ['Performance improvements and bug fixes'];
+  /// Parses raw Remote Config `release_notes` into a clean ordered list
+  /// using the shared emoji-aware [parseWhatsNewNotes] parser.
+  static List<ParsedReleaseNoteItem> parseReleaseNotes(String raw) {
+    return parseWhatsNewNotes(raw);
   }
 
   @override
@@ -94,7 +82,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
   http.Client? _httpClient;
   StreamSubscription<List<int>>? _downloadSub;
   IOSink? _fileSink;
-  late final List<String> _notes;
+  late final List<ParsedReleaseNoteItem> _notes;
 
   @override
   void initState() {
@@ -512,13 +500,14 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                                 separatorBuilder: (_, _) =>
                                     SizedBox(height: context.dp(10)),
                                 itemBuilder: (context, index) {
+                                  final note = _notes[index];
                                   return Row(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
                                       Container(
-                                        width: context.dp(22),
-                                        height: context.dp(22),
+                                        width: context.dp(24),
+                                        height: context.dp(24),
                                         alignment: Alignment.center,
                                         decoration: BoxDecoration(
                                           color: elevatedBg,
@@ -526,9 +515,11 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                                           border: Border.all(color: divider),
                                         ),
                                         child: Text(
-                                          '${index + 1}',
+                                          note.emoji ?? '${index + 1}',
                                           style: TextStyle(
-                                            fontSize: context.sp(11),
+                                            fontSize: context.sp(
+                                              note.emoji != null ? 12.5 : 11,
+                                            ),
                                             fontWeight: FontWeight.w700,
                                             color: fg,
                                           ),
@@ -541,7 +532,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
                                             top: context.dp(2),
                                           ),
                                           child: Text(
-                                            _notes[index],
+                                            note.text,
                                             style: TextStyle(
                                               fontSize: context.sp(13.5),
                                               height: 1.4,

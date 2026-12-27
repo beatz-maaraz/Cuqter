@@ -22,6 +22,7 @@ import 'package:cuqter/widgets/resizable_sidebar.dart';
 import 'package:cuqter/services/notification_service.dart';
 import 'package:cuqter/services/update_service.dart';
 import 'package:cuqter/widgets/update_dialog.dart';
+import 'package:cuqter/widgets/whats_new_dialog.dart';
 import 'package:cuqter/Screen/settings/appearance_settings_page.dart';
 import 'package:cuqter/Screen/settings/chat_settings_page.dart';
 import 'package:cuqter/Screen/settings/notification_settings_page.dart';
@@ -120,8 +121,14 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
 
   Future<void> _checkForUpdate() async {
     final info = await UpdateService.checkForUpdate();
-    if (info != null && mounted) {
-      await UpdateDialog.show(context, info);
+    if (info != null) {
+      if (mounted) {
+        await UpdateDialog.show(context, info);
+      }
+      return;
+    }
+    if (mounted) {
+      await WhatsNewDialog.showIfUpdated(context);
     }
   }
 
@@ -167,7 +174,9 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
         color: railTheme.backgroundColor ?? colorScheme.surfaceContainerLowest,
         border: Border(
           right: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: isDark ? 0.3 : 0.6),
+            color: colorScheme.outlineVariant.withValues(
+              alpha: isDark ? 0.3 : 0.6,
+            ),
             width: 1,
           ),
         ),
@@ -260,7 +269,9 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             stream: _currentUserStream,
             builder: (context, snapshot) {
               String profilePic = '';
-              if (snapshot.hasData && snapshot.data != null && snapshot.data!.exists) {
+              if (snapshot.hasData &&
+                  snapshot.data != null &&
+                  snapshot.data!.exists) {
                 var data = snapshot.data!.data() as Map<String, dynamic>?;
                 if (data != null) {
                   profilePic = data['profilepic'] ?? '';
@@ -290,8 +301,9 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                       ),
                       child: CircleAvatar(
                         radius: 18,
-                        backgroundColor:
-                            colorScheme.primary.withValues(alpha: 0.15),
+                        backgroundColor: colorScheme.primary.withValues(
+                          alpha: 0.15,
+                        ),
                         backgroundImage: profilePic.isNotEmpty
                             ? (profilePic.startsWith('http')
                                   ? ResizeImage(
@@ -302,7 +314,11 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                                   : AssetImage(profilePic) as ImageProvider)
                             : null,
                         child: profilePic.isEmpty
-                            ? Icon(Icons.person, color: colorScheme.primary, size: 20)
+                            ? Icon(
+                                Icons.person,
+                                color: colorScheme.primary,
+                                size: 20,
+                              )
                             : null,
                       ),
                     ),
@@ -326,7 +342,8 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
   }) {
     final isSelected = _selectedIndex == index;
     final railTheme = Theme.of(context).navigationRailTheme;
-    final indicatorColor = railTheme.indicatorColor ?? colorScheme.secondaryContainer;
+    final indicatorColor =
+        railTheme.indicatorColor ?? colorScheme.secondaryContainer;
 
     return Tooltip(
       message: showLabels ? '' : label,
@@ -378,9 +395,12 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                     fontSize: 10.5,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected
-                        ? (railTheme.selectedLabelTextStyle?.color ?? colorScheme.primary)
+                        ? (railTheme.selectedLabelTextStyle?.color ??
+                              colorScheme.primary)
                         : (railTheme.unselectedLabelTextStyle?.color ??
-                            colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                              colorScheme.onSurfaceVariant.withValues(
+                                alpha: 0.7,
+                              )),
                     letterSpacing: 0.2,
                     height: 1.2,
                   ),
@@ -448,7 +468,10 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                 final showStatusSidebar = availWidth >= 980 && !statusInNav;
                 final sidebarWidth = (availWidth * 0.30).clamp(250.0, 360.0);
                 final maxSidebarWidth = (availWidth * 0.42).clamp(280.0, 440.0);
-                final contactPaneWidth = (availWidth * 0.28).clamp(260.0, 360.0);
+                final contactPaneWidth = (availWidth * 0.28).clamp(
+                  260.0,
+                  360.0,
+                );
 
                 return Row(
                   children: [
@@ -481,15 +504,16 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                           child: Homepage(
                             isDesktop: true,
                             selectedUserId: _selectedUserId,
-                            onChatSelected: (userId, userName, profilePic, isOnline) {
-                              setState(() {
-                                _selectedUserId = userId;
-                                _selectedUserName = userName;
-                                _selectedUserProfilePic = profilePic;
-                                _selectedUserIsOnline = isOnline;
-                                _viewingContactProfile = null;
-                              });
-                            },
+                            onChatSelected:
+                                (userId, userName, profilePic, isOnline) {
+                                  setState(() {
+                                    _selectedUserId = userId;
+                                    _selectedUserName = userName;
+                                    _selectedUserProfilePic = profilePic;
+                                    _selectedUserIsOnline = isOnline;
+                                    _viewingContactProfile = null;
+                                  });
+                                },
                           ),
                         ),
                       ),
@@ -522,7 +546,9 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                             ],
                           ),
                           clipBehavior: Clip.antiAlias,
-                          child: _selectedUserId != null && _selectedUserName != null
+                          child:
+                              _selectedUserId != null &&
+                                  _selectedUserName != null
                               ? ChatScreen(
                                   key: ValueKey(_selectedUserId),
                                   receiverId: _selectedUserId!,
@@ -531,7 +557,13 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                                   receiverIsOnline: _selectedUserIsOnline,
                                   isDesktop: true,
                                   onViewProfile:
-                                      (userId, name, username, bio, profilepic) {
+                                      (
+                                        userId,
+                                        name,
+                                        username,
+                                        bio,
+                                        profilepic,
+                                      ) {
                                         setState(() {
                                           _viewingContactProfile = {
                                             'userId': userId,
@@ -547,15 +579,15 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                                   child: Padding(
                                     padding: const EdgeInsets.all(24),
                                     child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Container(
                                           padding: const EdgeInsets.all(18),
                                           decoration: BoxDecoration(
-                                            color: colorScheme.primary.withValues(
-                                              alpha: 0.1,
-                                            ),
+                                            color: colorScheme.primary
+                                                .withValues(alpha: 0.1),
                                             shape: BoxShape.circle,
                                           ),
                                           child: huge.HugeIcon(
@@ -631,7 +663,9 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                                   border: Border(
                                     bottom: BorderSide(
                                       color: colorScheme.outlineVariant
-                                          .withValues(alpha: isDark ? 0.3 : 0.6),
+                                          .withValues(
+                                            alpha: isDark ? 0.3 : 0.6,
+                                          ),
                                     ),
                                   ),
                                 ),
@@ -904,7 +938,9 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.2 : 0.04,
+                      ),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),
@@ -954,12 +990,16 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                               ),
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? colorScheme.primary.withValues(alpha: 0.12)
+                                    ? colorScheme.primary.withValues(
+                                        alpha: 0.12,
+                                      )
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(14),
                                 border: Border.all(
                                   color: isSelected
-                                      ? colorScheme.primary.withValues(alpha: 0.4)
+                                      ? colorScheme.primary.withValues(
+                                          alpha: 0.4,
+                                        )
                                       : Colors.transparent,
                                   width: 1,
                                 ),
