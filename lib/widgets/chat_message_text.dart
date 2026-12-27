@@ -1,3 +1,4 @@
+import 'package:cuqter/utils/responsive.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -84,37 +85,32 @@ class ChatMessageText extends StatelessWidget {
 
   /// Returns the customized font size for emoji-only messages
   /// depending on how many emojis are present.
-  double _getEmojiFontSize(int emojiCount) {
-    switch (emojiCount) {
-      case 1:
-        return 48.0;
-      case 2:
-        return 40.0;
-      case 3:
-        return 32.0;
-      case 4:
-      case 5:
-        return 26.0;
-      default:
-        return 20.0;
-    }
+  double _getEmojiFontSize(BuildContext context, int emojiCount) {
+    final double base = switch (emojiCount) {
+      1 => 42.0,
+      2 => 34.0,
+      3 => 28.0,
+      4 || 5 => 24.0,
+      _ => 19.0,
+    };
+    return context.sp(base);
   }
 
   @override
   Widget build(BuildContext context) {
     final emojiCount = _emojiOnlyCount(text);
     if (emojiCount != null) {
-      final double size = _getEmojiFontSize(emojiCount);
+      final double size = _getEmojiFontSize(context, emojiCount);
       return SelectableText.rich(
         TextSpan(
           text: text,
-          style: baseStyle.copyWith(fontSize: size, height: 1.1),
+          style: baseStyle.copyWith(fontSize: size, height: 1.12),
           children: trailing != null
               ? [
                   WidgetSpan(
                     alignment: PlaceholderAlignment.bottom,
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 8.0),
+                      padding: EdgeInsets.only(left: context.dp(6.0)),
                       child: trailing!,
                     ),
                   ),

@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:cuqter/utils/responsive.dart';
 
 class InlineAudioPlayer extends StatefulWidget {
   final String source;
@@ -115,13 +116,18 @@ class _InlineAudioPlayerState extends State<InlineAudioPlayer> {
         : 0.0;
 
     return Container(
-      width: 280, // Fixed width for consistent bubble size
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      constraints: BoxConstraints(
+        maxWidth: (MediaQuery.sizeOf(context).width * 0.66).clamp(200.0, 280.0),
+      ),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.dp(12),
+        vertical: context.dp(10),
+      ),
       decoration: BoxDecoration(
         color: widget.isMe
             ? Colors.white.withValues(alpha: 0.2)
             : Colors.orange.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(context.dp(20)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -139,12 +145,12 @@ class _InlineAudioPlayerState extends State<InlineAudioPlayer> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: context.sp(13.5),
                     fontWeight: FontWeight.bold,
                     color: textColor,
                   ),
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: context.dp(6)),
                 // Waveform Slider
                 SimulatedWaveformSlider(
                   progress: progress,
@@ -156,7 +162,7 @@ class _InlineAudioPlayerState extends State<InlineAudioPlayer> {
                     await _audioPlayer.seek(Duration(milliseconds: newMillis));
                   },
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: context.dp(6)),
                 // Time and File Size
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -164,18 +170,23 @@ class _InlineAudioPlayerState extends State<InlineAudioPlayer> {
                     Text(
                       _formatDuration(_position),
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: context.sp(10.5),
                         color: textColor.withValues(alpha: 0.8),
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    Text(
-                      widget.fileSize.isNotEmpty
-                          ? '${widget.titlePrefix} • ${widget.fileSize}'
-                          : '${widget.titlePrefix} Message',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: textColor.withValues(alpha: 0.8),
+                    SizedBox(width: context.dp(6)),
+                    Flexible(
+                      child: Text(
+                        widget.fileSize.isNotEmpty
+                            ? '${widget.titlePrefix} • ${widget.fileSize}'
+                            : '${widget.titlePrefix} Message',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: context.sp(10.5),
+                          color: textColor.withValues(alpha: 0.8),
+                        ),
                       ),
                     ),
                   ],
@@ -183,7 +194,7 @@ class _InlineAudioPlayerState extends State<InlineAudioPlayer> {
               ],
             ),
           ),
-          const SizedBox(width: 16),
+          SizedBox(width: context.dp(12)),
           // Right Side: Play/Pause Button
           InkWell(
             onTap: () async {

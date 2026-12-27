@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
+import 'package:cuqter/utils/responsive.dart';
 
 class FaqPage extends StatefulWidget {
   const FaqPage({super.key});
@@ -92,43 +93,55 @@ class _FaqPageState extends State<FaqPage> {
         elevation: 0,
         iconTheme: IconThemeData(color: colorScheme.onSurface),
       ),
-      body: Column(
-        children: [
-          _buildSearchBar(colorScheme),
-          _buildCategoryFilter(colorScheme),
-          Expanded(
-            child: _filteredFaqs.isEmpty
-                ? _buildEmptyState(colorScheme)
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 10,
-                    ),
-                    itemCount: _filteredFaqs.length,
-                    itemBuilder: (context, index) {
-                      final faq = _filteredFaqs[index];
-                      return _buildFaqTile(faq, colorScheme);
-                    },
-                  ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            children: [
+              _buildSearchBar(colorScheme),
+              _buildCategoryFilter(colorScheme),
+              SizedBox(height: context.dp(4)),
+              Expanded(
+                child: _filteredFaqs.isEmpty
+                    ? _buildEmptyState(colorScheme)
+                    : ListView.builder(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(12),
+                          vertical: context.dp(6),
+                        ),
+                        itemCount: _filteredFaqs.length,
+                        itemBuilder: (context, index) {
+                          final faq = _filteredFaqs[index];
+                          return _buildFaqTile(faq, colorScheme);
+                        },
+                      ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildSearchBar(ColorScheme colorScheme) {
     return Padding(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(
+        context.dp(12),
+        context.dp(6),
+        context.dp(12),
+        context.dp(8),
+      ),
       child: Container(
         decoration: BoxDecoration(
           color: colorScheme.onSurface.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(context.dp(16)),
           border: Border.all(
             color: colorScheme.onSurface.withValues(alpha: 0.06),
           ),
         ),
         child: TextField(
           controller: _searchController,
+          style: TextStyle(fontSize: context.sp(14)),
           onChanged: (val) {
             setState(() {
               _searchQuery = val;
@@ -137,16 +150,19 @@ class _FaqPageState extends State<FaqPage> {
           decoration: InputDecoration(
             hintText: 'Search answers, keywords...',
             hintStyle: TextStyle(
+              fontSize: context.sp(13),
               color: colorScheme.onSurface.withValues(alpha: 0.4),
             ),
             prefixIcon: Icon(
               Icons.search,
+              size: context.dp(20),
               color: colorScheme.onSurface.withValues(alpha: 0.4),
             ),
             suffixIcon: _searchQuery.isNotEmpty
                 ? IconButton(
                     icon: Icon(
                       Icons.clear,
+                      size: context.dp(18),
                       color: colorScheme.onSurface.withValues(alpha: 0.4),
                     ),
                     onPressed: () {
@@ -158,7 +174,8 @@ class _FaqPageState extends State<FaqPage> {
                   )
                 : null,
             border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(vertical: context.dp(10)),
           ),
         ),
       ),
@@ -166,27 +183,27 @@ class _FaqPageState extends State<FaqPage> {
   }
 
   Widget _buildCategoryFilter(ColorScheme colorScheme) {
-    return SizedBox(
-      height: 40,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(left: 20, right: 8),
-        itemCount: _categories.length,
-        itemBuilder: (context, index) {
-          final cat = _categories[index];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: context.dp(12)),
+      child: Row(
+        children: _categories.map((cat) {
           final isSelected = _selectedCategory == cat;
           return Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: EdgeInsets.only(right: context.dp(8)),
             child: FilterChip(
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               selected: isSelected,
               label: Text(
                 cat,
+                textScaler: context.clampedTextScaler(maxScale: 1.15),
                 style: TextStyle(
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                   color: isSelected
                       ? colorScheme.onPrimary
                       : colorScheme.onSurface,
-                  fontSize: 12,
+                  fontSize: context.sp(12),
                 ),
               ),
               selectedColor: colorScheme.primary,
@@ -197,7 +214,7 @@ class _FaqPageState extends State<FaqPage> {
                 });
               },
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(context.dp(16)),
                 side: BorderSide(
                   color: isSelected
                       ? Colors.transparent
@@ -207,17 +224,17 @@ class _FaqPageState extends State<FaqPage> {
               showCheckmark: false,
             ),
           );
-        },
+        }).toList(),
       ),
     );
   }
 
   Widget _buildFaqTile(Map<String, String> faq, ColorScheme colorScheme) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: EdgeInsets.only(bottom: context.dp(8)),
       decoration: BoxDecoration(
         color: colorScheme.onSurface.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(context.dp(16)),
         border: Border.all(
           color: colorScheme.onSurface.withValues(alpha: 0.05),
         ),
@@ -225,12 +242,20 @@ class _FaqPageState extends State<FaqPage> {
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(
+          dense: true,
+          tilePadding: EdgeInsets.symmetric(
+            horizontal: context.dp(12),
+            vertical: context.dp(2),
+          ),
           title: Text(
             faq["question"]!,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: context.sp(14),
+            ),
           ),
           leading: Container(
-            padding: const EdgeInsets.all(8),
+            padding: EdgeInsets.all(context.dp(7)),
             decoration: BoxDecoration(
               color: colorScheme.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
@@ -238,21 +263,21 @@ class _FaqPageState extends State<FaqPage> {
             child: Icon(
               Icons.help_outline_rounded,
               color: colorScheme.primary,
-              size: 18,
+              size: context.dp(17),
             ),
           ),
-          childrenPadding: const EdgeInsets.only(
-            left: 20,
-            right: 20,
-            bottom: 20,
+          childrenPadding: EdgeInsets.only(
+            left: context.dp(14),
+            right: context.dp(14),
+            bottom: context.dp(12),
           ),
           expandedAlignment: Alignment.topLeft,
           children: [
             Text(
               faq["answer"]!,
               style: TextStyle(
-                fontSize: 13,
-                height: 1.5,
+                fontSize: context.sp(13),
+                height: 1.45,
                 color: colorScheme.onSurface.withValues(alpha: 0.7),
               ),
             ),
@@ -264,32 +289,37 @@ class _FaqPageState extends State<FaqPage> {
 
   Widget _buildEmptyState(ColorScheme colorScheme) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          huge.HugeIcon(
-            icon: huge.HugeIcons.strokeRoundedHelpCircle,
-            color: colorScheme.onSurface.withValues(alpha: 0.3),
-            size: 64,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No matching FAQ found',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface.withValues(alpha: 0.6),
+      child: Padding(
+        padding: EdgeInsets.all(context.dp(20)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            huge.HugeIcon(
+              icon: huge.HugeIcons.strokeRoundedHelpCircle,
+              color: colorScheme.onSurface.withValues(alpha: 0.3),
+              size: context.dp(50),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Try adjusting your search terms or category filters',
-            style: TextStyle(
-              fontSize: 12,
-              color: colorScheme.onSurface.withValues(alpha: 0.4),
+            SizedBox(height: context.dp(12)),
+            Text(
+              'No matching FAQ found',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: context.sp(15),
+                fontWeight: FontWeight.bold,
+                color: colorScheme.onSurface.withValues(alpha: 0.6),
+              ),
             ),
-          ),
-        ],
+            SizedBox(height: context.dp(6)),
+            Text(
+              'Try adjusting your search terms or category filters',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: context.sp(12),
+                color: colorScheme.onSurface.withValues(alpha: 0.4),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

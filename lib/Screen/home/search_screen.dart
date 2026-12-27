@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/Screen/profile/userprofile.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
@@ -16,6 +18,25 @@ class _SearchScreenState extends State<SearchScreen> {
   String _searchQuery = "";
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
+  late final Stream<DocumentSnapshot> _currentUserStream;
+  late final Stream<QuerySnapshot> _friendRequestsStream;
+  late final Stream<QuerySnapshot> _usersStream;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = _auth.currentUser?.uid;
+    _currentUserStream = uid != null
+        ? _firestore.collection('users').doc(uid).snapshots()
+        : const Stream.empty();
+    _friendRequestsStream = uid != null
+        ? _firestore
+              .collection('friend_requests')
+              .where('senderId', isEqualTo: uid)
+              .snapshots()
+        : const Stream.empty();
+    _usersStream = _firestore.collection('users').snapshots();
+  }
 
   @override
   void dispose() {
@@ -34,13 +55,14 @@ class _SearchScreenState extends State<SearchScreen> {
           children: [
             // Custom Search Bar Header
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16.0,
-                vertical: 8.0,
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(12),
+                vertical: context.dp(6),
               ),
               child: Row(
                 children: [
                   IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(Icons.arrow_back, color: colorScheme.onSurface),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -48,17 +70,20 @@ class _SearchScreenState extends State<SearchScreen> {
                     child: TextField(
                       controller: _searchController,
                       autofocus: true,
+                      style: TextStyle(fontSize: context.sp(14.5)),
                       decoration: InputDecoration(
+                        isDense: true,
                         hintText: 'Search...',
+                        hintStyle: TextStyle(fontSize: context.sp(14)),
                         filled: true,
                         fillColor: colorScheme.surfaceContainerHighest
                             .withValues(alpha: 0.3),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 0.0,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: context.dp(14),
+                          vertical: context.dp(9),
                         ),
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
+                          borderRadius: BorderRadius.circular(context.dp(20)),
                           borderSide: BorderSide.none,
                         ),
                         suffixIcon: _searchQuery.isNotEmpty
@@ -87,12 +112,7 @@ class _SearchScreenState extends State<SearchScreen> {
             // Search Results Grid
             Expanded(
               child: StreamBuilder<DocumentSnapshot>(
-                stream: _auth.currentUser != null
-                    ? _firestore
-                          .collection('users')
-                          .doc(_auth.currentUser!.uid)
-                          .snapshots()
-                    : const Stream.empty(),
+                stream: _currentUserStream,
                 builder: (context, userSnapshot) {
                   List<dynamic> myContacts = [];
                   if (userSnapshot.hasData &&
@@ -105,15 +125,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   }
 
                   return StreamBuilder<QuerySnapshot>(
-                    stream: _auth.currentUser != null
-                        ? _firestore
-                              .collection('friend_requests')
-                              .where(
-                                'senderId',
-                                isEqualTo: _auth.currentUser!.uid,
-                              )
-                              .snapshots()
-                        : const Stream.empty(),
+                    stream: _friendRequestsStream,
                     builder: (context, requestSnapshot) {
                       Set<String> requestedUserIds = {};
                       if (requestSnapshot.hasData) {
@@ -123,7 +135,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       }
 
                       return StreamBuilder<QuerySnapshot>(
-                        stream: _firestore.collection('users').snapshots(),
+                        stream: _usersStream,
                         builder: (context, snapshot) {
                           if (snapshot.connectionState ==
                               ConnectionState.waiting) {
@@ -143,6 +155,13 @@ class _SearchScreenState extends State<SearchScreen> {
                                 }
 
                                 var data = doc.data() as Map<String, dynamic>?;
+                                final bool isPrivate =
+                                    (data?['isPrivate'] == true) ||
+                                    (data?['privacy_is_private'] == true);
+                                if (isPrivate) {
+                                  return false; // Hide private profiles from search
+                                }
+
                                 String username = (data?['username'] ?? '')
                                     .toString()
                                     .toLowerCase();
@@ -177,13 +196,15 @@ class _SearchScreenState extends State<SearchScreen> {
                           }
 
                           return GridView.builder(
-                            padding: const EdgeInsets.all(16.0),
+                            keyboardDismissBehavior:
+                                ScrollViewKeyboardDismissBehavior.onDrag,
+                            padding: EdgeInsets.all(context.dp(12)),
                             gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 16,
-                                  mainAxisSpacing: 16,
-                                  childAspectRatio: 0.95,
+                                SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: context.dp(195),
+                                  crossAxisSpacing: context.dp(10),
+                                  mainAxisSpacing: context.dp(10),
+                                  mainAxisExtent: context.dp(174),
                                 ),
                             itemCount: users.length,
                             itemBuilder: (context, index) {
@@ -194,313 +215,289 @@ class _SearchScreenState extends State<SearchScreen> {
                               String profilePic = userData['profilepic'] ?? '';
                               String bio = userData['bio'] ?? '';
 
-                              return Stack(
-                                clipBehavior: Clip.none,
-                                children: [
-                                  GestureDetector(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        PageRouteBuilder(
-                                          pageBuilder:
-                                              (
-                                                context,
-                                                animation,
-                                                secondaryAnimation,
-                                              ) => UserProfilePage(
-                                                userId: users[index].id,
-                                                name: name,
-                                                username: username,
-                                                bio: bio,
-                                                profilepic: profilePic,
-                                                isFriend:
-                                                    false, // Already filtered out
-                                                isRequested: requestedUserIds
-                                                    .contains(users[index].id),
-                                              ),
-                                          transitionsBuilder:
-                                              (
-                                                context,
-                                                animation,
-                                                secondaryAnimation,
-                                                child,
-                                              ) {
-                                                return FadeTransition(
-                                                  opacity: animation,
-                                                  child: ScaleTransition(
-                                                    scale:
-                                                        Tween<double>(
-                                                          begin: 0.95,
-                                                          end: 1.0,
-                                                        ).animate(
-                                                          CurvedAnimation(
-                                                            parent: animation,
-                                                            curve: Curves
-                                                                .easeOutCubic,
-                                                          ),
-                                                        ),
-                                                    child: child,
-                                                  ),
-                                                );
-                                              },
-                                          transitionDuration: const Duration(
-                                            milliseconds: 250,
+                              return RepaintBoundary(
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    GestureDetector(
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) => UserProfilePage(
+                                              userId: users[index].id,
+                                              name: name,
+                                              username: username,
+                                              bio: bio,
+                                              profilepic: profilePic,
+                                              isFriend:
+                                                  false, // Already filtered out
+                                              isRequested: requestedUserIds
+                                                  .contains(users[index].id),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: context.dp(10),
+                                          vertical: context.dp(12),
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: colorScheme
+                                              .surfaceContainerHighest
+                                              .withValues(alpha: 0.3),
+                                          borderRadius: BorderRadius.circular(
+                                            context.dp(18),
+                                          ),
+                                          border: Border.all(
+                                            color: colorScheme.onSurface
+                                                .withValues(alpha: 0.05),
                                           ),
                                         ),
-                                      );
-                                    },
-                                    child: Container(
-                                      margin: const EdgeInsets.only(right: 12),
-                                      width: double.infinity,
-                                      decoration: BoxDecoration(
-                                        color: colorScheme
-                                            .surfaceContainerHighest
-                                            .withValues(alpha: 0.3),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: colorScheme.onSurface
-                                              .withValues(alpha: 0.05),
-                                        ),
-                                      ),
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Hero(
-                                            tag: 'profile_pic_hero_$username',
-                                            child: CircleAvatar(
-                                              radius: 36,
-                                              backgroundColor: colorScheme
-                                                  .primary
-                                                  .withValues(alpha: 0.1),
-                                              backgroundImage:
-                                                  profilePic.isNotEmpty
-                                                  ? (profilePic.startsWith(
-                                                              'http',
-                                                            )
-                                                            ? ResizeImage(
-                                                                CachedNetworkImageProvider(
-                                                                  profilePic,
-                                                                ),
-                                                                width: 160,
-                                                                height: 160,
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Hero(
+                                              tag:
+                                                  'profile_pic_hero_${users[index].id}',
+                                              child: CircleAvatar(
+                                                radius: context.dp(28),
+                                                backgroundColor: colorScheme
+                                                    .primary
+                                                    .withValues(alpha: 0.1),
+                                                backgroundImage:
+                                                    profilePic.isNotEmpty
+                                                    ? (profilePic.startsWith(
+                                                                'http',
                                                               )
-                                                            : AssetImage(
-                                                                profilePic,
-                                                              ))
-                                                        as ImageProvider
-                                                  : null,
-                                            child: !(profilePic.isNotEmpty) ? const Icon(Icons.person, color: Colors.grey) : null,
+                                                              ? ResizeImage(
+                                                                  CachedNetworkImageProvider(
+                                                                    profilePic,
+                                                                  ),
+                                                                  width: 160,
+                                                                  height: 160,
+                                                                )
+                                                              : AssetImage(
+                                                                  profilePic,
+                                                                ))
+                                                          as ImageProvider
+                                                    : null,
+                                                onBackgroundImageError:
+                                                    profilePic.isNotEmpty
+                                                    ? (_, _) {}
+                                                    : null,
+                                                child: !(profilePic.isNotEmpty)
+                                                    ? Icon(
+                                                        Icons.person,
+                                                        color: Colors.grey,
+                                                        size: context.dp(24),
+                                                      )
+                                                    : null,
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 12),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8.0,
-                                            ),
-                                            child: Text(
+                                            SizedBox(height: context.dp(8)),
+                                            Text(
                                               name,
                                               style: TextStyle(
                                                 fontWeight: FontWeight.bold,
-                                                fontSize: 16,
+                                                fontSize: context.sp(14.5),
                                                 color: colorScheme.onSurface,
                                               ),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               textAlign: TextAlign.center,
                                             ),
-                                          ),
-                                          const SizedBox(height: 12),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 20,
-                                              vertical: 6,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              border: Border.all(
-                                                color: colorScheme.primary,
+                                            SizedBox(height: context.dp(8)),
+                                            Container(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal: context.dp(16),
+                                                vertical: context.dp(5),
                                               ),
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                            ),
-                                            child: Text(
-                                              'View',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: colorScheme.primary,
-                                                fontWeight: FontWeight.bold,
+                                              decoration: BoxDecoration(
+                                                border: Border.all(
+                                                  color: colorScheme.primary,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                              ),
+                                              child: Text(
+                                                'View',
+                                                textScaler: context
+                                                    .clampedTextScaler(
+                                                      maxScale: 1.15,
+                                                    ),
+                                                style: TextStyle(
+                                                  fontSize: context.sp(12),
+                                                  color: colorScheme.primary,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  Positioned(
-                                    right: 0,
-                                    top: 0,
-                                    bottom: 0,
-                                    child: Center(
-                                      child: GestureDetector(
-                                        onTap: () async {
-                                          if (_auth.currentUser == null) return;
-                                          String currentUserId =
-                                              _auth.currentUser!.uid;
-                                          String targetUserId = users[index].id;
+                                    Positioned(
+                                      right: context.dp(8),
+                                      top: context.dp(8),
+                                      child: Center(
+                                        child: GestureDetector(
+                                          onTap: () async {
+                                            if (_auth.currentUser == null)
+                                              return;
+                                            String currentUserId =
+                                                _auth.currentUser!.uid;
+                                            String targetUserId =
+                                                users[index].id;
 
-                                          if (requestedUserIds.contains(
-                                            targetUserId,
-                                          )) {
-                                            return; // Already requested
-                                          }
-
-                                          String requestId =
-                                              '${currentUserId}_$targetUserId';
-
-                                          try {
-                                            DocumentSnapshot myDoc =
-                                                await _firestore
-                                                    .collection('users')
-                                                    .doc(currentUserId)
-                                                    .get();
-                                            String myName =
-                                                (myDoc.data()
-                                                    as Map<
-                                                      String,
-                                                      dynamic
-                                                    >?)?['name'] ??
-                                                'Unknown User';
-                                            String myPic =
-                                                (myDoc.data()
-                                                    as Map<
-                                                      String,
-                                                      dynamic
-                                                    >?)?['profilepic'] ??
-                                                '';
-
-                                            await _firestore
-                                                .collection('friend_requests')
-                                                .doc(requestId)
-                                                .set({
-                                                  'senderId': currentUserId,
-                                                  'receiverId': targetUserId,
-                                                  'status': 'pending',
-                                                  'senderName': myName,
-                                                  'senderProfilePic': myPic,
-                                                  'timestamp':
-                                                      FieldValue.serverTimestamp(),
-                                                });
-
-                                            await _firestore
-                                                .collection('notifications')
-                                                .doc(
-                                                  'friend_request_$requestId',
-                                                )
-                                                .set({
-                                                  'notificationId':
-                                                      'friend_request_$requestId',
-                                                  'type': 'friend_request',
-                                                  'requestId': requestId,
-                                                  'senderId': currentUserId,
-                                                  'receiverId': targetUserId,
-                                                  'senderName': myName,
-                                                  'senderProfilePic': myPic,
-                                                  'title': 'Friend Request',
-                                                  'body':
-                                                      '$myName sent you a friend request',
-                                                  'timestamp':
-                                                      FieldValue.serverTimestamp(),
-                                                  'isRead': false,
-                                                });
-
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                SnackBar(
-                                                  content: Text(
-                                                    'Friend request sent to $name!',
-                                                  ),
-                                                ),
-                                              );
+                                            if (requestedUserIds.contains(
+                                              targetUserId,
+                                            )) {
+                                              return; // Already requested
                                             }
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              ScaffoldMessenger.of(
-                                                context,
-                                              ).showSnackBar(
-                                                const SnackBar(
-                                                  content: Text(
-                                                    'Failed to send request',
-                                                  ),
-                                                ),
-                                              );
+
+                                            String requestId =
+                                                '${currentUserId}_$targetUserId';
+
+                                            try {
+                                              DocumentSnapshot myDoc =
+                                                  await _firestore
+                                                      .collection('users')
+                                                      .doc(currentUserId)
+                                                      .get();
+                                              String myName =
+                                                  (myDoc.data()
+                                                      as Map<
+                                                        String,
+                                                        dynamic
+                                                      >?)?['name'] ??
+                                                  'Unknown User';
+                                              String myPic =
+                                                  (myDoc.data()
+                                                      as Map<
+                                                        String,
+                                                        dynamic
+                                                      >?)?['profilepic'] ??
+                                                  '';
+
+                                              await _firestore
+                                                  .collection('friend_requests')
+                                                  .doc(requestId)
+                                                  .set({
+                                                    'senderId': currentUserId,
+                                                    'receiverId': targetUserId,
+                                                    'status': 'pending',
+                                                    'senderName': myName,
+                                                    'senderProfilePic': myPic,
+                                                    'timestamp':
+                                                        FieldValue.serverTimestamp(),
+                                                  });
+
+                                              await _firestore
+                                                  .collection('notifications')
+                                                  .doc(
+                                                    'friend_request_$requestId',
+                                                  )
+                                                  .set({
+                                                    'notificationId':
+                                                        'friend_request_$requestId',
+                                                    'type': 'friend_request',
+                                                    'requestId': requestId,
+                                                    'senderId': currentUserId,
+                                                    'receiverId': targetUserId,
+                                                    'senderName': myName,
+                                                    'senderProfilePic': myPic,
+                                                    'title': 'Friend Request',
+                                                    'body':
+                                                        '$myName sent you a friend request',
+                                                    'timestamp':
+                                                        FieldValue.serverTimestamp(),
+                                                    'isRead': false,
+                                                  });
+
+                                              if (context.mounted) {
+                                                showCustomSnackBar(
+                                                  context,
+                                                  'Friend request sent to $name!',
+                                                  type: SnackBarType.success,
+                                                );
+                                              }
+                                            } catch (e) {
+                                              if (context.mounted) {
+                                                showCustomSnackBar(
+                                                  context,
+                                                  'Failed to send request',
+                                                  type: SnackBarType.error,
+                                                );
+                                              }
                                             }
-                                          }
-                                        },
-                                        child: AnimatedContainer(
-                                          duration: const Duration(
-                                            milliseconds: 300,
-                                          ),
-                                          curve: Curves.easeInOut,
-                                          padding: const EdgeInsets.all(4),
-                                          decoration: BoxDecoration(
-                                            color:
-                                                requestedUserIds.contains(
-                                                  users[index].id,
-                                                )
-                                                ? colorScheme.primary
-                                                : colorScheme.surface,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: colorScheme.primary,
-                                              width: 1.5,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black.withValues(
-                                                  alpha: 0.1,
-                                                ),
-                                                blurRadius: 4,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
-                                          ),
-                                          child: AnimatedSwitcher(
+                                          },
+                                          child: AnimatedContainer(
                                             duration: const Duration(
                                               milliseconds: 300,
                                             ),
-                                            transitionBuilder:
-                                                (child, animation) =>
-                                                    ScaleTransition(
-                                                      scale: animation,
-                                                      child: child,
-                                                    ),
-                                            child: Icon(
-                                              requestedUserIds.contains(
-                                                    users[index].id,
-                                                  )
-                                                  ? Icons.check
-                                                  : Icons.add,
-                                              key: ValueKey(
-                                                requestedUserIds.contains(
-                                                  users[index].id,
-                                                ),
-                                              ),
-                                              size: 20,
+                                            curve: Curves.easeInOut,
+                                            padding: const EdgeInsets.all(4),
+                                            decoration: BoxDecoration(
                                               color:
                                                   requestedUserIds.contains(
                                                     users[index].id,
                                                   )
-                                                  ? colorScheme.onPrimary
-                                                  : colorScheme.primary,
+                                                  ? colorScheme.primary
+                                                  : colorScheme.surface,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: colorScheme.primary,
+                                                width: 1.5,
+                                              ),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: Colors.black
+                                                      .withValues(alpha: 0.1),
+                                                  blurRadius: 4,
+                                                  offset: const Offset(0, 2),
+                                                ),
+                                              ],
+                                            ),
+                                            child: AnimatedSwitcher(
+                                              duration: const Duration(
+                                                milliseconds: 300,
+                                              ),
+                                              transitionBuilder:
+                                                  (child, animation) =>
+                                                      ScaleTransition(
+                                                        scale: animation,
+                                                        child: child,
+                                                      ),
+                                              child: Icon(
+                                                requestedUserIds.contains(
+                                                      users[index].id,
+                                                    )
+                                                    ? Icons.check
+                                                    : Icons.add,
+                                                key: ValueKey(
+                                                  requestedUserIds.contains(
+                                                    users[index].id,
+                                                  ),
+                                                ),
+                                                size: 20,
+                                                color:
+                                                    requestedUserIds.contains(
+                                                      users[index].id,
+                                                    )
+                                                    ? colorScheme.onPrimary
+                                                    : colorScheme.primary,
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               );
                             },
                           );

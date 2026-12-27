@@ -1,10 +1,10 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/Screen/profile/userprofile.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class NotificationScreen extends StatefulWidget {
   const NotificationScreen({super.key});
@@ -84,7 +84,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
           icon: huge.HugeIcon(
             icon: huge.HugeIcons.strokeRoundedArrowLeft01,
             color: colorScheme.onSurface,
-            size: 24,
+            size: context.dp(22),
           ),
           onPressed: () => Navigator.pop(context),
         ),
@@ -93,8 +93,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
           style: TextStyle(
             color: colorScheme.onSurface,
             fontWeight: FontWeight.bold,
-            fontSize: 24,
-            letterSpacing: -0.5,
+            fontSize: context.sp(18),
+            letterSpacing: -0.3,
           ),
         ),
         centerTitle: false,
@@ -162,11 +162,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
                     if (combinedNotifications.isEmpty) {
                       return Center(
-                        child: Text(
-                          'No new notifications',
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: colorScheme.onSurface.withValues(alpha: 0.5),
+                        child: Padding(
+                          padding: EdgeInsets.all(context.dp(24)),
+                          child: Text(
+                            'No new notifications',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: context.sp(15),
+                              color: colorScheme.onSurface.withValues(alpha: 0.5),
+                            ),
                           ),
                         ),
                       );
@@ -204,56 +208,73 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         .toList();
 
                     return SingleChildScrollView(
-                      physics: kIsWeb
-                          ? const ClampingScrollPhysics(
-                              parent: RangeMaintainingScrollPhysics(),
-                            )
-                          : const BouncingScrollPhysics(
-                              parent: AlwaysScrollableScrollPhysics(),
-                            ),
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (friendRequests.isNotEmpty) ...[
-                            _buildSectionHeader('Friend Requests', colorScheme),
-                            const SizedBox(height: 12),
-                            _buildNotificationCard(
-                              context,
-                              notifications: friendRequests.map((item) {
-                                return _buildFriendRequestItem(
+                      physics: const ClampingScrollPhysics(
+                        parent: RangeMaintainingScrollPhysics(),
+                      ),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(12),
+                        vertical: context.dp(10),
+                      ),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 680),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (friendRequests.isNotEmpty) ...[
+                                _buildSectionHeader(
+                                  'Friend Requests',
+                                  colorScheme,
+                                ),
+                                SizedBox(height: context.dp(6)),
+                                _buildNotificationCard(
                                   context,
-                                  item: item,
-                                );
-                              }).toList(),
-                            ),
-                            const SizedBox(height: 24),
-                          ],
-                          if (statusLikes.isNotEmpty) ...[
-                            _buildSectionHeader('Status Likes', colorScheme),
-                            const SizedBox(height: 12),
-                            _buildNotificationCard(
-                              context,
-                              notifications: statusLikes.map((item) {
-                                return _buildStatusLikeItem(
+                                  notifications: friendRequests.map((item) {
+                                    return _buildFriendRequestItem(
+                                      context,
+                                      item: item,
+                                    );
+                                  }).toList(),
+                                ),
+                                SizedBox(height: context.dp(14)),
+                              ],
+                              if (statusLikes.isNotEmpty) ...[
+                                _buildSectionHeader(
+                                  'Status Likes',
+                                  colorScheme,
+                                ),
+                                SizedBox(height: context.dp(6)),
+                                _buildNotificationCard(
                                   context,
-                                  item: item,
-                                );
-                              }).toList(),
-                            ),
-                            const SizedBox(height: 24),
-                          ],
-                          if (otherNotifs.isNotEmpty) ...[
-                            _buildSectionHeader('Other Activity', colorScheme),
-                            const SizedBox(height: 12),
-                            _buildNotificationCard(
-                              context,
-                              notifications: otherNotifs.map((item) {
-                                return _buildGenericItem(context, item: item);
-                              }).toList(),
-                            ),
-                          ],
-                        ],
+                                  notifications: statusLikes.map((item) {
+                                    return _buildStatusLikeItem(
+                                      context,
+                                      item: item,
+                                    );
+                                  }).toList(),
+                                ),
+                                SizedBox(height: context.dp(14)),
+                              ],
+                              if (otherNotifs.isNotEmpty) ...[
+                                _buildSectionHeader(
+                                  'Other Activity',
+                                  colorScheme,
+                                ),
+                                SizedBox(height: context.dp(6)),
+                                _buildNotificationCard(
+                                  context,
+                                  notifications: otherNotifs.map((item) {
+                                    return _buildGenericItem(
+                                      context,
+                                      item: item,
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -265,13 +286,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   Widget _buildSectionHeader(String title, ColorScheme colorScheme) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4.0),
+      padding: EdgeInsets.only(left: context.dp(4)),
       child: Text(
         title,
         style: TextStyle(
-          fontSize: 18,
+          fontSize: context.sp(13),
           fontWeight: FontWeight.w600,
-          color: colorScheme.onSurface,
+          color: colorScheme.onSurface.withValues(alpha: 0.7),
         ),
       ),
     );
@@ -282,16 +303,32 @@ class _NotificationScreenState extends State<NotificationScreen> {
     required List<Widget> notifications,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final children = <Widget>[];
+    for (int i = 0; i < notifications.length; i++) {
+      if (i > 0) {
+        children.add(
+          Divider(
+            height: 1,
+            indent: context.dp(58),
+            color: colorScheme.onSurface.withValues(alpha: 0.06),
+          ),
+        );
+      }
+      children.add(notifications[i]);
+    }
     return Container(
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(context.dp(16)),
         border: Border.all(
           color: colorScheme.onSurface.withValues(alpha: 0.05),
           width: 1,
         ),
       ),
-      child: Column(children: notifications),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(context.dp(16)),
+        child: Column(children: children),
+      ),
     );
   }
 
@@ -311,46 +348,57 @@ class _NotificationScreenState extends State<NotificationScreen> {
     return InkWell(
       onTap: () => _navigateToProfile(senderId, name, imageUrl),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.dp(12),
+          vertical: context.dp(8),
+        ),
         child: Row(
           children: [
             CircleAvatar(
-              radius: 24,
+              radius: context.dp(18),
               backgroundImage: imageUrl.isNotEmpty
                   ? CachedNetworkImageProvider(imageUrl) as ImageProvider
                   : null,
               backgroundColor: colorScheme.surfaceContainerHighest,
               child: imageUrl.isEmpty
-                  ? Icon(Icons.person, color: colorScheme.onSurfaceVariant)
+                  ? Icon(
+                      Icons.person,
+                      color: colorScheme.onSurfaceVariant,
+                      size: context.dp(17),
+                    )
                   : null,
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: context.dp(10)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      fontSize: context.sp(14),
                       color: colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     'Sent you a friend request',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: context.sp(12.5),
                       color: colorScheme.onSurface.withValues(alpha: 0.6),
                     ),
                   ),
                   if (item['timestamp'] != null) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       _formatTimestamp(item['timestamp']),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: context.sp(11),
                         color: colorScheme.onSurface.withValues(alpha: 0.4),
                       ),
                     ),
@@ -358,7 +406,9 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ],
               ),
             ),
+            SizedBox(width: context.dp(6)),
             Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
                 _buildActionButton(
                   context,
@@ -379,7 +429,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                         .catchError((_) {});
                   },
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: context.dp(6)),
                 _buildActionButton(
                   context,
                   icon: huge.HugeIcons.strokeRoundedTick01,
@@ -433,13 +483,16 @@ class _NotificationScreenState extends State<NotificationScreen> {
     return InkWell(
       onTap: () => _navigateToProfile(senderId, name, imageUrl),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.dp(12),
+          vertical: context.dp(8),
+        ),
         child: Row(
           children: [
             Stack(
               children: [
                 CircleAvatar(
-                  radius: 24,
+                  radius: context.dp(18),
                   backgroundImage: imageUrl.isNotEmpty
                       ? CachedNetworkImageProvider(imageUrl) as ImageProvider
                       : null,
@@ -448,7 +501,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                       ? huge.HugeIcon(
                           icon: huge.HugeIcons.strokeRoundedUser,
                           color: colorScheme.onSurfaceVariant,
-                          size: 22,
+                          size: context.dp(17),
                         )
                       : null,
                 ),
@@ -456,47 +509,51 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   right: 0,
                   bottom: 0,
                   child: Container(
-                    padding: const EdgeInsets.all(3),
+                    padding: EdgeInsets.all(context.dp(2)),
                     decoration: const BoxDecoration(
                       color: Colors.redAccent,
                       shape: BoxShape.circle,
                     ),
-                    child: const huge.HugeIcon(
+                    child: huge.HugeIcon(
                       icon: huge.HugeIcons.strokeRoundedFavourite,
-                      size: 10,
+                      size: context.dp(8),
                       color: Colors.white,
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: context.dp(10)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      fontSize: context.sp(14),
                       color: colorScheme.onSurface,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     'Liked your status',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: context.sp(12.5),
                       color: colorScheme.onSurface.withValues(alpha: 0.6),
                     ),
                   ),
                   if (item['timestamp'] != null) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       _formatTimestamp(item['timestamp']),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: context.sp(11),
                         color: colorScheme.onSurface.withValues(alpha: 0.4),
                       ),
                     ),
@@ -504,6 +561,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ],
               ),
             ),
+            SizedBox(width: context.dp(6)),
             _buildActionButton(
               context,
               icon: huge.HugeIcons.strokeRoundedDelete02,
@@ -541,11 +599,14 @@ class _NotificationScreenState extends State<NotificationScreen> {
         }
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.dp(12),
+          vertical: context.dp(8),
+        ),
         child: Row(
           children: [
             CircleAvatar(
-              radius: 24,
+              radius: context.dp(18),
               backgroundImage: imageUrl.isNotEmpty
                   ? CachedNetworkImageProvider(imageUrl) as ImageProvider
                   : null,
@@ -554,39 +615,43 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   ? huge.HugeIcon(
                       icon: huge.HugeIcons.strokeRoundedNotification01,
                       color: colorScheme.onSurfaceVariant,
-                      size: 22,
+                      size: context.dp(17),
                     )
                   : null,
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: context.dp(10)),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      fontSize: context.sp(14),
                       color: colorScheme.onSurface,
                     ),
                   ),
                   if (body.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       body,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: context.sp(12.5),
                         color: colorScheme.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
                   if (item['timestamp'] != null) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 1),
                     Text(
                       _formatTimestamp(item['timestamp']),
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: context.sp(11),
                         color: colorScheme.onSurface.withValues(alpha: 0.4),
                       ),
                     ),
@@ -594,6 +659,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ],
               ),
             ),
+            SizedBox(width: context.dp(6)),
             _buildActionButton(
               context,
               icon: huge.HugeIcons.strokeRoundedDelete02,
@@ -648,15 +714,20 @@ class _NotificationScreenState extends State<NotificationScreen> {
     required Color color,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
+      customBorder: const CircleBorder(),
       child: Container(
-        padding: const EdgeInsets.all(8),
+        padding: EdgeInsets.all(context.dp(7)),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
           shape: BoxShape.circle,
         ),
-        child: huge.HugeIcon(icon: icon, color: color, size: 20),
+        child: huge.HugeIcon(
+          icon: icon,
+          color: color,
+          size: context.dp(17),
+        ),
       ),
     );
   }

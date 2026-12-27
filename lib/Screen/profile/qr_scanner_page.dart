@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/responsive.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -145,23 +147,48 @@ class _QrScannerPageState extends State<QrScannerPage> {
 
   void _showError(String message) {
     if (!mounted) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     _controller.stop();
 
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: const Text(
-          'Invalid Code',
-          style: TextStyle(fontWeight: FontWeight.bold),
+      barrierColor: AppColors.modalScrim(isDark),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
         ),
-        content: Text(message),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(20)),
+          side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+        ),
+        title: Text(
+          'Invalid Code',
+          style: TextStyle(
+            fontSize: context.sp(17),
+            fontWeight: FontWeight.bold,
+            color: AppColors.textMain(isDark),
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 360),
+          child: SingleChildScrollView(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: context.sp(13.5),
+                color: AppColors.textMuted(isDark),
+              ),
+            ),
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () {
-              Navigator.pop(context);
+              Navigator.pop(dialogContext);
               setState(() {
                 _isProcessing = false;
               });

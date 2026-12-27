@@ -95,18 +95,34 @@ class BiometricService {
     }
   }
 
+  static String hashPin(String pin) =>
+      sha256.convert(utf8.encode(pin.trim())).toString();
+
   static Future<void> setTwoStepVerificationPin(String pin) async {
-    final hash = sha256.convert(utf8.encode(pin)).toString();
+    final hash = hashPin(pin);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_pinHashKey, hash);
     await prefs.setBool(_twoStepEnabledKey, true);
   }
 
   static Future<bool> verifySecurityPin(String pin) async {
-    final inputHash = sha256.convert(utf8.encode(pin)).toString();
+    final inputHash = hashPin(pin);
     final prefs = await SharedPreferences.getInstance();
     final storedHash = prefs.getString(_pinHashKey);
     return storedHash != null && storedHash == inputHash;
+  }
+
+  static Future<void> syncTwoStepLocalCache({
+    required bool enabled,
+    String? pinHash,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_twoStepEnabledKey, enabled);
+    if (enabled && pinHash != null && pinHash.isNotEmpty) {
+      await prefs.setString(_pinHashKey, pinHash);
+    } else if (!enabled) {
+      await prefs.remove(_pinHashKey);
+    }
   }
 
   static Future<void> disableTwoStepVerification() async {

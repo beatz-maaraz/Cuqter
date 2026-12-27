@@ -1,6 +1,6 @@
-import 'dart:ui' as ui;
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class FullScreenProfilePicPage extends StatelessWidget {
   final String imageUrl;
@@ -49,23 +49,24 @@ class FullScreenProfilePicPage extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            top: MediaQuery.of(context).padding.top + 16,
-            left: 16,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                child: Container(
-                  color: Colors.white.withValues(alpha: 0.1),
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                    onPressed: () => Navigator.pop(context),
+          SafeArea(
+            child: Padding(
+              padding: EdgeInsets.all(context.dp(12)),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xCC18181B),
+                  borderRadius: BorderRadius.circular(context.dp(12)),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.16),
                   ),
+                ),
+                child: IconButton(
+                  icon: Icon(
+                    Icons.arrow_back_ios_new,
+                    color: Colors.white,
+                    size: context.dp(18),
+                  ),
+                  onPressed: () => Navigator.pop(context),
                 ),
               ),
             ),

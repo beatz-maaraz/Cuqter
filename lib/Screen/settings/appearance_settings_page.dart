@@ -1,9 +1,11 @@
 import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/responsive.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/providers/theme_provider.dart';
+import 'package:cuqter/widgets/compact_switch.dart';
 
 class AppearanceSettingsPage extends StatefulWidget {
   const AppearanceSettingsPage({super.key});
@@ -13,297 +15,336 @@ class AppearanceSettingsPage extends StatefulWidget {
 }
 
 class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
-  int _selectedIconIndex = 0;
-  bool _isLoading = true;
-
-  final List<Map<String, dynamic>> _appIcons = [
-    {
-      'name': 'Classic Violet',
-      'colors': [const Color(0xFF7C3AED), const Color(0xFFC4B5FD)],
-      'textColor': Colors.white,
-    },
-    {
-      'name': 'Stealth Midnight',
-      'colors': [const Color(0xFF0F172A), const Color(0xFF1E293B)],
-      'textColor': const Color(0xFFC4B5FD),
-    },
-    {
-      'name': 'Ocean Breeze',
-      'colors': [const Color(0xFF0EA5E9), const Color(0xFF06B6D4)],
-      'textColor': Colors.white,
-    },
-    {
-      'name': 'Sunset Glow',
-      'colors': [const Color(0xFFF43F5E), const Color(0xFFF97316)],
-      'textColor': Colors.white,
-    },
-    {
-      'name': 'Mint Fresh',
-      'colors': [const Color(0xFF10B981), const Color(0xFF059669)],
-      'textColor': Colors.white,
-    },
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _loadAppIconPreference();
-  }
-
-  Future<void> _loadAppIconPreference() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      setState(() {
-        _selectedIconIndex = prefs.getInt('selected_app_icon_index') ?? 0;
-        _isLoading = false;
-      });
-    } catch (_) {
-      setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _updateAppIconPreference(int index) async {
-    setState(() {
-      _selectedIconIndex = index;
-    });
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt('selected_app_icon_index', index);
-    } catch (_) {}
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final themeProvider = Provider.of<ThemeProvider>(context);
+    final themeMode = context.select<ThemeProvider, ThemeMode>(
+      (provider) => provider.themeMode,
+    );
+    final statusInNavigation = context.select<ThemeProvider, bool>(
+      (provider) => provider.statusInNavigation,
+    );
+    final showNavLabels = context.select<ThemeProvider, bool>(
+      (provider) => provider.showNavigationLabels,
+    );
+    final showFriendsAlphabet = context.select<ThemeProvider, bool>(
+      (provider) => provider.showFriendsAlphabet,
+    );
 
     return Scaffold(
-      backgroundColor: colorScheme.surface,
+      backgroundColor: AppColors.primaryBg(
+        theme.brightness == Brightness.dark,
+      ),
       appBar: AppBar(
         title: Text(
           'Appearance',
           style: TextStyle(
+            fontSize: context.sp(19),
             fontWeight: FontWeight.bold,
-            color: colorScheme.onSurface,
+            color: AppColors.textMain(theme.brightness == Brightness.dark),
           ),
         ),
         centerTitle: true,
         backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
-        iconTheme: IconThemeData(color: colorScheme.onSurface),
+        iconTheme: IconThemeData(
+          size: context.dp(20),
+          color: AppColors.textMain(theme.brightness == Brightness.dark),
+        ),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: ListView(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(14),
+                vertical: context.dp(8),
+              ),
               children: [
-                _buildLivePreview(colorScheme, themeProvider),
-                const SizedBox(height: 30),
+                _buildLivePreview(colorScheme, themeMode),
+                SizedBox(height: context.dp(16)),
                 _buildSectionLabel('THEME MODE'),
-                const SizedBox(height: 12),
-                _buildThemeSelector(themeProvider, colorScheme),
-                const SizedBox(height: 30),
-                _buildSectionLabel('APP ICON STYLE'),
-                const SizedBox(height: 12),
-                _buildAppIconPicker(colorScheme),
-                const SizedBox(height: 20),
-                _buildHomeScreenMockup(colorScheme),
-                const SizedBox(height: 40),
+                SizedBox(height: context.dp(8)),
+                _buildThemeSelector(themeMode, colorScheme),
+                SizedBox(height: context.dp(16)),
+                _buildSectionLabel('LAYOUT'),
+                SizedBox(height: context.dp(8)),
+                _buildLayoutOptionsCard(
+                  colorScheme: colorScheme,
+                  statusInNavigation: statusInNavigation,
+                  showNavLabels: showNavLabels,
+                  showFriendsAlphabet: showFriendsAlphabet,
+                ),
+                SizedBox(height: context.dp(20)),
               ],
             ),
+          ),
+        ),
+      ),
     );
   }
 
   Widget _buildSectionLabel(String label) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Text(
-      label,
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w900,
-        letterSpacing: 1.5,
-        color: colorScheme.onSurface.withValues(alpha: 0.45),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: context.dp(4)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: context.sp(11),
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.0,
+          color: AppColors.textMuted(isDark),
+        ),
       ),
     );
   }
 
   Widget _buildLivePreview(
     ColorScheme colorScheme,
-    ThemeProvider themeProvider,
+    ThemeMode themeMode,
   ) {
     final isDark =
-        themeProvider.themeMode == ThemeMode.dark ||
-        (themeProvider.themeMode == ThemeMode.system &&
-            MediaQuery.of(context).platformBrightness == Brightness.dark);
+        themeMode == ThemeMode.dark ||
+        (themeMode == ThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+    const animDuration = Duration(milliseconds: 300);
+    const animCurve = Curves.easeOutCubic;
+    final cardWidth =
+        (MediaQuery.sizeOf(context).width - context.dp(28)).clamp(240.0, 652.0);
+    final bubbleMax = (cardWidth * 0.78).clamp(180.0, 420.0);
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.baseScreen : const Color(0xFFF3F4F6),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: isDark
-              ? AppColors.persistentBar
-              : colorScheme.onSurface.withValues(alpha: 0.05),
-          width: 1.5,
+    return RepaintBoundary(
+      child: AnimatedContainer(
+        duration: animDuration,
+        curve: animCurve,
+        padding: EdgeInsets.all(context.dp(14)),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceCard(isDark),
+          borderRadius: BorderRadius.circular(context.dp(18)),
+          border: Border.all(
+            color: AppColors.dividerColor(isDark),
+            width: 1.2,
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? AppColors.interactiveFocus.withValues(alpha: 0.25)
-                      : colorScheme.primary.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(6.0),
-                    child: _selectedIconIndex == 0
-                        ? ClipOval(
-                            child: Image.asset(
-                              'assets/icon/icon.png',
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  Icon(
-                                    Icons.chat_bubble_rounded,
-                                    color: isDark
-                                        ? AppColors.interactiveFocus
-                                        : colorScheme.primary,
-                                    size: 16,
-                                  ),
-                            ),
-                          )
-                        : Icon(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AnimatedContainer(
+                  duration: animDuration,
+                  curve: animCurve,
+                  width: context.dp(34),
+                  height: context.dp(34),
+                  decoration: BoxDecoration(
+                    color: AppColors.elevatedSurface(isDark),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.dividerColor(isDark),
+                      width: 1,
+                    ),
+                  ),
+                  child: Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(context.dp(5)),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/icon/icon.png',
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Icon(
                             Icons.chat_bubble_rounded,
-                            color: isDark
-                                ? AppColors.interactiveFocus
-                                : colorScheme.primary,
-                            size: 16,
+                            color: AppColors.textMain(isDark),
+                            size: context.dp(16),
                           ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Live Theme Preview',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? AppColors.textPrimary : colorScheme.onSurface,
+                        ),
+                      ),
                     ),
                   ),
-                  Text(
-                    'Online',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: isDark ? AppColors.textSecondary : Colors.green,
+                ),
+                SizedBox(width: context.dp(10)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AnimatedDefaultTextStyle(
+                        duration: animDuration,
+                        curve: animCurve,
+                        style: TextStyle(
+                          fontSize: context.sp(13.5),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textMain(isDark),
+                        ),
+                        child: const Text(
+                          'Live Theme Preview',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      SizedBox(height: context.dp(1)),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: context.dp(6),
+                            height: context.dp(6),
+                            decoration: const BoxDecoration(
+                              color: AppColors.onlineSuccess,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          SizedBox(width: context.dp(4)),
+                          AnimatedDefaultTextStyle(
+                            duration: animDuration,
+                            curve: animCurve,
+                            style: TextStyle(
+                              fontSize: context.sp(11),
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textMuted(isDark),
+                            ),
+                            child: const Text('Online'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: context.dp(12)),
+            // Recipient Message
+            Align(
+              alignment: Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: bubbleMax),
+                child: AnimatedContainer(
+                  duration: animDuration,
+                  curve: animCurve,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.dp(12),
+                    vertical: context.dp(8),
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.darkSurfaceContainerHigh
+                        : AppColors.lightBackground,
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(context.dp(14)),
+                      topRight: Radius.circular(context.dp(14)),
+                      bottomRight: Radius.circular(context.dp(14)),
+                      bottomLeft: Radius.circular(context.dp(4)),
+                    ),
+                    border: Border.all(
+                      color: AppColors.dividerColor(isDark),
+                      width: 1,
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          // Recipient Message (Receiver Bubble: #2D222F, Text: #FADCD5)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              margin: const EdgeInsets.only(right: 40),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.persistentBar : Colors.white,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(18),
-                  topRight: Radius.circular(18),
-                  bottomRight: Radius.circular(18),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
+                  child: AnimatedDefaultTextStyle(
+                    duration: animDuration,
+                    curve: animCurve,
+                    style: TextStyle(
+                      fontSize: context.sp(13.5),
+                      height: 1.3,
+                      color: AppColors.textMain(isDark),
+                    ),
+                    child: const Text(
+                      'How does the new theme setup look to you?',
+                    ),
                   ),
-                ],
-              ),
-              child: Text(
-                'How does the new theme setup look to you?',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: isDark ? AppColors.textPrimary : Colors.black87,
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          // Sender Message (Sender Bubble: #6D3C52, Text: #FADCD5)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              margin: const EdgeInsets.only(left: 40),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.interactiveFocus : themeProvider.primaryColor,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(18),
-                  topRight: Radius.circular(18),
-                  bottomLeft: Radius.circular(18),
+            SizedBox(height: context.dp(8)),
+            // Sender Message
+            Align(
+              alignment: Alignment.centerRight,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: bubbleMax),
+                child: AnimatedContainer(
+                  duration: animDuration,
+                  curve: animCurve,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.dp(12),
+                    vertical: context.dp(8),
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.outgoingMessageDark
+                        : AppColors.outgoingMessageLight,
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(context.dp(14)),
+                      topRight: Radius.circular(context.dp(14)),
+                      bottomLeft: Radius.circular(context.dp(14)),
+                      bottomRight: Radius.circular(context.dp(4)),
+                    ),
+                  ),
+                  child: Text(
+                    'Cuqter palette looks clean & crisp!',
+                    style: TextStyle(
+                      fontSize: context.sp(13.5),
+                      height: 1.3,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
-              child: const Text(
-                'Cuqter palette looks stunning! 🎨✨',
-                style: TextStyle(fontSize: 16, color: AppColors.textPrimary),
-              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildThemeSelector(
-    ThemeProvider themeProvider,
+    ThemeMode currentMode,
     ColorScheme colorScheme,
   ) {
-    return Row(
-      children: [
-        _buildThemeCard(
-          label: 'Light',
-          mode: ThemeMode.light,
-          icon: huge.HugeIcons.strokeRoundedSun02,
-          currentMode: themeProvider.themeMode,
-          onTap: () => themeProvider.setThemeMode(ThemeMode.light),
-          colorScheme: colorScheme,
-        ),
-        const SizedBox(width: 12),
-        _buildThemeCard(
-          label: 'Dark',
-          mode: ThemeMode.dark,
-          icon: huge.HugeIcons.strokeRoundedMoon02,
-          currentMode: themeProvider.themeMode,
-          onTap: () => themeProvider.setThemeMode(ThemeMode.dark),
-          colorScheme: colorScheme,
-        ),
-        const SizedBox(width: 12),
-        _buildThemeCard(
-          label: 'System',
-          mode: ThemeMode.system,
-          icon: huge.HugeIcons.strokeRoundedSettings02,
-          currentMode: themeProvider.themeMode,
-          onTap: () => themeProvider.setThemeMode(ThemeMode.system),
-          colorScheme: colorScheme,
-        ),
-      ],
+    final themeProvider = context.read<ThemeProvider>();
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildThemeCard(
+            label: 'Light',
+            mode: ThemeMode.light,
+            icon: huge.HugeIcons.strokeRoundedSun02,
+            currentMode: currentMode,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              themeProvider.setThemeMode(ThemeMode.light);
+            },
+            colorScheme: colorScheme,
+          ),
+          SizedBox(width: context.dp(8)),
+          _buildThemeCard(
+            label: 'Dark',
+            mode: ThemeMode.dark,
+            icon: huge.HugeIcons.strokeRoundedMoon02,
+            currentMode: currentMode,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              themeProvider.setThemeMode(ThemeMode.dark);
+            },
+            colorScheme: colorScheme,
+          ),
+          SizedBox(width: context.dp(8)),
+          _buildThemeCard(
+            label: 'System',
+            mode: ThemeMode.system,
+            icon: huge.HugeIcons.strokeRoundedSettings02,
+            currentMode: currentMode,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              themeProvider.setThemeMode(ThemeMode.system);
+            },
+            colorScheme: colorScheme,
+          ),
+        ],
+      ),
     );
   }
 
@@ -316,345 +357,218 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     required ColorScheme colorScheme,
   }) {
     final isSelected = currentMode == mode;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Expanded(
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          padding: const EdgeInsets.symmetric(vertical: 18),
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.symmetric(
+            vertical: context.dp(12),
+            horizontal: context.dp(6),
+          ),
           decoration: BoxDecoration(
             color: isSelected
                 ? colorScheme.primary
-                : colorScheme.onSurface.withValues(alpha: 0.04),
-            borderRadius: BorderRadius.circular(20),
+                : AppColors.surfaceCard(isDark),
+            borderRadius: BorderRadius.circular(context.dp(16)),
             border: Border.all(
               color: isSelected
                   ? colorScheme.primary
-                  : colorScheme.onSurface.withValues(alpha: 0.08),
-              width: 1.5,
+                  : AppColors.dividerColor(isDark),
+              width: 1.25,
             ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              huge.HugeIcon(
-                icon: icon,
-                color: isSelected
-                    ? Colors.white
-                    : colorScheme.onSurface.withValues(alpha: 0.6),
-                size: 24,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: isSelected ? Colors.white : colorScheme.onSurface,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAppIconPicker(ColorScheme colorScheme) {
-    return SizedBox(
-      height: 110,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: _appIcons.length,
-        itemBuilder: (context, index) {
-          final iconData = _appIcons[index];
-          final isSelected = _selectedIconIndex == index;
-          final colors = iconData['colors'] as List<Color>;
-          final textColor = iconData['textColor'] as Color;
-
-          return GestureDetector(
-            onTap: () => _updateAppIconPreference(index),
-            child: Container(
-              margin: const EdgeInsets.only(right: 14, top: 4, bottom: 4),
-              width: 90,
-              decoration: BoxDecoration(
-                color: colorScheme.onSurface.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                huge.HugeIcon(
+                  icon: icon,
                   color: isSelected
-                      ? colorScheme.primary
-                      : colorScheme.onSurface.withValues(alpha: 0.08),
-                  width: isSelected ? 2 : 1,
+                      ? colorScheme.onPrimary
+                      : AppColors.textMuted(isDark),
+                  size: context.dp(20),
                 ),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  index == 0
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.asset(
-                            'assets/icon/icon.png',
-                            width: 44,
-                            height: 44,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(colors: colors),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Icon(
-                                    Icons.chat_bubble_rounded,
-                                    color: textColor,
-                                    size: 22,
-                                  ),
-                                ),
-                          ),
-                        )
-                      : Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: colors,
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Center(
-                            child: Icon(
-                              Icons.chat_bubble_rounded,
-                              color: textColor,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                  const SizedBox(height: 6),
-                  Text(
-                    iconData['name'].split(' ').last,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: isSelected
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: colorScheme.onSurface,
-                    ),
+                SizedBox(height: context.dp(6)),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  style: TextStyle(
+                    fontSize: context.sp(12.5),
+                    fontWeight: FontWeight.w700,
+                    color: isSelected
+                        ? colorScheme.onPrimary
+                        : AppColors.textMain(isDark),
                   ),
-                ],
-              ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textScaler: context.clampedTextScaler(maxScale: 1.15),
+                  ),
+                ),
+              ],
             ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildHomeScreenMockup(ColorScheme colorScheme) {
-    final activeIcon = _appIcons[_selectedIconIndex];
-    final activeColors = activeIcon['colors'] as List<Color>;
-    final activeTextColor = activeIcon['textColor'] as Color;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colorScheme.onSurface.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(
-          color: colorScheme.onSurface.withValues(alpha: 0.08),
+          ),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Home Screen Mockup',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: Container(
-              width: 220,
-              height: 140,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                image: const DecorationImage(
-                  image: NetworkImage(
-                    'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=500&auto=format&fit=crop&q=60',
-                  ),
-                  fit: BoxFit.cover,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Stack(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      color: Colors.black.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  Center(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _buildMockAppIcon(
-                          'Camera',
-                          Colors.grey.shade800,
-                          Icons.camera_alt,
-                        ),
-                        _buildMockAppIcon(
-                          'Mail',
-                          Colors.blue.shade800,
-                          Icons.mail,
-                        ),
-                        // Cuqter App Mock Launcher Icon
-                        Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _selectedIconIndex == 0
-                                ? Container(
-                                    width: 46,
-                                    height: 46,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(13),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: activeColors.first.withValues(
-                                            alpha: 0.4,
-                                          ),
-                                          blurRadius: 6,
-                                          offset: const Offset(0, 3),
-                                        ),
-                                      ],
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(13),
-                                      child: Image.asset(
-                                        'assets/icon/icon.png',
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) =>
-                                                Icon(
-                                                  Icons.chat_bubble_rounded,
-                                                  color: activeTextColor,
-                                                  size: 24,
-                                                ),
-                                      ),
-                                    ),
-                                  )
-                                : Container(
-                                    width: 46,
-                                    height: 46,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: activeColors,
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      ),
-                                      borderRadius: BorderRadius.circular(13),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: activeColors.first.withValues(
-                                            alpha: 0.4,
-                                          ),
-                                          blurRadius: 6,
-                                          offset: const Offset(0, 3),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Center(
-                                      child: Icon(
-                                        Icons.chat_bubble_rounded,
-                                        color: activeTextColor,
-                                        size: 24,
-                                      ),
-                                    ),
-                                  ),
-                            const SizedBox(height: 6),
-                            const Text(
-                              'Cuqter',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                                shadows: [
-                                  Shadow(
-                                    color: Colors.black54,
-                                    offset: Offset(0, 1.5),
-                                    blurRadius: 4,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        _buildMockAppIcon(
-                          'Photos',
-                          Colors.white,
-                          Icons.photo_library,
-                          iconColor: Colors.amber.shade700,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
-  Widget _buildMockAppIcon(
-    String label,
-    Color bgColor,
-    IconData icon, {
-    Color iconColor = Colors.white,
+  Widget _buildLayoutOptionsCard({
+    required ColorScheme colorScheme,
+    required bool statusInNavigation,
+    required bool showNavLabels,
+    required bool showFriendsAlphabet,
   }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(13),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 6,
-                offset: const Offset(0, 3),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard(isDark),
+        borderRadius: BorderRadius.circular(context.dp(16)),
+        border: Border.all(
+          color: AppColors.dividerColor(isDark),
+          width: 1.2,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(context.dp(15)),
+        child: Column(
+          children: [
+            _buildLayoutToggleTile(
+              isDark: isDark,
+              icon: huge.HugeIcons.strokeRoundedUserStory,
+              title: 'Status in Navigation',
+              subtitle: statusInNavigation
+                  ? 'Shown as a navigation tab and hidden from top of Chats'
+                  : 'Shown at the top of Chats instead of the navigation bar',
+              value: statusInNavigation,
+              showDivider: true,
+              onChanged: (value) {
+                HapticFeedback.selectionClick();
+                context.read<ThemeProvider>().setStatusInNavigation(value);
+              },
+            ),
+            _buildLayoutToggleTile(
+              isDark: isDark,
+              icon: huge.HugeIcons.strokeRoundedText,
+              title: 'Navigation Names',
+              subtitle: showNavLabels
+                  ? 'Show tab names (Chats, Calls, Profile) under icons'
+                  : 'Hide tab names for a clean icon-only navigation bar',
+              value: showNavLabels,
+              showDivider: true,
+              onChanged: (value) {
+                HapticFeedback.selectionClick();
+                context.read<ThemeProvider>().setShowNavigationLabels(value);
+              },
+            ),
+            _buildLayoutToggleTile(
+              isDark: isDark,
+              icon: huge.HugeIcons.strokeRoundedUserGroup,
+              title: 'Friends Alphabet Letters',
+              subtitle: showFriendsAlphabet
+                  ? 'Show A–Z section letters and quick-jump sidebar on Friends'
+                  : 'Hide A–Z letters and sidebar for a clean continuous list',
+              value: showFriendsAlphabet,
+              showDivider: false,
+              onChanged: (value) {
+                HapticFeedback.selectionClick();
+                context.read<ThemeProvider>().setShowFriendsAlphabet(value);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLayoutToggleTile({
+    required bool isDark,
+    required List<List<dynamic>> icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required bool showDivider,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Container(
+      decoration: showDivider
+          ? BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: AppColors.dividerColor(isDark)),
               ),
-            ],
+            )
+          : null,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => onChanged(!value),
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: context.dp(12),
+              vertical: context.dp(10),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: context.dp(36),
+                  height: context.dp(36),
+                  decoration: BoxDecoration(
+                    color: AppColors.elevatedSurface(isDark),
+                    borderRadius: BorderRadius.circular(context.dp(10)),
+                    border: Border.all(
+                      color: AppColors.dividerColor(isDark),
+                      width: 1,
+                    ),
+                  ),
+                  child: Center(
+                    child: huge.HugeIcon(
+                      icon: icon,
+                      color: AppColors.textMain(isDark),
+                      size: context.dp(19),
+                    ),
+                  ),
+                ),
+                SizedBox(width: context.dp(12)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: context.sp(14),
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textMain(isDark),
+                        ),
+                      ),
+                      SizedBox(height: context.dp(2)),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: context.sp(12),
+                          height: 1.3,
+                          color: AppColors.textMuted(isDark),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(width: context.dp(8)),
+                CompactSwitch(value: value, onChanged: onChanged),
+              ],
+            ),
           ),
-          child: Icon(icon, color: iconColor, size: 24),
         ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

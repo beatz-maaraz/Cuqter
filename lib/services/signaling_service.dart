@@ -13,7 +13,13 @@ class SignalingService {
   StreamStateCallback? onAddRemoteStream;
   Function(String)? onRoomCreated;
   Function()? onCallEnded;
+  VoidCallback? onConnectionConnected;
   bool _callEndedFired = false;
+  bool _connectionNotified = false;
+
+  bool get isPeerConnected =>
+      peerConnection?.connectionState ==
+      RTCPeerConnectionState.RTCPeerConnectionStateConnected;
 
   void _fireCallEnded() {
     if (_callEndedFired) return;
@@ -59,7 +65,9 @@ class SignalingService {
     localStream = await navigator.mediaDevices.getUserMedia(mediaConstraints);
   }
 
-  Future<String> createRoom() async {
+  Future<String> createRoom({bool isVideo = false}) async {
+    _callEndedFired = false;
+    _connectionNotified = false;
     DatabaseReference roomRef = _database.ref('calls').push();
     currentRoomId = roomRef.key;
     roomRef.onDisconnect().remove();
@@ -80,7 +88,10 @@ class SignalingService {
 
     // Add the RTCSessionDescription to the room with offer constraints
     Map<String, dynamic> offerOptions = {
-      'mandatory': {'OfferToReceiveAudio': true, 'OfferToReceiveVideo': true},
+      'mandatory': {
+        'OfferToReceiveAudio': true,
+        'OfferToReceiveVideo': isVideo,
+      },
       'optional': [],
     };
     RTCSessionDescription offer = await peerConnection!.createOffer(
@@ -139,6 +150,8 @@ class SignalingService {
   }
 
   Future<void> joinRoom(String roomId, bool isVideo) async {
+    _callEndedFired = false;
+    _connectionNotified = false;
     currentRoomId = roomId;
     DatabaseReference roomRef = _database.ref('calls/$roomId');
     var roomSnapshot = await roomRef.get();
@@ -205,7 +218,13 @@ class SignalingService {
 
     peerConnection?.onConnectionState = (RTCPeerConnectionState state) {
       debugPrint('Connection state change: $state');
-      if (state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
+      if (state == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+        if (!_connectionNotified) {
+          _connectionNotified = true;
+          onConnectionConnected?.call();
+        }
+      } else if (state ==
+              RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
           state == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
           state == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
         _fireCallEnded();

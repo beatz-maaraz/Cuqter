@@ -1,12 +1,14 @@
-import 'package:cuqter/widgets/session_validator_wrapper.dart';
 import 'dart:ui';
 import 'package:cuqter/Account/login.dart';
-import 'package:cuqter/Screen/home/navigation_screen.dart';
 import 'package:cuqter/Screen/home/desktop_navigation_screen.dart';
+import 'package:cuqter/Screen/home/navigation_screen.dart';
 import 'package:cuqter/responsive/responsive_layout.dart';
+import 'package:cuqter/widgets/session_validator_wrapper.dart';
 import 'package:cuqter/providers/chat_provider.dart';
 import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/utils/colors.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'
+    show FirebaseFirestore, Settings;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cuqter/services/notification_service.dart';
 import 'package:cuqter/services/deep_link_service.dart';
@@ -15,8 +17,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:cuqter/services/biometric_service.dart';
+import 'package:cuqter/services/active_call_manager.dart';
 import 'package:cuqter/Screen/settings/app_lock_screen.dart';
 import 'firebase_options.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -83,19 +87,23 @@ Future<void> main() async {
   // Optimize RAM usage and image decoding
   if (kIsWeb) {
     BrowserContextMenu.disableContextMenu();
-    PaintingBinding.instance.imageCache.maximumSize = 150;
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 64 * 1024 * 1024;
+    PaintingBinding.instance.imageCache.maximumSize = 120;
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 48 * 1024 * 1024;
   } else {
-    PaintingBinding.instance.imageCache.maximumSize = 100;
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 50 * 1024 * 1024;
+    PaintingBinding.instance.imageCache.maximumSize = 80;
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 36 * 1024 * 1024;
   }
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  try {
+    FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
+      cacheSizeBytes: 40 * 1024 * 1024,
+    );
+  } catch (_) {}
   if (!kIsWeb) {
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
     await BiometricService.isAppLockEnabled();
-    // Start listening for cuqter.com deep links
-    DeepLinkService().init(navigatorKey);
   }
   runApp(
     MultiProvider(
@@ -120,15 +128,7 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) {
-    if (kIsWeb ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux ||
-        defaultTargetPlatform == TargetPlatform.macOS) {
-      return const ClampingScrollPhysics(
-        parent: RangeMaintainingScrollPhysics(),
-      );
-    }
-    return const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
+    return const ClampingScrollPhysics(parent: RangeMaintainingScrollPhysics());
   }
 }
 
@@ -139,160 +139,462 @@ class MainApp extends StatefulWidget {
   State<MainApp> createState() => _MainAppState();
 }
 
-class _MainAppState extends State<MainApp> {
+class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
+  late final Widget _rootHome;
   bool _precached = false;
+
+  static final ThemeData _lightTheme = _buildLightTheme();
+  static final ThemeData _darkTheme = _buildDarkTheme();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Decide the initial screen once on cold start instead of using a live
+    // authStateChanges StreamBuilder that would unmount Loginpage mid-login
+    // before device verification and PostLoginLoadingScreen can run.
+    // Sign-out and account deletion explicitly navigate back to Loginpage.
+    final bool hasSession = FirebaseAuth.instance.currentUser != null;
+    _rootHome = AppLockWrapper(
+      child: hasSession
+          ? const SessionValidatorWrapper(
+              child: ResponsiveLayout(
+                mobileLayout: NavigationScreen(),
+                desktopLayout: DesktopNavigationScreen(),
+              ),
+            )
+          : const Loginpage(),
+    );
+    if (!kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        DeepLinkService().init(navigatorKey);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    super.didHaveMemoryPressure();
+    PaintingBinding.instance.imageCache.clear();
+    PaintingBinding.instance.imageCache.clearLiveImages();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      PaintingBinding.instance.imageCache.clearLiveImages();
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_precached) {
       _precached = true;
-      try {
-        precacheImage(const AssetImage('assets/icon/icon.png'), context);
-        precacheImage(const AssetImage('assets/icon/google_icon.png'), context);
-        precacheImage(const AssetImage('assets/Wallpaper/dark.png'), context);
-        precacheImage(const AssetImage('assets/Wallpaper/light.png'), context);
-      } catch (_) {}
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        try {
+          precacheImage(const AssetImage('assets/icon/icon.png'), context);
+          precacheImage(
+            const AssetImage('assets/icon/google_icon.png'),
+            context,
+          );
+        } catch (_) {}
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final themeProvider = Provider.of<ThemeProvider>(context);
+    final themeMode = context.select<ThemeProvider, ThemeMode>(
+      (provider) => provider.themeMode,
+    );
 
     return MaterialApp(
       navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       title: 'Cuqter',
       scrollBehavior: const AppScrollBehavior(),
-      themeMode: themeProvider.themeMode,
-      theme: ThemeData(
-        colorScheme:
-            ColorScheme.fromSeed(
-              seedColor: themeProvider.primaryColor,
-              brightness: Brightness.light,
-            ).copyWith(
-              primary: themeProvider.primaryColor,
-              secondary: themeProvider.primaryColor.withValues(alpha: 0.2),
-              surface: Colors.white,
-              onSurface: const Color(0xFF191C1B),
-              primaryContainer: themeProvider.primaryColor.withValues(
-                alpha: 0.15,
-              ),
-              onPrimaryContainer: const Color(0xFF002114),
-              surfaceContainerHighest: const Color(0xFFE8ECE9),
-              surfaceContainerHigh: const Color(0xFFEEF2EF),
-              onSurfaceVariant: const Color(0xFF3F4945),
-              secondaryContainer: AppColors.accent,
-              onSecondaryContainer: Colors.white,
-              outlineVariant: const Color(0xFFC2C8C4),
-            ),
-        scaffoldBackgroundColor: Colors.white,
-        useMaterial3: true,
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF10B981),
-          contentTextStyle: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
+      builder: (context, child) {
+        return MediaQuery.withClampedTextScaling(
+          minScaleFactor: 0.85,
+          maxScaleFactor: 1.35,
+          child: ActiveCallBannerHost(
+            navigatorKey: navigatorKey,
+            child: child ?? const SizedBox.shrink(),
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: AppColors.interactiveFocus,
-          brightness: Brightness.dark,
-        ).copyWith(
-          primary: AppColors.interactiveFocus,
-          onPrimary: AppColors.textPrimary,
-          surface: AppColors.baseScreen,
-          onSurface: AppColors.textPrimary,
-          primaryContainer: AppColors.interactiveFocus,
-          onPrimaryContainer: AppColors.textPrimary,
-          surfaceContainer: AppColors.persistentBar,
-          surfaceContainerHigh: AppColors.persistentBar,
-          surfaceContainerHighest: AppColors.interactiveContainer,
-          onSurfaceVariant: AppColors.textSecondary,
-          outline: AppColors.textSecondary,
-          outlineVariant: AppColors.persistentBar,
-        ),
-        scaffoldBackgroundColor: AppColors.baseScreen,
-        dividerColor: AppColors.persistentBar,
-        dividerTheme: const DividerThemeData(
-          color: AppColors.persistentBar,
-          thickness: 1,
-        ),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.baseScreen,
-          foregroundColor: AppColors.textPrimary,
-          elevation: 0,
-          scrolledUnderElevation: 0,
-          iconTheme: IconThemeData(color: AppColors.textSecondary),
-        ),
-        bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-          backgroundColor: AppColors.persistentBar,
-          selectedItemColor: AppColors.textPrimary,
-          unselectedItemColor: AppColors.textSecondary,
-        ),
-        dialogTheme: const DialogThemeData(
-          backgroundColor: AppColors.persistentBar,
-          surfaceTintColor: Colors.transparent,
-          titleTextStyle: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-          contentTextStyle: TextStyle(
-            color: AppColors.textPrimary,
-            fontSize: 14,
-          ),
-        ),
-        bottomSheetTheme: const BottomSheetThemeData(
-          backgroundColor: AppColors.persistentBar,
-          surfaceTintColor: Colors.transparent,
-        ),
-        popupMenuTheme: const PopupMenuThemeData(
-          color: AppColors.persistentBar,
-          surfaceTintColor: Colors.transparent,
-        ),
-        useMaterial3: true,
-        snackBarTheme: SnackBarThemeData(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.interactiveFocus,
-          contentTextStyle: const TextStyle(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w600,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-      ),
-      home: AppLockWrapper(
-        child: StreamBuilder<User?>(
-          stream: FirebaseAuth.instance.authStateChanges(),
-          initialData: FirebaseAuth.instance.currentUser,
-          builder: (context, snapshot) {
-            if (snapshot.hasData || FirebaseAuth.instance.currentUser != null) {
-              return const SessionValidatorWrapper(
-                child: ResponsiveLayout(
-                  mobileLayout: NavigationScreen(),
-                  desktopLayout: DesktopNavigationScreen(),
-                ),
-              );
-            }
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const SizedBox.shrink();
-            }
-            return const Loginpage();
-          },
-        ),
-      ),
+        );
+      },
+      themeMode: themeMode,
+      themeAnimationDuration: const Duration(milliseconds: 300),
+      themeAnimationCurve: Curves.easeOutCubic,
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
+      home: _rootHome,
     );
   }
+
+  static ThemeData _buildLightTheme() => ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
+    colorScheme: const ColorScheme.light(
+      primary: AppColors.accentMonochromeLight,
+      onPrimary: Colors.white,
+      primaryContainer: AppColors.lightSurfaceContainerHighest,
+      onPrimaryContainer: AppColors.lightTextPrimary,
+      secondary: Color(0xFF3F3F46),
+      onSecondary: Colors.white,
+      secondaryContainer: AppColors.lightChatListSurface,
+      onSecondaryContainer: AppColors.lightTextPrimary,
+      tertiary: Color(0xFF52525B),
+      onTertiary: Colors.white,
+      error: AppColors.errorFailed,
+      onError: Colors.white,
+      errorContainer: Color(0xFFFEE2E2),
+      onErrorContainer: Color(0xFF7F1D1D),
+      surface: AppColors.lightBackground,
+      surfaceDim: AppColors.lightSurfaceContainerHigh,
+      surfaceBright: AppColors.lightBackground,
+      surfaceContainerLowest: AppColors.lightBackground,
+      surfaceContainerLow: Color(0xFFFAFAFA),
+      surfaceContainer: AppColors.lightChatListSurface,
+      surfaceContainerHigh: AppColors.lightSurfaceContainerHigh,
+      surfaceContainerHighest: AppColors.lightSurfaceContainerHighest,
+      onSurface: AppColors.lightTextPrimary,
+      onSurfaceVariant: AppColors.lightTextSecondary,
+      outline: AppColors.lightModalBorder,
+      outlineVariant: AppColors.lightDivider,
+      scrim: AppColors.lightScrim,
+    ),
+    scaffoldBackgroundColor: AppColors.lightBackground,
+    dividerColor: AppColors.lightDivider,
+    dividerTheme: const DividerThemeData(
+      color: AppColors.lightDivider,
+      thickness: 1,
+    ),
+    navigationRailTheme: const NavigationRailThemeData(
+      backgroundColor: AppColors.lightBackground,
+      indicatorColor: AppColors.lightSurfaceContainerHighest,
+      minWidth: 72,
+      selectedIconTheme: IconThemeData(
+        color: AppColors.lightTextPrimary,
+        size: 21,
+      ),
+      unselectedIconTheme: IconThemeData(
+        color: AppColors.lightTextSecondary,
+        size: 21,
+      ),
+      selectedLabelTextStyle: TextStyle(
+        color: AppColors.lightTextPrimary,
+        fontWeight: FontWeight.w700,
+        fontSize: 10.5,
+        letterSpacing: 0.2,
+      ),
+      unselectedLabelTextStyle: TextStyle(
+        color: AppColors.lightTextSecondary,
+        fontWeight: FontWeight.w500,
+        fontSize: 10.5,
+        letterSpacing: 0.2,
+      ),
+      useIndicator: true,
+      indicatorShape: StadiumBorder(),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.lightBackground,
+      foregroundColor: AppColors.lightTextPrimary,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      iconTheme: IconThemeData(color: AppColors.lightTextPrimary),
+    ),
+    listTileTheme: const ListTileThemeData(
+      horizontalTitleGap: 12,
+      minVerticalPadding: 6,
+      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+    ),
+    switchTheme: SwitchThemeData(
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.lightBackground;
+        }
+        return AppColors.lightTextSecondary;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.lightTextPrimary;
+        }
+        return AppColors.lightSurfaceContainerHigh;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.lightTextPrimary;
+        }
+        return AppColors.lightDivider;
+      }),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.lightModalSurface,
+      surfaceTintColor: Colors.transparent,
+      barrierColor: AppColors.lightScrim,
+      elevation: 16,
+      shadowColor: Colors.black.withValues(alpha: 0.28),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: AppColors.lightModalBorder, width: 1.25),
+      ),
+      titleTextStyle: const TextStyle(
+        color: AppColors.lightTextPrimary,
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+      ),
+      contentTextStyle: const TextStyle(
+        color: AppColors.lightTextSecondary,
+        fontSize: 14,
+      ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.lightModalSurface,
+      modalBackgroundColor: AppColors.lightModalSurface,
+      modalBarrierColor: AppColors.lightScrim,
+      surfaceTintColor: Colors.transparent,
+      elevation: 16,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: AppColors.lightModalBorder, width: 1.2),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: AppColors.lightModalSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      shadowColor: Colors.black.withValues(alpha: 0.22),
+      textStyle: const TextStyle(
+        color: AppColors.lightTextPrimary,
+        fontSize: 14,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.lightModalBorder, width: 1.2),
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: AppColors.lightChatListSurface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.lightDivider),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.lightModalSurface,
+      actionTextColor: AppColors.accentMonochromeLight,
+      elevation: 6,
+      contentTextStyle: const TextStyle(
+        color: AppColors.lightTextPrimary,
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.lightModalBorder, width: 1.2),
+      ),
+    ),
+  );
+
+  static ThemeData _buildDarkTheme() => ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
+    colorScheme: const ColorScheme.dark(
+      primary: AppColors.accentMonochromeDark,
+      onPrimary: AppColors.lightTextPrimary,
+      primaryContainer: AppColors.outgoingMessageDark,
+      onPrimaryContainer: AppColors.darkTextPrimary,
+      secondary: AppColors.darkTextSecondary,
+      onSecondary: AppColors.lightTextPrimary,
+      secondaryContainer: AppColors.darkSurfaceContainerHigh,
+      onSecondaryContainer: AppColors.darkTextPrimary,
+      tertiary: Color(0xFFD4D4D8),
+      onTertiary: AppColors.lightTextPrimary,
+      error: AppColors.errorFailed,
+      onError: Colors.white,
+      errorContainer: Color(0xFF450A0A),
+      onErrorContainer: Color(0xFFFCA5A5),
+      surface: AppColors.darkBackground,
+      surfaceDim: AppColors.darkBackground,
+      surfaceBright: AppColors.darkSurfaceContainerHigh,
+      surfaceContainerLowest: AppColors.darkBackground,
+      surfaceContainerLow: Color(0xFF121214),
+      surfaceContainer: AppColors.darkChatListSurface,
+      surfaceContainerHigh: AppColors.darkSurfaceContainerHigh,
+      surfaceContainerHighest: AppColors.darkSurfaceContainerHighest,
+      onSurface: AppColors.darkTextPrimary,
+      onSurfaceVariant: AppColors.darkTextSecondary,
+      outline: AppColors.darkModalBorder,
+      outlineVariant: AppColors.darkDivider,
+      scrim: AppColors.darkScrim,
+    ),
+    scaffoldBackgroundColor: AppColors.darkBackground,
+    dividerColor: AppColors.darkDivider,
+    dividerTheme: const DividerThemeData(
+      color: AppColors.darkDivider,
+      thickness: 1,
+    ),
+    navigationRailTheme: const NavigationRailThemeData(
+      backgroundColor: AppColors.darkBackground,
+      indicatorColor: AppColors.darkSurfaceContainerHigh,
+      minWidth: 72,
+      selectedIconTheme: IconThemeData(
+        color: AppColors.darkTextPrimary,
+        size: 21,
+      ),
+      unselectedIconTheme: IconThemeData(
+        color: AppColors.darkTextSecondary,
+        size: 21,
+      ),
+      selectedLabelTextStyle: TextStyle(
+        color: AppColors.darkTextPrimary,
+        fontWeight: FontWeight.w700,
+        fontSize: 10.5,
+        letterSpacing: 0.2,
+      ),
+      unselectedLabelTextStyle: TextStyle(
+        color: AppColors.darkTextSecondary,
+        fontWeight: FontWeight.w500,
+        fontSize: 10.5,
+        letterSpacing: 0.2,
+      ),
+      useIndicator: true,
+      indicatorShape: StadiumBorder(),
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.darkBackground,
+      foregroundColor: AppColors.darkTextPrimary,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      iconTheme: IconThemeData(color: AppColors.darkTextPrimary),
+    ),
+    listTileTheme: const ListTileThemeData(
+      horizontalTitleGap: 12,
+      minVerticalPadding: 6,
+      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+    ),
+    switchTheme: SwitchThemeData(
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.darkBackground;
+        }
+        return AppColors.darkTextSecondary;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.darkTextPrimary;
+        }
+        return AppColors.darkSurfaceContainerHigh;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return AppColors.darkTextPrimary;
+        }
+        return AppColors.darkDivider;
+      }),
+    ),
+    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+      backgroundColor: AppColors.darkChatListSurface,
+      selectedItemColor: AppColors.darkTextPrimary,
+      unselectedItemColor: AppColors.darkTextSecondary,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: AppColors.darkModalSurface,
+      surfaceTintColor: Colors.transparent,
+      barrierColor: AppColors.darkScrim,
+      elevation: 18,
+      shadowColor: Colors.black.withValues(alpha: 0.65),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: AppColors.darkModalBorder, width: 1.25),
+      ),
+      titleTextStyle: const TextStyle(
+        color: AppColors.darkTextPrimary,
+        fontSize: 18,
+        fontWeight: FontWeight.bold,
+      ),
+      contentTextStyle: const TextStyle(
+        color: AppColors.darkTextSecondary,
+        fontSize: 14,
+      ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: AppColors.darkModalSurface,
+      modalBackgroundColor: AppColors.darkModalSurface,
+      modalBarrierColor: AppColors.darkScrim,
+      surfaceTintColor: Colors.transparent,
+      elevation: 18,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        side: BorderSide(color: AppColors.darkModalBorder, width: 1.2),
+      ),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: AppColors.darkModalSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 14,
+      shadowColor: Colors.black.withValues(alpha: 0.55),
+      textStyle: const TextStyle(
+        color: AppColors.darkTextPrimary,
+        fontSize: 14,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.darkModalBorder, width: 1.2),
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: AppColors.darkChatListSurface,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: AppColors.darkDivider),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: AppColors.darkModalSurface,
+      actionTextColor: AppColors.accentMonochromeDark,
+      elevation: 8,
+      contentTextStyle: const TextStyle(
+        color: AppColors.darkTextPrimary,
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        height: 1.25,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: AppColors.darkModalBorder, width: 1.2),
+      ),
+    ),
+  );
 }
 
 class AppLockWrapper extends StatefulWidget {

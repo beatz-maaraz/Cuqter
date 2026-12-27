@@ -3,8 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
+import 'package:provider/provider.dart';
+import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/Screen/profile/qr_scanner_page.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class ContactScreen extends StatefulWidget {
   const ContactScreen({super.key});
@@ -21,12 +24,38 @@ class _ContactScreenState extends State<ContactScreen> {
   final ScrollController _scrollController = ScrollController();
 
   final List<String> _alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+  final Map<String, GlobalKey> _sectionKeys = {};
 
   @override
   void dispose() {
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _scrollToSection(String letter, List<String> sortedKeys) {
+    final key = _sectionKeys[letter];
+    final targetContext = key?.currentContext;
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignment: 0.0,
+      );
+      return;
+    }
+
+    if (!_scrollController.hasClients || sortedKeys.isEmpty) return;
+    final idx = sortedKeys.indexOf(letter);
+    if (idx < 0) return;
+    final maxExtent = _scrollController.position.maxScrollExtent;
+    final fraction = sortedKeys.length <= 1 ? 0.0 : idx / (sortedKeys.length - 1);
+    _scrollController.animateTo(
+      (maxExtent * fraction).clamp(0.0, maxExtent),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
@@ -47,7 +76,7 @@ class _ContactScreenState extends State<ContactScreen> {
           icon: huge.HugeIcon(
             icon: huge.HugeIcons.strokeRoundedArrowLeft01,
             color: colorScheme.onSurface,
-            size: 24,
+            size: context.dp(22),
           ),
           onPressed: () => Navigator.pop(context),
         ),
@@ -56,8 +85,8 @@ class _ContactScreenState extends State<ContactScreen> {
           style: TextStyle(
             color: colorScheme.onSurface,
             fontWeight: FontWeight.bold,
-            fontSize: 24,
-            letterSpacing: -0.5,
+            fontSize: context.sp(18),
+            letterSpacing: -0.3,
           ),
         ),
         centerTitle: true,
@@ -66,7 +95,7 @@ class _ContactScreenState extends State<ContactScreen> {
             icon: huge.HugeIcon(
               icon: huge.HugeIcons.strokeRoundedQrCodeScan,
               color: colorScheme.onSurface,
-              size: 24,
+              size: context.dp(22),
             ),
             onPressed: () {
               Navigator.push(
@@ -77,284 +106,464 @@ class _ContactScreenState extends State<ContactScreen> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Search Bar
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16.0,
-              vertical: 8.0,
-            ),
-            child: TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                hintText: 'Search friends...',
-                prefixIcon: const Icon(Icons.search, color: Colors.grey),
-                filled: true,
-                fillColor: colorScheme.surfaceContainerHighest.withValues(
-                  alpha: 0.3,
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: Column(
+            children: [
+              // Search Bar
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  context.dp(12),
+                  context.dp(6),
+                  context.dp(12),
+                  context.dp(6),
                 ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+                child: TextField(
+                  controller: _searchController,
+                  style: TextStyle(fontSize: context.sp(14)),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: 'Search friends...',
+                    hintStyle: TextStyle(fontSize: context.sp(14)),
+                    prefixIcon: Icon(
+                      Icons.search,
+                      color: Colors.grey,
+                      size: context.dp(20),
+                    ),
+                    filled: true,
+                    fillColor: colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.3,
+                    ),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: context.dp(12),
+                      vertical: context.dp(9),
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(context.dp(18)),
+                      borderSide: BorderSide.none,
+                    ),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: Icon(Icons.close, size: context.dp(18)),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchQuery = "";
+                              });
+                            },
+                          )
+                        : null,
+                  ),
+                  onChanged: (value) {
+                    setState(() {
+                      _searchQuery = value.trim().toLowerCase();
+                    });
+                  },
                 ),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() {
-                            _searchQuery = "";
-                          });
-                        },
-                      )
-                    : null,
               ),
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value.trim().toLowerCase();
-                });
-              },
-            ),
-          ),
 
-          Expanded(
-            child: StreamBuilder<DocumentSnapshot>(
-              stream: _firestore
-                  .collection('users')
-                  .doc(currentUserId)
-                  .snapshots(),
-              builder: (context, userSnapshot) {
-                if (userSnapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                List<dynamic> myContacts = [];
-                if (userSnapshot.hasData && userSnapshot.data?.exists == true) {
-                  var myData =
-                      userSnapshot.data!.data() as Map<String, dynamic>?;
-                  if (myData != null) {
-                    myContacts = myData['contacts'] as List<dynamic>? ?? [];
-                  }
-                }
-
-                return StreamBuilder<QuerySnapshot>(
-                  stream: _firestore.collection('users').snapshots(),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
+              Expanded(
+                child: StreamBuilder<DocumentSnapshot>(
+                  stream: _firestore
+                      .collection('users')
+                      .doc(currentUserId)
+                      .snapshots(),
+                  builder: (context, userSnapshot) {
+                    if (userSnapshot.connectionState ==
+                        ConnectionState.waiting) {
                       return const Center(child: CircularProgressIndicator());
                     }
 
-                    var allUsers =
-                        snapshot.data?.docs.where((doc) {
-                          if (doc.id == currentUserId) return false;
-                          return myContacts.contains(doc.id);
-                        }).toList() ??
-                        [];
-
-                    // Group by first letter
-                    Map<String, List<QueryDocumentSnapshot>> groupedContacts =
-                        {};
-                    for (var user in allUsers) {
-                      var data = user.data() as Map<String, dynamic>?;
-                      String name = (data?['name'] ?? '').toString();
-                      if (_searchQuery.isNotEmpty &&
-                          !name.toLowerCase().contains(_searchQuery)) {
-                        continue; // Skip if it doesn't match search
+                    List<dynamic> myContacts = [];
+                    if (userSnapshot.hasData &&
+                        userSnapshot.data?.exists == true) {
+                      var myData =
+                          userSnapshot.data!.data() as Map<String, dynamic>?;
+                      if (myData != null) {
+                        myContacts = myData['contacts'] as List<dynamic>? ?? [];
                       }
-
-                      String firstLetter = name.isNotEmpty
-                          ? name[0].toUpperCase()
-                          : "#";
-                      if (!RegExp(r'[A-Z]').hasMatch(firstLetter)) {
-                        firstLetter = "#";
-                      }
-                      groupedContacts
-                          .putIfAbsent(firstLetter, () => [])
-                          .add(user);
                     }
 
-                    // Sort groups and items within groups
-                    var sortedKeys = groupedContacts.keys.toList()..sort();
-                    for (var key in sortedKeys) {
-                      groupedContacts[key]!.sort((a, b) {
-                        var dataA = a.data() as Map<String, dynamic>?;
-                        var dataB = b.data() as Map<String, dynamic>?;
-                        return (dataA?['name'] ?? '').toString().compareTo(
-                          (dataB?['name'] ?? '').toString(),
-                        );
-                      });
-                    }
+                    return StreamBuilder<QuerySnapshot>(
+                      stream: _firestore.collection('users').snapshots(),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
 
-                    if (groupedContacts.isEmpty) {
-                      return Center(
-                        child: Text(
-                          _searchQuery.isNotEmpty
-                              ? 'No friends found'
-                              : 'You have no friends yet',
-                          style: TextStyle(
-                            color: colorScheme.onSurface.withValues(alpha: 0.5),
-                          ),
-                        ),
-                      );
-                    }
+                        var allUsers =
+                            snapshot.data?.docs.where((doc) {
+                              if (doc.id == currentUserId) return false;
+                              return myContacts.contains(doc.id);
+                            }).toList() ??
+                            [];
 
-                    return Stack(
-                      children: [
-                        ListView.builder(
-                          controller: _scrollController,
-                          physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.only(
-                            right: 32,
-                            left: 16,
-                            top: 8,
-                            bottom: 24,
-                          ),
-                          itemCount: sortedKeys.length,
-                          itemBuilder: (context, sectionIndex) {
-                            String letter = sortedKeys[sectionIndex];
-                            List<QueryDocumentSnapshot> sectionUsers =
-                                groupedContacts[letter]!;
+                        // Group by first letter
+                        Map<String, List<QueryDocumentSnapshot>>
+                        groupedContacts = {};
+                        for (var user in allUsers) {
+                          var data = user.data() as Map<String, dynamic>?;
+                          String name = (data?['name'] ?? '').toString();
+                          if (_searchQuery.isNotEmpty &&
+                              !name.toLowerCase().contains(_searchQuery)) {
+                            continue; // Skip if it doesn't match search
+                          }
 
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 8.0,
-                                    horizontal: 8.0,
-                                  ),
-                                  child: Text(
-                                    letter,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      color: colorScheme.primary,
-                                    ),
+                          String firstLetter = name.isNotEmpty
+                              ? name[0].toUpperCase()
+                              : "#";
+                          if (!RegExp(r'[A-Z]').hasMatch(firstLetter)) {
+                            firstLetter = "#";
+                          }
+                          groupedContacts
+                              .putIfAbsent(firstLetter, () => [])
+                              .add(user);
+                        }
+
+                        // Sort groups and items within groups
+                        var sortedKeys = groupedContacts.keys.toList()..sort();
+                        for (var key in sortedKeys) {
+                          groupedContacts[key]!.sort((a, b) {
+                            var dataA = a.data() as Map<String, dynamic>?;
+                            var dataB = b.data() as Map<String, dynamic>?;
+                            return (dataA?['name'] ?? '')
+                                .toString()
+                                .toLowerCase()
+                                .compareTo(
+                                  (dataB?['name'] ?? '')
+                                      .toString()
+                                      .toLowerCase(),
+                                );
+                          });
+                        }
+
+                        if (groupedContacts.isEmpty) {
+                          return Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(context.dp(24)),
+                              child: Text(
+                                _searchQuery.isNotEmpty
+                                    ? 'No friends found'
+                                    : 'You have no friends yet',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: context.sp(15),
+                                  color: colorScheme.onSurface.withValues(
+                                    alpha: 0.5,
                                   ),
                                 ),
-                                ...sectionUsers.map((userDoc) {
-                                  var data =
-                                      userDoc.data() as Map<String, dynamic>;
-                                  String name = data['name'] ?? 'Unknown User';
-                                  String profilePic = data['profilepic'] ?? '';
-                                  String userId = userDoc.id;
+                              ),
+                            ),
+                          );
+                        }
 
-                                  return GestureDetector(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => ChatScreen(
-                                            receiverId: userId,
-                                            receiverName: name,
-                                            receiverProfilePic: profilePic,
-                                            receiverIsOnline:
-                                                data['isOnline'] as bool?,
+                        final showAlphabet = context
+                            .select<ThemeProvider, bool>(
+                              (provider) => provider.showFriendsAlphabet,
+                            );
+
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: ListView.builder(
+                                controller: _scrollController,
+                                physics: const ClampingScrollPhysics(
+                                  parent: RangeMaintainingScrollPhysics(),
+                                ),
+                                padding: EdgeInsets.fromLTRB(
+                                  context.dp(12),
+                                  context.dp(4),
+                                  showAlphabet
+                                      ? context.dp(4)
+                                      : context.dp(12),
+                                  context.dp(16),
+                                ),
+                                itemCount: sortedKeys.length,
+                                itemBuilder: (context, sectionIndex) {
+                                  final letter = sortedKeys[sectionIndex];
+                                  final sectionUsers = groupedContacts[letter]!;
+                                  final sectionKey = _sectionKeys.putIfAbsent(
+                                    letter,
+                                    () => GlobalKey(),
+                                  );
+
+                                  return Column(
+                                    key: sectionKey,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (showAlphabet)
+                                        Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            vertical: context.dp(4),
+                                            horizontal: context.dp(6),
+                                          ),
+                                          child: Text(
+                                            letter,
+                                            style: TextStyle(
+                                              fontSize: context.sp(13),
+                                              fontWeight: FontWeight.bold,
+                                              color: colorScheme.primary,
+                                            ),
+                                          ),
+                                        ),
+                                      ...sectionUsers.map((userDoc) {
+                                        final data =
+                                            userDoc.data()
+                                                as Map<String, dynamic>;
+                                        final name =
+                                            (data['name'] ?? 'Unknown User')
+                                                .toString();
+                                        final username =
+                                            (data['username'] ?? '').toString();
+                                        final profilePic =
+                                            (data['profilepic'] ?? '')
+                                                .toString();
+                                        final userId = userDoc.id;
+
+                                        return Container(
+                                          margin: EdgeInsets.only(
+                                            bottom: context.dp(5),
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: colorScheme
+                                                .surfaceContainerHighest
+                                                .withValues(alpha: 0.3),
+                                            borderRadius: BorderRadius.circular(
+                                              context.dp(14),
+                                            ),
+                                            border: Border.all(
+                                              color: colorScheme.onSurface
+                                                  .withValues(alpha: 0.05),
+                                            ),
+                                          ),
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            borderRadius: BorderRadius.circular(
+                                              context.dp(14),
+                                            ),
+                                            child: InkWell(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    context.dp(14),
+                                                  ),
+                                              onTap: () {
+                                                Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute(
+                                                    builder: (context) =>
+                                                        ChatScreen(
+                                                          receiverId: userId,
+                                                          receiverName: name,
+                                                          receiverProfilePic:
+                                                              profilePic,
+                                                          receiverIsOnline:
+                                                              data['isOnline']
+                                                                  as bool?,
+                                                        ),
+                                                  ),
+                                                );
+                                              },
+                                              child: Padding(
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal: context.dp(12),
+                                                  vertical: context.dp(8),
+                                                ),
+                                                child: Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.center,
+                                                  children: [
+                                                    CircleAvatar(
+                                                      radius: context.dp(18),
+                                                      backgroundColor:
+                                                          colorScheme.primary
+                                                              .withValues(
+                                                                alpha: 0.1,
+                                                              ),
+                                                      backgroundImage:
+                                                          profilePic.isNotEmpty
+                                                          ? (profilePic
+                                                                        .startsWith(
+                                                                          'http',
+                                                                        )
+                                                                    ? ResizeImage(
+                                                                        CachedNetworkImageProvider(
+                                                                          profilePic,
+                                                                        ),
+                                                                        width:
+                                                                            160,
+                                                                        height:
+                                                                            160,
+                                                                      )
+                                                                    : AssetImage(
+                                                                        profilePic,
+                                                                      ))
+                                                                as ImageProvider
+                                                          : null,
+                                                      child:
+                                                          !(profilePic
+                                                              .isNotEmpty)
+                                                          ? Icon(
+                                                              Icons.person,
+                                                              color:
+                                                                  Colors.grey,
+                                                              size: context.dp(
+                                                                17,
+                                                              ),
+                                                            )
+                                                          : null,
+                                                    ),
+                                                    SizedBox(
+                                                      width: context.dp(12),
+                                                    ),
+                                                    Expanded(
+                                                      child: Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        children: [
+                                                          Text(
+                                                            name,
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                            style: TextStyle(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              fontSize: context
+                                                                  .sp(14.5),
+                                                              color: colorScheme
+                                                                  .onSurface,
+                                                            ),
+                                                          ),
+                                                          if (username
+                                                              .isNotEmpty) ...[
+                                                            const SizedBox(
+                                                              height: 1,
+                                                            ),
+                                                            Text(
+                                                              '@$username',
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                              style: TextStyle(
+                                                                fontSize: context
+                                                                    .sp(12),
+                                                                color: colorScheme
+                                                                    .onSurface
+                                                                    .withValues(
+                                                                      alpha:
+                                                                          0.55,
+                                                                    ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    SizedBox(
+                                                      width: context.dp(6),
+                                                    ),
+                                                    huge.HugeIcon(
+                                                      icon: huge
+                                                          .HugeIcons
+                                                          .strokeRoundedArrowRight01,
+                                                      size: context.dp(16),
+                                                      color: colorScheme
+                                                          .onSurface
+                                                          .withValues(
+                                                            alpha: 0.3,
+                                                          ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+
+                            // Alphabet Scrollbar
+                            if (showAlphabet)
+                              Padding(
+                              padding: EdgeInsets.only(
+                                right: context.dp(6),
+                                left: context.dp(2),
+                                top: context.dp(4),
+                                bottom: context.dp(8),
+                              ),
+                              child: Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: _alphabet.map((letter) {
+                                      final isActive = sortedKeys.contains(
+                                        letter,
+                                      );
+                                      return GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onTap: isActive
+                                            ? () => _scrollToSection(
+                                                letter,
+                                                sortedKeys,
+                                              )
+                                            : null,
+                                        child: Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: context.dp(4),
+                                            vertical: context.dp(1.5),
+                                          ),
+                                          child: Text(
+                                            letter,
+                                            textScaler: context
+                                                .clampedTextScaler(
+                                                  maxScale: 1.05,
+                                                ),
+                                            style: TextStyle(
+                                              fontSize: context.sp(9.5),
+                                              fontWeight: isActive
+                                                  ? FontWeight.bold
+                                                  : FontWeight.normal,
+                                              color: isActive
+                                                  ? colorScheme.primary
+                                                  : colorScheme.onSurface
+                                                        .withValues(alpha: 0.3),
+                                            ),
                                           ),
                                         ),
                                       );
-                                    },
-                                    child: Container(
-                                      margin: const EdgeInsets.only(bottom: 8),
-                                      decoration: BoxDecoration(
-                                        color: colorScheme
-                                            .surfaceContainerHighest
-                                            .withValues(alpha: 0.3),
-                                        borderRadius: BorderRadius.circular(24),
-                                        border: Border.all(
-                                          color: colorScheme.onSurface
-                                              .withValues(alpha: 0.05),
-                                        ),
-                                      ),
-                                      child: ListTile(
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 4,
-                                            ),
-                                        leading: CircleAvatar(
-                                          radius: 22,
-                                          backgroundColor: colorScheme.primary
-                                              .withValues(alpha: 0.1),
-                                          backgroundImage: profilePic.isNotEmpty
-                                              ? (profilePic.startsWith('http')
-                                                        ? ResizeImage(
-                                                            CachedNetworkImageProvider(
-                                                              profilePic,
-                                                            ),
-                                                            width: 160,
-                                                            height: 160,
-                                                          )
-                                                        : AssetImage(
-                                                            profilePic,
-                                                          ))
-                                                    as ImageProvider
-                                              : null,
-                                            child: !(profilePic.isNotEmpty) ? const Icon(Icons.person, color: Colors.grey) : null,
-                                        ),
-                                        title: Text(
-                                          name,
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            color: colorScheme.onSurface,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                              ],
-                            );
-                          },
-                        ),
-
-                        // Alphabet Scrollbar
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 8.0),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: _alphabet.map((letter) {
-                                bool isActive = sortedKeys.contains(letter);
-                                return GestureDetector(
-                                  onTap: () {
-                                    // Basic scroll behavior; advanced would calculate exact offset
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 2.0,
-                                    ),
-                                    child: Text(
-                                      letter,
-                                      style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: isActive
-                                            ? FontWeight.bold
-                                            : FontWeight.normal,
-                                        color: isActive
-                                            ? colorScheme.primary
-                                            : colorScheme.onSurface.withValues(
-                                                alpha: 0.3,
-                                              ),
-                                      ),
-                                    ),
+                                    }).toList(),
                                   ),
-                                );
-                              }).toList(),
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
+                          ],
+                        );
+                      },
                     );
                   },
-                );
-              },
-            ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

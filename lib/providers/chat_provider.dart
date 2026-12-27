@@ -52,7 +52,10 @@ class ChatProvider extends ChangeNotifier {
         await _sendServerMessage(text);
       }
     } catch (e) {
-      _messages.add({'role': 'bot', 'text': 'Error: Failed to connect. ($e)'});
+      _messages.add({
+        'role': 'bot',
+        'text': 'Unable to connect right now. Please try again later.',
+      });
       if (kDebugMode) print('Error sending message: $e');
     } finally {
       _isLoading = false;
@@ -79,8 +82,7 @@ class ChatProvider extends ChangeNotifier {
       if (e.toString().contains('API_KEY_INVALID')) {
         _messages.add({
           'role': 'bot',
-          'text':
-              'Error: Invalid Gemini API Key. Please check the _geminiApiKey in chat_provider.dart.',
+          'text': 'Service is temporarily unavailable. Please try again later.',
         });
       } else {
         rethrow; // Let sendMessage handle generic errors
@@ -106,7 +108,7 @@ class ChatProvider extends ChangeNotifier {
     } else {
       _messages.add({
         'role': 'bot',
-        'text': 'Backend Error: ${response.statusCode}',
+        'text': 'Unable to process your request right now. Please try again.',
       });
     }
   }
@@ -129,7 +131,7 @@ class ChatProvider extends ChangeNotifier {
     } else {
       _messages.add({
         'role': 'bot',
-        'text': 'Offline AI Error: ${response.statusCode}',
+        'text': 'Unable to process your request right now. Please try again.',
       });
     }
   }

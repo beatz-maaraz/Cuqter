@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -8,6 +11,8 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:cuqter/Screen/calls/call_screen.dart';
 import 'package:cuqter/services/message_service.dart';
+import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class GroupedCallLog {
   final String peerId;
@@ -45,13 +50,27 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
 
   String _activeFilter = 'All'; // 'All' or 'Missed'
   bool _isSelectionMode = false;
+  bool _isProgrammaticPageChange = false;
   final Set<String> _selectedDocIds = {};
   late PageController _pageController;
+  late final Stream<QuerySnapshot> _usersStream;
+  Stream<QuerySnapshot>? _callHistoryStream;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: 0);
+    _usersStream = _firestore.collection('users').snapshots();
+    final uid = _auth.currentUser?.uid;
+    if (uid != null) {
+      _callHistoryStream = _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('call_history')
+          .orderBy('timestamp', descending: true)
+          .limit(150)
+          .snapshots();
+    }
   }
 
   @override
@@ -137,10 +156,10 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       await batch.commit();
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Deleted ${_selectedDocIds.length} call log(s)'),
-        ),
+      showCustomSnackBar(
+        context,
+        'Deleted ${_selectedDocIds.length} call log(s)',
+        type: SnackBarType.info,
       );
 
       setState(() {
@@ -149,95 +168,118 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showCustomSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Error deleting logs: $e')));
+        'Error deleting logs: $e',
+        type: SnackBarType.error,
+      );
     }
   }
 
   void _showClearAllConfirmDialog() {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showDialog(
       context: context,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (dialogCtx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        backgroundColor: colorScheme.surface,
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(20)),
+          side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+        ),
+        backgroundColor: AppColors.modalSurface(isDark),
+        child: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(context.dp(20)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(context.dp(12)),
+                  decoration: BoxDecoration(
+                    color: colorScheme.error.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: huge.HugeIcon(
+                    icon: huge.HugeIcons.strokeRoundedDelete02,
+                    color: colorScheme.error,
+                    size: context.dp(26),
+                  ),
                 ),
-                child: const huge.HugeIcon(
-                  icon: huge.HugeIcons.strokeRoundedDelete02,
-                  color: Colors.red,
-                  size: 32,
+                SizedBox(height: context.dp(14)),
+                Text(
+                  'Clear Call History?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(18),
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textMain(isDark),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Clear Call History?',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Are you sure you want to delete all call logs? This action cannot be undone.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colorScheme.onSurfaceVariant,
+                SizedBox(height: context.dp(8)),
+                Text(
+                  'Are you sure you want to delete all call logs? This action cannot be undone.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(13.5),
+                    color: AppColors.textMuted(isDark),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                SizedBox(height: context.dp(20)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.dp(10),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(context.dp(14)),
+                          ),
+                          side: BorderSide(color: colorScheme.outlineVariant),
                         ),
-                        side: BorderSide(color: colorScheme.outlineVariant),
-                      ),
-                      onPressed: () => Navigator.pop(dialogCtx),
-                      child: Text(
-                        'Cancel',
-                        style: TextStyle(color: colorScheme.onSurface),
+                        onPressed: () => Navigator.pop(dialogCtx),
+                        child: Text(
+                          'Cancel',
+                          style: TextStyle(color: colorScheme.onSurface),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                    SizedBox(width: context.dp(10)),
+                    Expanded(
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colorScheme.error,
+                          foregroundColor: colorScheme.onError,
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.dp(10),
+                          ),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(context.dp(14)),
+                          ),
+                        ),
+                        onPressed: () async {
+                          Navigator.pop(dialogCtx);
+                          await _clearAllHistory();
+                        },
+                        child: const Text(
+                          'Clear All',
+                          style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ),
-                      onPressed: () async {
-                        Navigator.pop(dialogCtx);
-                        await _clearAllHistory();
-                      },
-                      child: const Text(
-                        'Clear All',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -259,14 +301,18 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       await batch.commit();
 
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showCustomSnackBar(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Call history cleared')));
+        'Call history cleared',
+        type: SnackBarType.info,
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      showCustomSnackBar(
         context,
-      ).showSnackBar(SnackBar(content: Text('Error clearing history: $e')));
+        'Error clearing history: $e',
+        type: SnackBarType.error,
+      );
     }
   }
 
@@ -277,13 +323,19 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
     String profilePic,
   ) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      barrierColor: AppColors.modalScrim(isDark),
+      backgroundColor: AppColors.modalSurface(isDark),
+      constraints: const BoxConstraints(maxWidth: 600),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.dp(22)),
+        ),
+        side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
       ),
       builder: (sheetContext) {
         return DraggableScrollableSheet(
@@ -294,16 +346,16 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
           builder: (_, scrollController) {
             return Column(
               children: [
-                const SizedBox(height: 12),
+                SizedBox(height: context.dp(10)),
                 Container(
-                  width: 36,
-                  height: 4,
+                  width: context.dp(36),
+                  height: context.dp(4),
                   decoration: BoxDecoration(
                     color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: context.dp(10)),
                 GestureDetector(
                   onTap: () {
                     if (profilePic.isNotEmpty) {
@@ -312,16 +364,16 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                         MaterialPageRoute(
                           builder: (context) => FullScreenProfilePicPage(
                             imageUrl: profilePic,
-                            heroTag: 'modal_profile_$peerName',
+                            heroTag: 'modal_profile_${groupedLog.peerId}',
                           ),
                         ),
                       );
                     }
                   },
                   child: Hero(
-                    tag: 'modal_profile_$peerName',
+                    tag: 'modal_profile_${groupedLog.peerId}',
                     child: CircleAvatar(
-                      radius: 38,
+                      radius: context.dp(30),
                       backgroundColor: colorScheme.primaryContainer,
                       backgroundImage:
                           profilePic.isNotEmpty && profilePic.startsWith('http')
@@ -331,104 +383,132 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                               height: 160,
                             )
                           : null,
+                      onBackgroundImageError:
+                          profilePic.isNotEmpty && profilePic.startsWith('http')
+                          ? (_, _) {}
+                          : null,
+                      child: profilePic.isEmpty
+                          ? Icon(
+                              Icons.person,
+                              size: context.dp(26),
+                              color: colorScheme.onPrimaryContainer,
+                            )
+                          : null,
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  peerName,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
+                const SizedBox(height: 8),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: context.dp(16)),
+                  child: Text(
+                    peerName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: context.sp(19),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 Text(
                   '${groupedLog.count} call log${groupedLog.count > 1 ? 's' : ''}',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: context.sp(13),
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.primaryContainer,
-                        foregroundColor: colorScheme.onPrimaryContainer,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 12,
+                const SizedBox(height: 12),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: context.dp(16)),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: context.dp(10),
+                    runSpacing: context.dp(8),
+                    children: [
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colorScheme.primaryContainer,
+                          foregroundColor: colorScheme.onPrimaryContainer,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.dp(16),
+                            vertical: context.dp(10),
+                          ),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
                         ),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          _startNewCall(
+                            context,
+                            groupedLog.peerId,
+                            peerName,
+                            false,
+                          );
+                        },
+                        icon: huge.HugeIcon(
+                          icon: huge.HugeIcons.strokeRoundedCall02,
+                          color: colorScheme.onPrimaryContainer,
+                          size: context.dp(17),
                         ),
-                      ),
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        _startNewCall(
-                          context,
-                          groupedLog.peerId,
-                          peerName,
-                          false,
-                        );
-                      },
-                      icon: huge.HugeIcon(
-                        icon: huge.HugeIcons.strokeRoundedCall02,
-                        color: colorScheme.onPrimaryContainer,
-                        size: 18,
-                      ),
-                      label: const Text(
-                        'Voice Call',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: colorScheme.primary,
-                        foregroundColor: colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 12,
-                        ),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
+                        label: Text(
+                          'Voice Call',
+                          style: TextStyle(
+                            fontSize: context.sp(13.5),
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        _startNewCall(
-                          context,
-                          groupedLog.peerId,
-                          peerName,
-                          true,
-                        );
-                      },
-                      icon: huge.HugeIcon(
-                        icon: huge.HugeIcons.strokeRoundedVideo01,
-                        color: colorScheme.onPrimary,
-                        size: 18,
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: colorScheme.primary,
+                          foregroundColor: colorScheme.onPrimary,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.dp(16),
+                            vertical: context.dp(10),
+                          ),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(sheetContext);
+                          _startNewCall(
+                            context,
+                            groupedLog.peerId,
+                            peerName,
+                            true,
+                          );
+                        },
+                        icon: huge.HugeIcon(
+                          icon: huge.HugeIcons.strokeRoundedVideo01,
+                          color: colorScheme.onPrimary,
+                          size: context.dp(17),
+                        ),
+                        label: Text(
+                          'Video Call',
+                          style: TextStyle(
+                            fontSize: context.sp(13.5),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                      label: const Text(
-                        'Video Call',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Divider(
                   height: 1,
                   color: colorScheme.outlineVariant.withValues(alpha: 0.5),
                 ),
                 Expanded(
-                  child: ListView.builder(
-                    controller: scrollController,
-                    itemCount: groupedLog.docs.length,
+                  child: SafeArea(
+                    top: false,
+                    child: ListView.builder(
+                      controller: scrollController,
+                      itemCount: groupedLog.docs.length,
                     itemBuilder: (context, idx) {
                       final doc = groupedLog.docs[idx];
                       final data = doc.data() as Map<String, dynamic>;
@@ -459,20 +539,34 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                             : 'Outgoing Voice Call';
                       } else {
                         iconData = Icons.call_received;
-                        iconColor = Colors.blue;
+                        iconColor = colorScheme.onSurfaceVariant;
                         statusLabel = isVideo
                             ? 'Incoming Video Call'
                             : 'Incoming Voice Call';
                       }
 
                       return ListTile(
+                        dense: true,
+                        visualDensity: const VisualDensity(vertical: -2),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: context.dp(14),
+                          vertical: context.dp(2),
+                        ),
                         leading: CircleAvatar(
+                          radius: context.dp(18),
                           backgroundColor: iconColor.withValues(alpha: 0.12),
-                          child: Icon(iconData, color: iconColor, size: 20),
+                          child: Icon(
+                            iconData,
+                            color: iconColor,
+                            size: context.dp(18),
+                          ),
                         ),
                         title: Text(
                           statusLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
+                            fontSize: context.sp(14),
                             fontWeight: FontWeight.w600,
                             color: isMissed
                                 ? Colors.red
@@ -482,7 +576,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                         subtitle: Text(
                           _formatTimestamp(timestamp),
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: context.sp(12),
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -508,7 +602,8 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                     },
                   ),
                 ),
-              ],
+              ),
+            ],
             );
           },
         );
@@ -518,75 +613,51 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
 
   Widget _buildFilterPills() {
     final colorScheme = Theme.of(context).colorScheme;
-    final isAll = _activeFilter == 'All';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pillTrackColor = colorScheme.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.85 : 0.7,
+    );
+
     return Container(
-      height: 32,
-      width: 150,
-      padding: const EdgeInsets.all(3),
+      width: context.dp(126),
+      height: context.dp(32),
+      padding: EdgeInsets.all(context.dp(3)),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(16),
+        color: pillTrackColor,
+        borderRadius: BorderRadius.circular(context.dp(16)),
       ),
       child: Stack(
+        fit: StackFit.expand,
         children: [
-          Positioned.fill(
-            child: AnimatedAlign(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.fastOutSlowIn,
-              alignment: isAll ? Alignment.centerLeft : Alignment.centerRight,
+          AnimatedBuilder(
+            animation: _pageController,
+            builder: (context, child) {
+              final double page =
+                  (_pageController.hasClients &&
+                      _pageController.position.haveDimensions)
+                  ? (_pageController.page ?? (_activeFilter == 'All' ? 0.0 : 1.0))
+                  : (_activeFilter == 'All' ? 0.0 : 1.0);
+              final double alignX = (-1.0 + page * 2.0).clamp(-1.0, 1.0);
+              return Align(alignment: Alignment(alignX, 0), child: child);
+            },
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1.0,
               child: Container(
-                width: 72,
                 decoration: BoxDecoration(
                   color: colorScheme.primary,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colorScheme.primary.withValues(alpha: 0.3),
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
+                  borderRadius: BorderRadius.circular(context.dp(13)),
                 ),
               ),
             ),
           ),
           Row(
             children: [
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _setFilter('All'),
-                  child: Center(
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.fastOutSlowIn,
-                      style: TextStyle(
-                        color: isAll ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                        fontWeight: isAll ? FontWeight.bold : FontWeight.w600,
-                      ),
-                      child: const Text('All'),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _setFilter('Missed'),
-                  child: Center(
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.fastOutSlowIn,
-                      style: TextStyle(
-                        color: !isAll ? colorScheme.onPrimary : colorScheme.onSurfaceVariant,
-                        fontSize: 12,
-                        fontWeight: !isAll ? FontWeight.bold : FontWeight.w600,
-                      ),
-                      child: const Text('Missed'),
-                    ),
-                  ),
-                ),
+              _buildFilterPillTab('All', _activeFilter == 'All', colorScheme),
+              _buildFilterPillTab(
+                'Missed',
+                _activeFilter == 'Missed',
+                colorScheme,
               ),
             ],
           ),
@@ -595,19 +666,61 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
     );
   }
 
+  Widget _buildFilterPillTab(
+    String label,
+    bool isSelected,
+    ColorScheme colorScheme,
+  ) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _setFilter(label),
+        child: Center(
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            style: TextStyle(
+              color: isSelected
+                  ? colorScheme.onPrimary
+                  : colorScheme.onSurfaceVariant,
+              fontSize: context.sp(11.5),
+              height: 1.15,
+              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textScaler: context.clampedTextScaler(maxScale: 1.1),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _setFilter(String label) {
-    if (_activeFilter != label) {
-      int page = label == 'All' ? 0 : 1;
-      if (_pageController.hasClients) {
-        _pageController.animateToPage(
-          page,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.fastOutSlowIn,
-        );
-      }
-      setState(() {
-        _activeFilter = label;
-      });
+    if (_activeFilter == label) return;
+    HapticFeedback.selectionClick();
+    final page = label == 'All' ? 0 : 1;
+    setState(() {
+      _activeFilter = label;
+      _isProgrammaticPageChange = true;
+    });
+    if (_pageController.hasClients) {
+      _pageController
+          .animateToPage(
+            page,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+            if (mounted) {
+              _isProgrammaticPageChange = false;
+            }
+          });
+    } else {
+      _isProgrammaticPageChange = false;
     }
   }
 
@@ -683,17 +796,37 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       elevation: 0,
       title: Row(
         children: [
-          const Text(
-            'Call History',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+          Expanded(
+            child: Text(
+              'Call History',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: context.sp(19),
+              ),
+            ),
           ),
-          const Spacer(),
+          SizedBox(width: context.dp(8)),
           _buildFilterPills(),
         ],
       ),
       actions: [
         PopupMenuButton<String>(
           icon: Icon(Icons.more_vert, color: colorScheme.onSurface),
+          color: AppColors.modalSurface(
+            Theme.of(context).brightness == Brightness.dark,
+          ),
+          elevation: 12,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: AppColors.modalBorder(
+                Theme.of(context).brightness == Brightness.dark,
+              ),
+              width: 1.2,
+            ),
+          ),
           onSelected: (value) {
             if (value == 'select') {
               setState(() {
@@ -751,7 +884,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
     final colorScheme = Theme.of(context).colorScheme;
 
     return StreamBuilder<QuerySnapshot>(
-      stream: _firestore.collection('users').snapshots(),
+      stream: _usersStream,
       builder: (context, usersSnapshot) {
         final userMap = <String, Map<String, dynamic>>{};
         if (usersSnapshot.hasData) {
@@ -761,12 +894,7 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
         }
 
         return StreamBuilder<QuerySnapshot>(
-          stream: _firestore
-              .collection('users')
-              .doc(_auth.currentUser!.uid)
-              .collection('call_history')
-              .orderBy('timestamp', descending: true)
-              .snapshots(),
+          stream: _callHistoryStream ?? const Stream.empty(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting &&
                 !snapshot.hasData) {
@@ -804,11 +932,18 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
               appBar: _buildAppBar(context, allFilteredDocIdsForAppBar),
               body: PageView(
                 controller: _pageController,
+                allowImplicitScrolling: false,
                 physics: kIsWeb
                     ? const NeverScrollableScrollPhysics()
                     : const BouncingScrollPhysics(),
                 onPageChanged: (index) {
                   final newFilter = index == 0 ? 'All' : 'Missed';
+                  if (_isProgrammaticPageChange) {
+                    if (_activeFilter == newFilter) {
+                      _isProgrammaticPageChange = false;
+                    }
+                    return;
+                  }
                   if (_activeFilter != newFilter) {
                     setState(() {
                       _activeFilter = newFilter;
@@ -816,8 +951,12 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                   }
                 },
                 children: [
-                  _buildCallList(docs, 'All', userMap, colorScheme),
-                  _buildCallList(docs, 'Missed', userMap, colorScheme),
+                  RepaintBoundary(
+                    child: _buildCallList(docs, 'All', userMap, colorScheme),
+                  ),
+                  RepaintBoundary(
+                    child: _buildCallList(docs, 'Missed', userMap, colorScheme),
+                  ),
                 ],
               ),
             );
@@ -844,26 +983,30 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
 
     if (filteredDocs.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            huge.HugeIcon(
-              icon: huge.HugeIcons.strokeRoundedCall02,
-              size: 64,
-              color: colorScheme.outline,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              filterType == 'Missed'
-                  ? 'No missed calls'
-                  : 'No call history yet',
-              style: TextStyle(
-                color: colorScheme.onSurface.withValues(alpha: 0.6),
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
+        child: Padding(
+          padding: EdgeInsets.all(context.dp(24)),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedCall02,
+                size: context.dp(52),
+                color: colorScheme.outline,
               ),
-            ),
-          ],
+              SizedBox(height: context.dp(12)),
+              Text(
+                filterType == 'Missed'
+                    ? 'No missed calls'
+                    : 'No call history yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: colorScheme.onSurface.withValues(alpha: 0.6),
+                  fontSize: context.sp(15),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -911,35 +1054,38 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       listItems.addAll(dateGroups[dateLabel]!);
     }
 
-    return ListView.builder(
-      key: ValueKey('list_$filterType'),
-      physics: kIsWeb
-          ? const ClampingScrollPhysics(
-              parent: RangeMaintainingScrollPhysics(),
-            )
-          : const BouncingScrollPhysics(
-              parent: AlwaysScrollableScrollPhysics(),
-            ),
-      padding: const EdgeInsets.only(top: 8, bottom: 90),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: ListView.builder(
+          key: ValueKey('list_$filterType'),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(300),
+      physics: const ClampingScrollPhysics(
+        parent: RangeMaintainingScrollPhysics(),
+      ),
+      padding: EdgeInsets.only(
+        top: context.dp(4),
+        bottom: context.dp(84),
+      ),
       itemCount: listItems.length,
       itemBuilder: (context, index) {
         final item = listItems[index];
 
         if (item is String) {
           return Padding(
-            padding: const EdgeInsets.only(
-              left: 20,
-              top: 16,
-              bottom: 8,
-              right: 20,
+            padding: EdgeInsets.only(
+              left: context.dp(16),
+              top: context.dp(10),
+              bottom: context.dp(4),
+              right: context.dp(16),
             ),
             child: Text(
               item,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontSize: context.sp(12),
                 color: colorScheme.primary,
-                letterSpacing: 0.5,
+                letterSpacing: 0.4,
               ),
             ),
           );
@@ -972,16 +1118,20 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
           statusColor = Colors.green;
         } else {
           statusIcon = Icons.call_received;
-          statusColor = Colors.blue;
+          statusColor = colorScheme.onSurfaceVariant;
         }
 
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+        return RepaintBoundary(
+          child: Container(
+            margin: EdgeInsets.symmetric(
+              horizontal: context.dp(8),
+              vertical: context.dp(1.5),
+            ),
           decoration: BoxDecoration(
             color: isGroupSelected
                 ? colorScheme.primaryContainer.withValues(alpha: 0.25)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(context.dp(14)),
             border: Border.all(
               color: isGroupSelected ? colorScheme.primary : Colors.transparent,
               width: 1.5,
@@ -996,162 +1146,196 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
               });
             },
             child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 2,
-            ),
-            onTap: () {
-              if (_isSelectionMode) {
-                setState(() {
-                  if (isGroupSelected) {
-                    _selectedDocIds.removeAll(allDocIds);
-                    if (_selectedDocIds.isEmpty) {
-                      _isSelectionMode = false;
+              dense: true,
+              visualDensity: const VisualDensity(vertical: -2),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: context.dp(10),
+                vertical: context.dp(1),
+              ),
+              onTap: () {
+                if (_isSelectionMode) {
+                  setState(() {
+                    if (isGroupSelected) {
+                      _selectedDocIds.removeAll(allDocIds);
+                      if (_selectedDocIds.isEmpty) {
+                        _isSelectionMode = false;
+                      }
+                    } else {
+                      _selectedDocIds.addAll(allDocIds);
                     }
-                  } else {
-                    _selectedDocIds.addAll(allDocIds);
-                  }
+                  });
+                } else {
+                  _showCallDetailsModal(
+                    context,
+                    groupedLog,
+                    peerName,
+                    profilePic,
+                  );
+                }
+              },
+              onLongPress: () {
+                setState(() {
+                  _isSelectionMode = true;
+                  _selectedDocIds.addAll(allDocIds);
                 });
-              } else {
-                _showCallDetailsModal(
-                  context,
-                  groupedLog,
-                  peerName,
-                  profilePic,
-                );
-              }
-            },
-            onLongPress: () {
-              setState(() {
-                _isSelectionMode = true;
-                _selectedDocIds.addAll(allDocIds);
-              });
-            },
-            leading: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_isSelectionMode)
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        if (isGroupSelected) {
-                          _selectedDocIds.removeAll(allDocIds);
-                          if (_selectedDocIds.isEmpty) {
-                            _isSelectionMode = false;
+              },
+              leading: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_isSelectionMode)
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          if (isGroupSelected) {
+                            _selectedDocIds.removeAll(allDocIds);
+                            if (_selectedDocIds.isEmpty) {
+                              _isSelectionMode = false;
+                            }
+                          } else {
+                            _selectedDocIds.addAll(allDocIds);
                           }
-                        } else {
-                          _selectedDocIds.addAll(allDocIds);
-                        }
-                      });
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 10),
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isGroupSelected
-                            ? colorScheme.primary
-                            : Colors.transparent,
-                        border: Border.all(
+                        });
+                      },
+                      child: Container(
+                        margin: EdgeInsets.only(right: context.dp(8)),
+                        width: context.dp(20),
+                        height: context.dp(20),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
                           color: isGroupSelected
                               ? colorScheme.primary
-                              : colorScheme.onSurface.withValues(alpha: 0.35),
-                          width: 2,
+                              : Colors.transparent,
+                          border: Border.all(
+                            color: isGroupSelected
+                                ? colorScheme.primary
+                                : colorScheme.onSurface.withValues(alpha: 0.35),
+                            width: 2,
+                          ),
                         ),
+                        child: isGroupSelected
+                            ? Icon(
+                                Icons.check,
+                                size: context.dp(13),
+                                color: Colors.white,
+                              )
+                            : null,
                       ),
-                      child: isGroupSelected
-                          ? const Icon(
-                              Icons.check,
-                              size: 14,
-                              color: Colors.white,
+                    ),
+                  GestureDetector(
+                    onTap: () {
+                      if (profilePic.isNotEmpty) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => FullScreenProfilePicPage(
+                              imageUrl: profilePic,
+                              heroTag: 'call_profile_pic_${peerId}_$index',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    child: CircleAvatar(
+                      radius: context.dp(20),
+                      backgroundColor: colorScheme.primaryContainer,
+                      backgroundImage:
+                          profilePic.isNotEmpty && profilePic.startsWith('http')
+                          ? ResizeImage(
+                              CachedNetworkImageProvider(profilePic),
+                              width: 160,
+                              height: 160,
+                            )
+                          : null,
+                      onBackgroundImageError:
+                          profilePic.isNotEmpty && profilePic.startsWith('http')
+                          ? (_, _) {}
+                          : null,
+                      child: profilePic.isEmpty
+                          ? Icon(
+                              Icons.person,
+                              size: context.dp(18),
+                              color: colorScheme.onPrimaryContainer,
                             )
                           : null,
                     ),
                   ),
-                GestureDetector(
-                  onTap: () {
-                    if (profilePic.isNotEmpty) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => FullScreenProfilePicPage(
-                            imageUrl: profilePic,
-                            heroTag: 'call_profile_pic_$peerId',
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                  child: CircleAvatar(
-                    radius: 24,
-                    backgroundColor: colorScheme.primaryContainer,
-                    backgroundImage:
-                        profilePic.isNotEmpty && profilePic.startsWith('http')
-                        ? ResizeImage(
-                            CachedNetworkImageProvider(profilePic),
-                            width: 160,
-                            height: 160,
-                          )
-                        : null,
-                  ),
-                ),
-              ],
-            ),
-            title: Text(
-              groupedLog.count > 1
-                  ? '$peerName (${groupedLog.count})'
-                  : peerName,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-                color: isMissed ? Colors.red : colorScheme.onSurface,
+                ],
               ),
-            ),
-            subtitle: Row(
-              children: [
-                Icon(statusIcon, size: 15, color: statusColor),
-                const SizedBox(width: 6),
-                Text(
-                  _formatTimestamp(latestTimestamp),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+              title: Text(
+                groupedLog.count > 1
+                    ? '$peerName (${groupedLog.count})'
+                    : peerName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: context.sp(15),
+                  color: isMissed ? Colors.red : colorScheme.onSurface,
                 ),
-              ],
-            ),
-            trailing: _isSelectionMode
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedCall02,
-                          color: colorScheme.primary,
-                          size: 22,
-                        ),
-                        onPressed: () {
-                          _startNewCall(context, peerId, peerName, false);
-                        },
+              ),
+              subtitle: Row(
+                children: [
+                  Icon(statusIcon, size: context.dp(14), color: statusColor),
+                  SizedBox(width: context.dp(5)),
+                  Expanded(
+                    child: Text(
+                      _formatTimestamp(latestTimestamp),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: context.sp(12.5),
+                        color: colorScheme.onSurfaceVariant,
                       ),
-                      IconButton(
-                        icon: huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedVideo01,
-                          color: colorScheme.primary,
-                          size: 22,
-                        ),
-                        onPressed: () {
-                          _startNewCall(context, peerId, peerName, true);
-                        },
-                      ),
-                    ],
+                    ),
                   ),
+                ],
+              ),
+              trailing: _isSelectionMode
+                  ? null
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          constraints: BoxConstraints(
+                            minWidth: context.dp(36),
+                            minHeight: context.dp(36),
+                          ),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          icon: huge.HugeIcon(
+                            icon: huge.HugeIcons.strokeRoundedCall02,
+                            color: colorScheme.primary,
+                            size: context.dp(19),
+                          ),
+                          onPressed: () {
+                            _startNewCall(context, peerId, peerName, false);
+                          },
+                        ),
+                        IconButton(
+                          constraints: BoxConstraints(
+                            minWidth: context.dp(36),
+                            minHeight: context.dp(36),
+                          ),
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          icon: huge.HugeIcon(
+                            icon: huge.HugeIcons.strokeRoundedVideo01,
+                            color: colorScheme.primary,
+                            size: context.dp(19),
+                          ),
+                          onPressed: () {
+                            _startNewCall(context, peerId, peerName, true);
+                          },
+                        ),
+                      ],
+                    ),
             ),
+          ),
           ),
         );
       },
+        ),
+      ),
     );
   }
 }

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/responsive.dart';
 
 class ReportProblemPage extends StatefulWidget {
   const ReportProblemPage({super.key});
@@ -103,65 +105,82 @@ class _ReportProblemPageState extends State<ReportProblemPage> {
 
   void _showSuccessDialog() {
     final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     showDialog(
       context: context,
       barrierDismissible: false,
+      barrierColor: AppColors.modalScrim(isDark),
       builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
+        backgroundColor: AppColors.modalSurface(isDark),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(20),
+          vertical: context.dp(24),
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(context.dp(22)),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        child: ConstrainedBox(
+          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.all(context.dp(20)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(context.dp(12)),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.check_circle_rounded,
+                    color: Colors.green,
+                    size: context.dp(38),
+                  ),
                 ),
-                child: const Icon(
-                  Icons.check_circle_rounded,
-                  color: Colors.green,
-                  size: 48,
+                SizedBox(height: context.dp(16)),
+                Text(
+                  'Report Submitted!',
+                  style: TextStyle(
+                    fontSize: context.sp(18),
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'Report Submitted!',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Thank you for helping us improve Cuqter! Our development team has received your feedback and will review it shortly.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: colorScheme.onSurface.withValues(alpha: 0.6),
-                  height: 1.4,
+                SizedBox(height: context.dp(8)),
+                Text(
+                  'Thank you for helping us improve Cuqter! Our development team has received your feedback and will review it shortly.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: context.sp(13),
+                    color: colorScheme.onSurface.withValues(alpha: 0.6),
+                    height: 1.4,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colorScheme.primary,
-                    foregroundColor: colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
+                SizedBox(height: context.dp(20)),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colorScheme.primary,
+                      foregroundColor: colorScheme.onPrimary,
+                      padding: EdgeInsets.symmetric(vertical: context.dp(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.dp(24)),
+                      ),
+                    ),
+                    onPressed: () {
+                      Navigator.pop(context); // Close dialog
+                    },
+                    child: const Text(
+                      'Close',
+                      style: TextStyle(fontWeight: FontWeight.bold),
                     ),
                   ),
-                  onPressed: () {
-                    Navigator.pop(context); // Close dialog
-                  },
-                  child: const Text(
-                    'Close',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -178,6 +197,7 @@ class _ReportProblemPageState extends State<ReportProblemPage> {
         title: Text(
           'Report a Problem',
           style: TextStyle(
+            fontSize: context.sp(18),
             fontWeight: FontWeight.bold,
             color: colorScheme.onSurface,
           ),
@@ -190,26 +210,35 @@ class _ReportProblemPageState extends State<ReportProblemPage> {
       body: _isSubmitting
           ? _buildSubmittingState(colorScheme)
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildSectionLabel('SELECT CATEGORY'),
-                    const SizedBox(height: 10),
-                    _buildDropdownField(colorScheme),
-                    const SizedBox(height: 24),
-                    _buildSectionLabel('YOUR EMAIL'),
-                    const SizedBox(height: 10),
-                    _buildEmailField(colorScheme),
-                    const SizedBox(height: 24),
-                    _buildSectionLabel('PROBLEM DETAILS & FEEDBACK'),
-                    const SizedBox(height: 10),
-                    _buildDetailsField(colorScheme),
-                    const SizedBox(height: 36),
-                    _buildSubmitButton(colorScheme),
-                  ],
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(14),
+                vertical: context.dp(14),
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildSectionLabel('SELECT CATEGORY'),
+                        SizedBox(height: context.dp(8)),
+                        _buildDropdownField(colorScheme),
+                        SizedBox(height: context.dp(16)),
+                        _buildSectionLabel('YOUR EMAIL'),
+                        SizedBox(height: context.dp(8)),
+                        _buildEmailField(colorScheme),
+                        SizedBox(height: context.dp(16)),
+                        _buildSectionLabel('PROBLEM DETAILS & FEEDBACK'),
+                        SizedBox(height: context.dp(8)),
+                        _buildDetailsField(colorScheme),
+                        SizedBox(height: context.dp(22)),
+                        _buildSubmitButton(colorScheme),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -221,9 +250,9 @@ class _ReportProblemPageState extends State<ReportProblemPage> {
     return Text(
       label,
       style: TextStyle(
-        fontSize: 11,
+        fontSize: context.sp(11),
         fontWeight: FontWeight.w900,
-        letterSpacing: 1.5,
+        letterSpacing: 1.1,
         color: colorScheme.onSurface.withValues(alpha: 0.45),
       ),
     );
@@ -231,16 +260,17 @@ class _ReportProblemPageState extends State<ReportProblemPage> {
 
   Widget _buildDropdownField(ColorScheme colorScheme) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: context.dp(14)),
       decoration: BoxDecoration(
         color: colorScheme.onSurface.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(context.dp(16)),
         border: Border.all(
           color: colorScheme.onSurface.withValues(alpha: 0.06),
         ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButtonFormField<String>(
+          isExpanded: true,
           initialValue: _selectedReportCategory,
           icon: Icon(
             Icons.arrow_drop_down,
@@ -252,7 +282,12 @@ class _ReportProblemPageState extends State<ReportProblemPage> {
               value: value,
               child: Text(
                 value,
-                style: TextStyle(color: colorScheme.onSurface, fontSize: 14),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colorScheme.onSurface,
+                  fontSize: context.sp(14),
+                ),
               ),
             );
           }).toList(),
@@ -270,30 +305,31 @@ class _ReportProblemPageState extends State<ReportProblemPage> {
     return TextFormField(
       controller: _emailController,
       keyboardType: TextInputType.emailAddress,
-      style: const TextStyle(fontSize: 14),
+      style: TextStyle(fontSize: context.sp(14)),
       decoration: InputDecoration(
         hintText: 'Enter your email address',
         hintStyle: TextStyle(
+          fontSize: context.sp(13),
           color: colorScheme.onSurface.withValues(alpha: 0.4),
         ),
         filled: true,
         fillColor: colorScheme.onSurface.withValues(alpha: 0.04),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 16,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(14),
+          vertical: context.dp(12),
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(context.dp(16)),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(context.dp(16)),
           borderSide: BorderSide(
             color: colorScheme.onSurface.withValues(alpha: 0.06),
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(context.dp(16)),
           borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
         ),
       ),
@@ -313,30 +349,31 @@ class _ReportProblemPageState extends State<ReportProblemPage> {
     return TextFormField(
       controller: _descController,
       keyboardType: TextInputType.multiline,
-      maxLines: 8,
+      maxLines: 7,
       minLines: 4,
-      style: const TextStyle(fontSize: 14),
+      style: TextStyle(fontSize: context.sp(14)),
       decoration: InputDecoration(
         hintText:
             'Explain the issue in detail (e.g. how it happened, steps to reproduce, or feedback on what to change)...',
         hintStyle: TextStyle(
+          fontSize: context.sp(13),
           color: colorScheme.onSurface.withValues(alpha: 0.4),
         ),
         filled: true,
         fillColor: colorScheme.onSurface.withValues(alpha: 0.04),
-        contentPadding: const EdgeInsets.all(20),
+        contentPadding: EdgeInsets.all(context.dp(14)),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(context.dp(16)),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(context.dp(16)),
           borderSide: BorderSide(
             color: colorScheme.onSurface.withValues(alpha: 0.06),
           ),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(context.dp(16)),
           borderSide: BorderSide(color: colorScheme.primary, width: 1.5),
         ),
       ),
@@ -359,40 +396,47 @@ class _ReportProblemPageState extends State<ReportProblemPage> {
         style: ElevatedButton.styleFrom(
           backgroundColor: colorScheme.primary,
           foregroundColor: colorScheme.onPrimary,
-          padding: const EdgeInsets.symmetric(vertical: 18),
+          padding: EdgeInsets.symmetric(vertical: context.dp(14)),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(context.dp(24)),
           ),
           elevation: 2,
         ),
         onPressed: _submitReport,
-        child: const Text(
+        child: Text(
           'Submit Report',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: context.sp(14),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildSubmittingState(ColorScheme colorScheme) {
-    return SizedBox(
-      height: 300,
-      child: Center(
+    return Center(
+      child: Padding(
+        padding: EdgeInsets.all(context.dp(24)),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             const CircularProgressIndicator(),
-            const SizedBox(height: 24),
-            const Text(
+            SizedBox(height: context.dp(18)),
+            Text(
               'Sending Report...',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: context.sp(17),
+                fontWeight: FontWeight.bold,
+              ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: context.dp(6)),
             Text(
               'Uploading report details securely to our support queue',
               style: TextStyle(
                 color: colorScheme.onSurface.withValues(alpha: 0.5),
-                fontSize: 13,
+                fontSize: context.sp(13),
               ),
               textAlign: TextAlign.center,
             ),
