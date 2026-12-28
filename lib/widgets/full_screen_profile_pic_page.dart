@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:cuqter/utils/responsive.dart';
 
@@ -24,16 +25,21 @@ class FullScreenProfilePicPage extends StatelessWidget {
               child: InteractiveViewer(
                 minScale: 1.0,
                 maxScale: 4.0,
-                child: imageUrl.startsWith('http')
+                child:
+                    (kIsWeb ||
+                        imageUrl.startsWith('http') ||
+                        imageUrl.startsWith('blob:') ||
+                        imageUrl.startsWith('data:'))
                     ? Image.network(
                         imageUrl,
                         fit: BoxFit.contain,
                         width: double.infinity,
                         height: double.infinity,
                       )
-                    : (imageUrl.startsWith('/') ||
-                          imageUrl.contains(':\\') ||
-                          imageUrl.contains(':/'))
+                    : (!kIsWeb &&
+                          (imageUrl.startsWith('/') ||
+                              imageUrl.contains(':\\') ||
+                              imageUrl.contains(':/')))
                     ? Image.file(
                         File(imageUrl),
                         fit: BoxFit.contain,

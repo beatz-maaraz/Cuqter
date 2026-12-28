@@ -583,7 +583,8 @@ class ActiveCallBannerHost extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final manager = ActiveCallManager.instance..attachNavigatorKey(navigatorKey);
+    final manager = ActiveCallManager.instance
+      ..attachNavigatorKey(navigatorKey);
 
     return ListenableBuilder(
       listenable: manager,
@@ -633,61 +634,74 @@ class _MinimizedCallTopBar extends StatelessWidget {
           onTap: manager.restoreCallScreen,
           child: Container(
             width: double.infinity,
-            constraints: BoxConstraints(minHeight: context.dp(48)),
+            constraints: BoxConstraints(minHeight: context.dp(56)),
             padding: EdgeInsets.symmetric(
-              horizontal: context.dp(12),
-              vertical: context.dp(8),
+              horizontal: context.dp(14),
+              vertical: context.dp(9),
             ),
             decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: barBorder, width: 1),
-              ),
+              border: Border(bottom: BorderSide(color: barBorder, width: 1)),
             ),
             child: Row(
               children: [
-                SizedBox(
-                  width: context.dp(68),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const _PulsingLiveDot(),
-                      SizedBox(width: context.dp(8)),
-                      huge.HugeIcon(
-                        icon: manager.isVideoCall
-                            ? huge.HugeIcons.strokeRoundedVideo01
-                            : huge.HugeIcons.strokeRoundedCall,
-                        color: fg,
-                        size: context.dp(16),
-                      ),
-                    ],
+                // Left action control: Mute / Unmute
+                _MiniBarIconButton(
+                  tooltip: manager.isMicMuted ? 'Unmute' : 'Mute',
+                  backgroundColor: manager.isMicMuted
+                      ? Colors.white.withValues(alpha: 0.24)
+                      : Colors.white.withValues(alpha: 0.12),
+                  onTap: manager.toggleMic,
+                  child: huge.HugeIcon(
+                    icon: manager.isMicMuted
+                        ? huge.HugeIcons.strokeRoundedMicOff01
+                        : huge.HugeIcons.strokeRoundedMic01,
+                    color: fg,
+                    size: context.dp(19),
                   ),
                 ),
+                SizedBox(width: context.dp(10)),
+                // Center: [●] Caller name · timer / ringing status
                 Expanded(
-                  child: Column(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        manager.receiverName,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: fg,
-                          fontSize: context.sp(13.5),
-                          fontWeight: FontWeight.w700,
+                      const _PulsingLiveDot(),
+                      SizedBox(width: context.dp(6)),
+                      Flexible(
+                        child: Text(
+                          manager.receiverName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: fg,
+                            fontSize: context.sp(14),
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                      SizedBox(height: context.dp(1)),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(6),
+                        ),
+                        child: Text(
+                          '·',
+                          style: TextStyle(
+                            color: fgMuted,
+                            fontSize: context.sp(14),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                       if (manager.isConnected)
                         ValueListenableBuilder<int>(
                           valueListenable: manager.durationNotifier,
                           builder: (context, secs, _) => Text(
                             manager.formatDuration(secs),
-                            textAlign: TextAlign.center,
+                            maxLines: 1,
                             style: TextStyle(
                               color: AppColors.onlineSuccess,
-                              fontSize: context.sp(11.5),
+                              fontSize: context.sp(12.5),
                               fontWeight: FontWeight.w700,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -697,53 +711,30 @@ class _MinimizedCallTopBar extends StatelessWidget {
                         )
                       else
                         Text(
-                          manager.isOutgoing
-                              ? 'Calling...'
-                              : 'Connecting...',
-                          textAlign: TextAlign.center,
+                          manager.isOutgoing ? 'Ringing...' : 'Connecting...',
+                          maxLines: 1,
                           style: TextStyle(
                             color: fgMuted,
-                            fontSize: context.sp(11.5),
+                            fontSize: context.sp(12.5),
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                     ],
                   ),
                 ),
-                SizedBox(
-                  width: context.dp(68),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      _MiniBarIconButton(
-                        tooltip: manager.isMicMuted ? 'Unmute' : 'Mute',
-                        backgroundColor: manager.isMicMuted
-                            ? Colors.white.withValues(alpha: 0.22)
-                            : Colors.white.withValues(alpha: 0.10),
-                        onTap: manager.toggleMic,
-                        child: huge.HugeIcon(
-                          icon: manager.isMicMuted
-                              ? huge.HugeIcons.strokeRoundedMicOff01
-                              : huge.HugeIcons.strokeRoundedMic01,
-                          color: fg,
-                          size: context.dp(15),
-                        ),
-                      ),
-                      SizedBox(width: context.dp(6)),
-                      _MiniBarIconButton(
-                        tooltip: 'End call',
-                        backgroundColor: AppColors.errorFailed,
-                        onTap: () => manager.endCall(),
-                        child: Transform.rotate(
-                          angle: 2.356,
-                          child: huge.HugeIcon(
-                            icon: huge.HugeIcons.strokeRoundedCall,
-                            color: Colors.white,
-                            size: context.dp(15),
-                          ),
-                        ),
-                      ),
-                    ],
+                SizedBox(width: context.dp(10)),
+                // Right action control: End call
+                _MiniBarIconButton(
+                  tooltip: 'End call',
+                  backgroundColor: AppColors.errorFailed,
+                  onTap: () => manager.endCall(),
+                  child: Transform.rotate(
+                    angle: 2.356,
+                    child: huge.HugeIcon(
+                      icon: huge.HugeIcons.strokeRoundedCall,
+                      color: Colors.white,
+                      size: context.dp(19),
+                    ),
                   ),
                 ),
               ],
@@ -780,8 +771,8 @@ class _MiniBarIconButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox(
-            width: context.dp(30),
-            height: context.dp(30),
+            width: context.dp(38),
+            height: context.dp(38),
             child: Center(child: child),
           ),
         ),

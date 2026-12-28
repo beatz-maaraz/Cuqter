@@ -1,10 +1,9 @@
-import 'dart:io';
 import 'dart:ui';
-import 'dart:typed_data';
 import 'package:cuqter/resources/auth_method.dart';
 import 'package:cuqter/services/session_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cuqter/services/cloudinary_service.dart';
+import 'package:cuqter/services/profile_image_service.dart';
 import 'package:cuqter/utils/picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -230,26 +229,23 @@ class _SighuppageState extends State<Sighuppage> {
     ImageSource source, {
     bool isNativePicker = false,
   }) async {
+    ProcessedProfileImage? processed;
     try {
-      Uint8List? imageBytes;
+      String? pickedPath;
       if (source == ImageSource.camera) {
         final result = await Navigator.push<Map<String, dynamic>>(
           context,
           MaterialPageRoute(builder: (context) => const CustomCameraScreen()),
         );
         if (result != null && result['file'] != null) {
-          final XFile file = result['file'] as XFile;
-          imageBytes = await file.readAsBytes();
+          pickedPath = (result['file'] as XFile).path;
         }
       } else if (isNativePicker) {
         // Mobile own native gallery / Google Photos / Files app
-        final XFile? file = await ImagePicker().pickImage(
-          source: ImageSource.gallery,
-          imageQuality: 90,
+        final XFile? file = await ProfileImageService.pickImage(
+          ImageSource.gallery,
         );
-        if (file != null) {
-          imageBytes = await file.readAsBytes();
-        }
+        pickedPath = file?.path;
       } else {
         // Internal App Gallery (AssetManagerScreen)
         final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -273,17 +269,27 @@ class _SighuppageState extends State<Sighuppage> {
           ),
         );
         if (result != null && result is AppAsset) {
-          imageBytes = await File(result.imageUrl).readAsBytes();
+          pickedPath = result.imageUrl;
         }
       }
 
-      if (imageBytes == null) return;
+      if (pickedPath == null || !mounted) return;
+
+      processed = await ProfileImageService.cropAndCompressPath(
+        context,
+        pickedPath,
+        cropTitle: 'Crop Profile Photo',
+        includeThumbnail: false,
+      );
+      if (processed == null || !mounted) return;
 
       setState(() {
         _isLoading = true;
       });
 
-      final uploadResult = await CloudinaryService.uploadImage(imageBytes);
+      final uploadResult = await CloudinaryService.uploadImage(
+        processed.fullBytes,
+      );
       if (uploadResult != null) {
         final String newUrl = uploadResult['url']!;
         final String newPublicId = uploadResult['public_id']!;
@@ -307,11 +313,16 @@ class _SighuppageState extends State<Sighuppage> {
           showSnackBar('Failed to upload image to Cloudinary.', context);
         }
       }
+    } on ProfileImageException catch (e) {
+      if (mounted) {
+        showSnackBar(e.message, context);
+      }
     } catch (e) {
       if (mounted) {
         showSnackBar('Error: $e', context);
       }
     } finally {
+      await processed?.cleanup();
       if (mounted) {
         setState(() {
           _isLoading = false;

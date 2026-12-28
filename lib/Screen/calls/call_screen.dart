@@ -340,8 +340,7 @@ class _CallScreenState extends State<CallScreen> {
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
-                                              color:
-                                                  AppColors.darkTextPrimary,
+                                              color: AppColors.darkTextPrimary,
                                               fontSize: context.sp(13),
                                               fontWeight: FontWeight.w700,
                                             ),
@@ -375,20 +374,20 @@ class _CallScreenState extends State<CallScreen> {
 
                 // Bottom monochrome control dock
                 Positioned(
-                  bottom: context.dp(14),
+                  bottom: context.dp(16),
                   left: context.dp(14),
                   right: context.dp(14),
                   child: Center(
                     child: Container(
                       padding: EdgeInsets.symmetric(
-                        horizontal: context.dp(10),
-                        vertical: context.dp(7),
+                        horizontal: context.dp(11),
+                        vertical: context.dp(8),
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.darkModalSurface.withValues(
                           alpha: 0.94,
                         ),
-                        borderRadius: BorderRadius.circular(context.dp(32)),
+                        borderRadius: BorderRadius.circular(context.dp(34)),
                         border: Border.all(
                           color: AppColors.darkModalBorder,
                           width: 1.1,
@@ -418,11 +417,11 @@ class _CallScreenState extends State<CallScreen> {
                                 iconColor: _callManager.isSpeakerOn
                                     ? AppColors.darkBackground
                                     : AppColors.darkTextPrimary,
-                                size: context.dp(38),
-                                iconSize: context.dp(17),
+                                size: context.dp(41),
+                                iconSize: context.dp(18.5),
                                 onTap: _callManager.toggleSpeaker,
                               ),
-                              SizedBox(width: context.dp(8)),
+                              SizedBox(width: context.dp(9.5)),
                             ],
                             _buildPillControlButton(
                               tooltip: _callManager.isMicMuted
@@ -435,12 +434,12 @@ class _CallScreenState extends State<CallScreen> {
                                   ? AppColors.errorFailed
                                   : AppColors.darkSurfaceContainerHigh,
                               iconColor: Colors.white,
-                              size: context.dp(38),
-                              iconSize: context.dp(17),
+                              size: context.dp(41),
+                              iconSize: context.dp(18.5),
                               onTap: _callManager.toggleMic,
                             ),
                             if (widget.isVideoCall) ...[
-                              SizedBox(width: context.dp(8)),
+                              SizedBox(width: context.dp(9.5)),
                               _buildPillControlButton(
                                 tooltip: _callManager.isVideoDisabled
                                     ? 'Turn camera on'
@@ -452,30 +451,31 @@ class _CallScreenState extends State<CallScreen> {
                                     ? AppColors.errorFailed
                                     : AppColors.darkSurfaceContainerHigh,
                                 iconColor: Colors.white,
-                                size: context.dp(38),
-                                iconSize: context.dp(17),
+                                size: context.dp(41),
+                                iconSize: context.dp(18.5),
                                 onTap: _callManager.toggleCamera,
                               ),
-                              SizedBox(width: context.dp(8)),
+                              SizedBox(width: context.dp(9.5)),
                               _buildPillControlButton(
                                 tooltip: 'Flip camera',
-                                icon: huge.HugeIcons.strokeRoundedCameraRotated01,
+                                icon:
+                                    huge.HugeIcons.strokeRoundedCameraRotated01,
                                 color: AppColors.darkSurfaceContainerHigh,
                                 iconColor: AppColors.darkTextPrimary,
-                                size: context.dp(38),
-                                iconSize: context.dp(17),
+                                size: context.dp(41),
+                                iconSize: context.dp(18.5),
                                 onTap: _callManager.switchCamera,
                               ),
                             ],
-                            SizedBox(width: context.dp(10)),
+                            SizedBox(width: context.dp(11)),
                             _buildPillControlButton(
                               tooltip: 'End call',
                               icon: huge.HugeIcons.strokeRoundedCall,
                               isRotatedCallEnd: true,
                               color: AppColors.errorFailed,
                               iconColor: Colors.white,
-                              size: context.dp(42),
-                              iconSize: context.dp(19),
+                              size: context.dp(46),
+                              iconSize: context.dp(20.5),
                               onTap: _hangUp,
                             ),
                           ],

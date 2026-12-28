@@ -1,18 +1,17 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cuqter/Screen/media/camera_screen.dart';
 import 'package:cuqter/media.dart';
 import 'package:cuqter/services/cloudinary_service.dart';
+import 'package:cuqter/services/profile_image_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -319,25 +318,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     ImageSource source, {
     bool isNativePicker = false,
   }) async {
+    ProcessedProfileImage? processed;
     try {
-      Uint8List? imageBytes;
+      String? pickedPath;
       if (source == ImageSource.camera) {
         final result = await Navigator.push<Map<String, dynamic>>(
           context,
           MaterialPageRoute(builder: (context) => const CustomCameraScreen()),
         );
         if (result != null && result['file'] != null) {
-          final file = result['file'] as XFile;
-          imageBytes = await file.readAsBytes();
+          pickedPath = (result['file'] as XFile).path;
         }
       } else if (isNativePicker) {
-        final file = await ImagePicker().pickImage(
-          source: ImageSource.gallery,
-          imageQuality: 90,
-        );
-        if (file != null) {
-          imageBytes = await file.readAsBytes();
-        }
+        final file = await ProfileImageService.pickImage(ImageSource.gallery);
+        pickedPath = file?.path;
       } else {
         final result = await showModalBottomSheet(
           context: context,
@@ -350,33 +344,63 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           ),
         );
         if (result != null && result is AppAsset) {
-          imageBytes = await File(result.imageUrl).readAsBytes();
+          pickedPath = result.imageUrl;
         }
       }
 
-      if (imageBytes == null || !mounted) return;
+      if (pickedPath == null || !mounted) return;
+
+      processed = await ProfileImageService.cropAndCompressPath(
+        context,
+        pickedPath,
+        cropTitle: 'Crop Profile Photo',
+        includeThumbnail: true,
+      );
+      if (processed == null || !mounted) return;
 
       setState(() {
         _isUploadingPhoto = true;
       });
 
-      final uploadResult = await CloudinaryService.uploadImage(imageBytes);
-      if (!mounted) return;
-
-      if (uploadResult != null) {
+      final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      if (uid.isNotEmpty) {
+        final uploadResult = await ProfileImageService.uploadUserProfileImage(
+          uid: uid,
+          image: processed,
+          previousUrl: _selectedProfilePic,
+          updateFirestore: false,
+        );
+        if (!mounted) return;
         setState(() {
-          _selectedProfilePic = uploadResult['url']!;
-          _currentCloudinaryPublicId = uploadResult['public_id']!;
+          _selectedProfilePic = uploadResult.url;
+          _currentCloudinaryPublicId = uploadResult.publicId;
         });
         _showSnackBar('Photo ready! Tap Save Changes to apply.');
       } else {
-        _showSnackBar('Failed to upload image to Cloudinary.', isError: true);
+        final uploadResult = await CloudinaryService.uploadImage(
+          processed.fullBytes,
+        );
+        if (!mounted) return;
+        if (uploadResult != null) {
+          setState(() {
+            _selectedProfilePic = uploadResult['url']!;
+            _currentCloudinaryPublicId = uploadResult['public_id']!;
+          });
+          _showSnackBar('Photo ready! Tap Save Changes to apply.');
+        } else {
+          _showSnackBar('Failed to upload image to Cloudinary.', isError: true);
+        }
+      }
+    } on ProfileImageException catch (e) {
+      if (mounted) {
+        _showSnackBar(e.message, isError: true);
       }
     } catch (e) {
       if (mounted) {
         _showSnackBar('Error selecting photo: $e', isError: true);
       }
     } finally {
+      await processed?.cleanup();
       if (mounted) {
         setState(() {
           _isUploadingPhoto = false;

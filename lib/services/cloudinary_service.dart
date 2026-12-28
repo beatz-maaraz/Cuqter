@@ -111,7 +111,7 @@ class CloudinaryService {
       }
       request.fields['public_id'] = publicId;
 
-      if (filePath != null) {
+      if (!kIsWeb && filePath != null) {
         request.files.add(
           await http.MultipartFile.fromPath(
             'file',
