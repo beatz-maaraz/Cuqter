@@ -87,6 +87,8 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
   late String _selectedTab;
   late String _selectedCategory;
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _isSearchVisible = false;
   String _searchQuery = '';
 
   // Selection mode variables
@@ -111,6 +113,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
   void dispose() {
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 
@@ -682,7 +685,8 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
     final String type = result['type'] as String? ?? '';
 
     String name = media.name;
-    bool isVideoFile = type == 'video' ||
+    bool isVideoFile =
+        type == 'video' ||
         (media.mimeType != null && media.mimeType!.startsWith('video/'));
     if (!isVideoFile) {
       final nameLower = name.toLowerCase();
@@ -875,9 +879,7 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
         SliverToBoxAdapter(child: _buildGridSectionHeader(entry.key)),
       );
       slivers.add(_buildAssetSliverGrid(entry.value));
-      slivers.add(
-        SliverToBoxAdapter(child: SizedBox(height: context.dp(10))),
-      );
+      slivers.add(SliverToBoxAdapter(child: SizedBox(height: context.dp(10))));
     }
 
     return Scrollbar(
@@ -996,47 +998,109 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                     onPressed: _showBulkDeleteConfirmation,
                   )
                 else
-                  SizedBox(width: context.dp(40)),
+                  IconButton(
+                    tooltip: _isSearchVisible ? 'Close search' : 'Search',
+                    icon: huge.HugeIcon(
+                      icon: _isSearchVisible
+                          ? huge.HugeIcons.strokeRoundedCancel01
+                          : huge.HugeIcons.strokeRoundedSearch01,
+                      color: textColor,
+                      size: context.dp(20),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _isSearchVisible = !_isSearchVisible;
+                        if (_isSearchVisible) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) _searchFocusNode.requestFocus();
+                          });
+                        } else {
+                          _searchController.clear();
+                          _searchFocusNode.unfocus();
+                        }
+                      });
+                    },
+                  ),
               ],
             ),
           ),
 
-          // Search Bar
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: context.dp(14)),
-            child: Container(
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(
-                  alpha: isDark ? 0.5 : 0.65,
-                ),
-                borderRadius: BorderRadius.circular(context.dp(22)),
-                border: Border.all(color: borderColor, width: 1.0),
-              ),
-              child: TextField(
-                controller: _searchController,
-                style: TextStyle(color: textColor, fontSize: context.sp(14)),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: 'Search assets...',
-                  hintStyle: TextStyle(
-                    color: colorScheme.onSurface.withValues(alpha: 0.45),
-                    fontSize: context.sp(14),
-                  ),
-                  prefixIcon: Icon(
-                    Icons.search,
-                    size: context.dp(19),
-                    color: colorScheme.onSurface.withValues(alpha: 0.45),
-                  ),
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    vertical: context.dp(10),
-                    horizontal: context.dp(8),
-                  ),
-                ),
-              ),
-            ),
+          // Collapsible Search Bar (revealed by tapping the top-right search icon)
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            child: _isSearchVisible
+                ? Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      context.dp(14),
+                      0,
+                      context.dp(14),
+                      context.dp(10),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerHighest.withValues(
+                          alpha: isDark ? 0.5 : 0.65,
+                        ),
+                        borderRadius: BorderRadius.circular(context.dp(22)),
+                        border: Border.all(color: borderColor, width: 1.0),
+                      ),
+                      child: TextField(
+                        controller: _searchController,
+                        focusNode: _searchFocusNode,
+                        textAlignVertical: TextAlignVertical.center,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: context.sp(14),
+                        ),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          hintText: 'Search assets...',
+                          hintStyle: TextStyle(
+                            color: colorScheme.onSurface.withValues(
+                              alpha: 0.45,
+                            ),
+                            fontSize: context.sp(14),
+                          ),
+                          prefixIcon: Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: context.dp(12),
+                            ),
+                            child: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedSearch01,
+                              size: context.dp(18),
+                              color: colorScheme.onSurface.withValues(
+                                alpha: 0.45,
+                              ),
+                            ),
+                          ),
+                          prefixIconConstraints: BoxConstraints(
+                            minWidth: context.dp(40),
+                            minHeight: context.dp(40),
+                          ),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: huge.HugeIcon(
+                                    icon: huge.HugeIcons.strokeRoundedCancel01,
+                                    size: context.dp(16),
+                                    color: colorScheme.onSurface.withValues(
+                                      alpha: 0.55,
+                                    ),
+                                  ),
+                                  onPressed: () => _searchController.clear(),
+                                )
+                              : null,
+                          border: InputBorder.none,
+                          contentPadding: EdgeInsets.symmetric(
+                            vertical: context.dp(10),
+                            horizontal: context.dp(8),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
-          SizedBox(height: context.dp(10)),
 
           // Tabs Selector: All, Images, Videos
           if (!widget.onlyImages)
@@ -1206,7 +1270,9 @@ class _AssetManagerScreenState extends State<AssetManagerScreen> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.14),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.4 : 0.14,
+                      ),
                       blurRadius: 15,
                       offset: const Offset(0, 5),
                     ),

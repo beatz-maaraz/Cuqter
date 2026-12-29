@@ -931,32 +931,49 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
             return Scaffold(
               backgroundColor: colorScheme.surface,
               appBar: _buildAppBar(context, allFilteredDocIdsForAppBar),
-              body: PageView(
-                controller: _pageController,
-                allowImplicitScrolling: false,
-                physics: kIsWeb
-                    ? const NeverScrollableScrollPhysics()
-                    : const BouncingScrollPhysics(),
-                onPageChanged: (index) {
-                  final newFilter = index == 0 ? 'All' : 'Missed';
-                  if (_isProgrammaticPageChange) {
-                    if (_activeFilter == newFilter) {
-                      _isProgrammaticPageChange = false;
-                    }
-                    return;
-                  }
-                  if (_activeFilter != newFilter) {
-                    setState(() {
-                      _activeFilter = newFilter;
-                    });
-                  }
-                },
+              body: Column(
                 children: [
-                  RepaintBoundary(
-                    child: _buildCallList(docs, 'All', userMap, colorScheme),
-                  ),
-                  RepaintBoundary(
-                    child: _buildCallList(docs, 'Missed', userMap, colorScheme),
+                  _buildTopFavoritesAndDialerBar(context, userMap, colorScheme),
+                  Expanded(
+                    child: PageView(
+                      controller: _pageController,
+                      allowImplicitScrolling: false,
+                      physics: kIsWeb
+                          ? const NeverScrollableScrollPhysics()
+                          : const BouncingScrollPhysics(),
+                      onPageChanged: (index) {
+                        final newFilter = index == 0 ? 'All' : 'Missed';
+                        if (_isProgrammaticPageChange) {
+                          if (_activeFilter == newFilter) {
+                            _isProgrammaticPageChange = false;
+                          }
+                          return;
+                        }
+                        if (_activeFilter != newFilter) {
+                          setState(() {
+                            _activeFilter = newFilter;
+                          });
+                        }
+                      },
+                      children: [
+                        RepaintBoundary(
+                          child: _buildCallList(
+                            docs,
+                            'All',
+                            userMap,
+                            colorScheme,
+                          ),
+                        ),
+                        RepaintBoundary(
+                          child: _buildCallList(
+                            docs,
+                            'Missed',
+                            userMap,
+                            colorScheme,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -964,6 +981,690 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
           },
         );
       },
+    );
+  }
+
+  Widget _buildTopFavoritesAndDialerBar(
+    BuildContext context,
+    Map<String, Map<String, dynamic>> userMap,
+    ColorScheme colorScheme,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = AppColors.textMain(isDark);
+    final cardBg = AppColors.surfaceCard(isDark);
+    final divider = AppColors.dividerColor(isDark);
+    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.dp(14),
+        context.dp(6),
+        context.dp(14),
+        context.dp(8),
+      ),
+      child: Row(
+        children: [
+          // Favorites pill button
+          Expanded(
+            child: Material(
+              color: cardBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(context.dp(20)),
+                side: BorderSide(color: divider),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: currentUid == null
+                    ? null
+                    : () => _showFavoritesSheet(context, currentUid, userMap),
+                child: SizedBox(
+                  height: context.dp(40),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.star_rounded, size: context.dp(17), color: fg),
+                      SizedBox(width: context.dp(6)),
+                      Text(
+                        'Favorites',
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: context.sp(13),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: context.dp(10)),
+          // Dialer pill button
+          Expanded(
+            child: Material(
+              color: fg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(context.dp(20)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _showDialerSheet(context, userMap),
+                child: SizedBox(
+                  height: context.dp(40),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.dialpad_rounded,
+                        size: context.dp(17),
+                        color: isDark
+                            ? AppColors.darkBackground
+                            : AppColors.lightBackground,
+                      ),
+                      SizedBox(width: context.dp(6)),
+                      Text(
+                        'Dialer',
+                        style: TextStyle(
+                          color: isDark
+                              ? AppColors.darkBackground
+                              : AppColors.lightBackground,
+                          fontSize: context.sp(13),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showFavoritesSheet(
+    BuildContext context,
+    String currentUid,
+    Map<String, Map<String, dynamic>> userMap,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+    final cardBg = AppColors.surfaceCard(isDark);
+    final divider = AppColors.dividerColor(isDark);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.modalSurface(isDark),
+      barrierColor: AppColors.modalScrim(isDark),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.dp(24)),
+        ),
+        side: BorderSide(color: AppColors.modalBorder(isDark)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            context.dp(16),
+            context.dp(12),
+            context.dp(16),
+            context.dp(20),
+          ),
+          child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance
+                .collection('users')
+                .doc(currentUid)
+                .snapshots(),
+            builder: (context, snap) {
+              final rawFavs =
+                  snap.data?.data()?['favorite_contacts'] as List<dynamic>? ??
+                  const [];
+              final favIds = rawFavs
+                  .map((e) => e.toString())
+                  .where((id) => id.isNotEmpty)
+                  .toList();
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: context.dp(38),
+                    height: context.dp(4),
+                    decoration: BoxDecoration(
+                      color: divider,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  SizedBox(height: context.dp(14)),
+                  Row(
+                    children: [
+                      Icon(Icons.star_rounded, size: 19, color: fg),
+                      SizedBox(width: context.dp(8)),
+                      Text(
+                        'Favorite Contacts',
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: context.sp(16),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: context.dp(12)),
+                  if (favIds.isEmpty)
+                    Padding(
+                      padding: EdgeInsets.symmetric(vertical: context.dp(24)),
+                      child: Text(
+                        'No favorites yet. Star a friend from their profile.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: context.sp(13),
+                        ),
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: favIds.length,
+                        separatorBuilder: (_, _) =>
+                            SizedBox(height: context.dp(6)),
+                        itemBuilder: (_, idx) {
+                          final favId = favIds[idx];
+                          final favData = userMap[favId];
+                          final favName =
+                              (favData?['name'] ??
+                                      favData?['username'] ??
+                                      'Friend')
+                                  .toString();
+                          final favPic = (favData?['profilepic'] ?? '')
+                              .toString()
+                              .trim();
+                          final initials = favName.trim().isNotEmpty
+                              ? favName.trim()[0].toUpperCase()
+                              : 'F';
+                          return Material(
+                            color: cardBg,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                context.dp(14),
+                              ),
+                              side: BorderSide(color: divider),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              dense: true,
+                              leading: CircleAvatar(
+                                radius: context.dp(19),
+                                backgroundColor: AppColors.elevatedSurface(
+                                  isDark,
+                                ),
+                                backgroundImage:
+                                    favPic.isNotEmpty &&
+                                        favPic.startsWith('http')
+                                    ? CachedNetworkImageProvider(favPic)
+                                    : null,
+                                child: favPic.isEmpty
+                                    ? Text(
+                                        initials,
+                                        style: TextStyle(
+                                          color: fg,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                              title: Text(
+                                favName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: fg,
+                                  fontSize: context.sp(14),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: huge.HugeIcon(
+                                      icon: huge.HugeIcons.strokeRoundedCall02,
+                                      color: fg,
+                                      size: context.dp(19),
+                                    ),
+                                    onPressed: () {
+                                      Navigator.of(sheetCtx).pop();
+                                      _startNewCall(
+                                        context,
+                                        favId,
+                                        favName,
+                                        false,
+                                      );
+                                    },
+                                  ),
+                                  IconButton(
+                                    icon: huge.HugeIcon(
+                                      icon: huge.HugeIcons.strokeRoundedVideo01,
+                                      color: fg,
+                                      size: context.dp(19),
+                                    ),
+                                    onPressed: () {
+                                      Navigator.of(sheetCtx).pop();
+                                      _startNewCall(
+                                        context,
+                                        favId,
+                                        favName,
+                                        true,
+                                      );
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showDialerSheet(
+    BuildContext context,
+    Map<String, Map<String, dynamic>> userMap,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+    final cardBg = AppColors.surfaceCard(isDark);
+    final elevatedBg = AppColors.elevatedSurface(isDark);
+    final divider = AppColors.dividerColor(isDark);
+
+    String dialed = '';
+    const keys = [
+      ('1', ''),
+      ('2', 'ABC'),
+      ('3', 'DEF'),
+      ('4', 'GHI'),
+      ('5', 'JKL'),
+      ('6', 'MNO'),
+      ('7', 'PQRS'),
+      ('8', 'TUV'),
+      ('9', 'WXYZ'),
+      ('*', ''),
+      ('0', '+'),
+      ('#', ''),
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.modalSurface(isDark),
+      barrierColor: AppColors.modalScrim(isDark),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.dp(28)),
+        ),
+        side: BorderSide(color: AppColors.modalBorder(isDark)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          MapEntry<String, Map<String, dynamic>>? matched;
+          if (dialed.isNotEmpty) {
+            final query = dialed.toLowerCase();
+            for (final entry in userMap.entries) {
+              final data = entry.value;
+              final phone = (data['phone'] ?? data['phoneNumber'] ?? '')
+                  .toString()
+                  .replaceAll(RegExp(r'\s+'), '');
+              final name = (data['name'] ?? '').toString().toLowerCase();
+              final username = (data['username'] ?? '')
+                  .toString()
+                  .toLowerCase();
+              if (phone.contains(query) ||
+                  name.contains(query) ||
+                  username.contains(query)) {
+                matched = entry;
+                break;
+              }
+            }
+          }
+
+          void triggerCall(bool isVideo) {
+            if (matched == null) {
+              showCustomSnackBar(
+                context,
+                dialed.isEmpty
+                    ? 'Enter a number to call.'
+                    : 'No matching contact found.',
+                type: SnackBarType.info,
+              );
+              return;
+            }
+            final peerId = matched.key;
+            final peerName =
+                (matched.value['name'] ?? matched.value['username'] ?? 'User')
+                    .toString();
+            Navigator.of(sheetCtx).pop();
+            _startNewCall(context, peerId, peerName, isVideo);
+          }
+
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.dp(22),
+                context.dp(10),
+                context.dp(22),
+                context.dp(22),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: context.dp(38),
+                    height: context.dp(4),
+                    decoration: BoxDecoration(
+                      color: divider,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  SizedBox(height: context.dp(14)),
+                  // Live matched contact preview card
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    child: matched != null
+                        ? Container(
+                            margin: EdgeInsets.only(bottom: context.dp(12)),
+                            padding: EdgeInsets.symmetric(
+                              horizontal: context.dp(12),
+                              vertical: context.dp(8),
+                            ),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(
+                                context.dp(16),
+                              ),
+                              border: Border.all(color: divider),
+                            ),
+                            child: Row(
+                              children: [
+                                Builder(
+                                  builder: (_) {
+                                    final mPic =
+                                        (matched!.value['profilepic'] ?? '')
+                                            .toString()
+                                            .trim();
+                                    final mName =
+                                        (matched.value['name'] ??
+                                                matched.value['username'] ??
+                                                'User')
+                                            .toString();
+                                    return CircleAvatar(
+                                      radius: context.dp(18),
+                                      backgroundColor: elevatedBg,
+                                      backgroundImage:
+                                          mPic.isNotEmpty &&
+                                              mPic.startsWith('http')
+                                          ? CachedNetworkImageProvider(mPic)
+                                          : null,
+                                      child: mPic.isEmpty
+                                          ? Text(
+                                              mName.trim().isNotEmpty
+                                                  ? mName
+                                                        .trim()[0]
+                                                        .toUpperCase()
+                                                  : 'U',
+                                              style: TextStyle(
+                                                color: fg,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            )
+                                          : null,
+                                    );
+                                  },
+                                ),
+                                SizedBox(width: context.dp(10)),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        (matched.value['name'] ??
+                                                matched.value['username'] ??
+                                                'Contact')
+                                            .toString(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: fg,
+                                          fontSize: context.sp(14),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      if ((matched.value['username'] ?? '')
+                                          .toString()
+                                          .isNotEmpty)
+                                        Text(
+                                          '@${matched.value['username']}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: muted,
+                                            fontSize: context.sp(11.5),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: muted,
+                                  size: context.dp(18),
+                                ),
+                              ],
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                  // Large tabular number readout + Clear button
+                  Container(
+                    width: double.infinity,
+                    height: context.dp(50),
+                    padding: EdgeInsets.symmetric(horizontal: context.dp(4)),
+                    child: Row(
+                      children: [
+                        if (dialed.isNotEmpty) SizedBox(width: context.dp(36)),
+                        Expanded(
+                          child: Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                dialed.isEmpty ? 'Enter number' : dialed,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: dialed.isEmpty ? muted : fg,
+                                  fontSize: context.sp(
+                                    dialed.isEmpty ? 18 : 30,
+                                  ),
+                                  fontWeight: dialed.isEmpty
+                                      ? FontWeight.w500
+                                      : FontWeight.w800,
+                                  letterSpacing: dialed.isEmpty ? 0 : 1.8,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (dialed.isNotEmpty)
+                          Tooltip(
+                            message: 'Clear',
+                            child: Material(
+                              color: cardBg,
+                              shape: CircleBorder(
+                                side: BorderSide(color: divider),
+                              ),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  setSheetState(() => dialed = '');
+                                },
+                                child: SizedBox(
+                                  width: context.dp(32),
+                                  height: context.dp(32),
+                                  child: Center(
+                                    child: huge.HugeIcon(
+                                      icon:
+                                          huge.HugeIcons.strokeRoundedCancel01,
+                                      color: muted,
+                                      size: context.dp(16),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: context.dp(12)),
+                  // Animated T9 Keypad grid
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisSpacing: context.dp(10),
+                      crossAxisSpacing: context.dp(14),
+                      childAspectRatio: 1.48,
+                    ),
+                    itemCount: keys.length,
+                    itemBuilder: (_, idx) {
+                      final (digit, letters) = keys[idx];
+                      return _DialerKeyButton(
+                        digit: digit,
+                        letters: letters,
+                        cardBg: cardBg,
+                        pressedBg: elevatedBg,
+                        divider: divider,
+                        fg: fg,
+                        muted: muted,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setSheetState(() => dialed += digit);
+                        },
+                        onLongPress: digit == '0'
+                            ? () {
+                                HapticFeedback.mediumImpact();
+                                setSheetState(() => dialed += '+');
+                              }
+                            : null,
+                      );
+                    },
+                  ),
+                  SizedBox(height: context.dp(18)),
+                  // Bottom flagship action row: Video | Call | Backspace
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      Material(
+                        color: cardBg,
+                        shape: CircleBorder(side: BorderSide(color: divider)),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => triggerCall(true),
+                          child: SizedBox(
+                            width: context.dp(50),
+                            height: context.dp(50),
+                            child: Center(
+                              child: huge.HugeIcon(
+                                icon: huge.HugeIcons.strokeRoundedVideo01,
+                                color: fg,
+                                size: context.dp(22),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: AppColors.onlineSuccess,
+                        shape: const CircleBorder(),
+                        elevation: 2,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () => triggerCall(false),
+                          child: SizedBox(
+                            width: context.dp(64),
+                            height: context.dp(64),
+                            child: Center(
+                              child: huge.HugeIcon(
+                                icon: huge.HugeIcons.strokeRoundedCall02,
+                                color: Colors.white,
+                                size: context.dp(27),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: Colors.transparent,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: dialed.isEmpty
+                              ? null
+                              : () {
+                                  HapticFeedback.selectionClick();
+                                  setSheetState(() {
+                                    dialed = dialed.substring(
+                                      0,
+                                      dialed.length - 1,
+                                    );
+                                  });
+                                },
+                          onLongPress: dialed.isEmpty
+                              ? null
+                              : () {
+                                  HapticFeedback.mediumImpact();
+                                  setSheetState(() => dialed = '');
+                                },
+                          child: SizedBox(
+                            width: context.dp(50),
+                            height: context.dp(50),
+                            child: Center(
+                              child: Icon(
+                                Icons.backspace_outlined,
+                                color: dialed.isEmpty ? divider : muted,
+                                size: context.dp(22),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -1337,6 +2038,107 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _DialerKeyButton extends StatefulWidget {
+  final String digit;
+  final String letters;
+  final Color cardBg;
+  final Color pressedBg;
+  final Color divider;
+  final Color fg;
+  final Color muted;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  const _DialerKeyButton({
+    required this.digit,
+    required this.letters,
+    required this.cardBg,
+    required this.pressedBg,
+    required this.divider,
+    required this.fg,
+    required this.muted,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  @override
+  State<_DialerKeyButton> createState() => _DialerKeyButtonState();
+}
+
+class _DialerKeyButtonState extends State<_DialerKeyButton> {
+  bool _isPressed = false;
+
+  void _setPressed(bool pressed) {
+    if (_isPressed != pressed) {
+      setState(() => _isPressed = pressed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: GestureDetector(
+        onTapDown: (_) => _setPressed(true),
+        onTapUp: (_) => _setPressed(false),
+        onTapCancel: () => _setPressed(false),
+        child: AnimatedScale(
+          scale: _isPressed ? 0.92 : 1.0,
+          duration: const Duration(milliseconds: 90),
+          curve: Curves.easeOutCubic,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              color: _isPressed ? widget.pressedBg : widget.cardBg,
+              borderRadius: BorderRadius.circular(context.dp(20)),
+              border: Border.all(
+                color: _isPressed
+                    ? widget.fg.withValues(alpha: 0.35)
+                    : widget.divider,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: widget.onTap,
+                onLongPress: widget.onLongPress,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      widget.digit,
+                      style: TextStyle(
+                        color: widget.fg,
+                        fontSize: context.sp(23),
+                        fontWeight: FontWeight.w700,
+                        height: 1.0,
+                      ),
+                    ),
+                    if (widget.letters.isNotEmpty) ...[
+                      SizedBox(height: context.dp(2)),
+                      Text(
+                        widget.letters,
+                        style: TextStyle(
+                          color: widget.muted,
+                          fontSize: context.sp(9.5),
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.1,
+                          height: 1.0,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

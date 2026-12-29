@@ -244,285 +244,297 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
                               itemBuilder: (context, index) {
                                 final wp =
                                     ChatWallpaper.defaultWallpapers[index];
-                            bool isSelected = _wallpaperIndex == index;
-                            return GestureDetector(
-                              onTap: () {
-                                setState(() {
-                                  _wallpaperIndex = index;
-                                });
-                                _savePreference(
-                                  'global_wallpaper_index',
-                                  index,
+                                bool isSelected = _wallpaperIndex == index;
+                                return GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _wallpaperIndex = index;
+                                    });
+                                    _savePreference(
+                                      'global_wallpaper_index',
+                                      index,
+                                    );
+                                  },
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    width: context.dp(48),
+                                    margin: EdgeInsets.only(
+                                      right: context.dp(10),
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: wp.type == WallpaperType.color
+                                          ? (wp.color ??
+                                                const Color(0xFF000000))
+                                          : const Color(0xFF000000),
+                                      image:
+                                          (wp.type == WallpaperType.asset &&
+                                              wp.path != null)
+                                          ? DecorationImage(
+                                              image: AssetImage(wp.path!),
+                                              fit: wp.fit,
+                                              onError: (e, s) {},
+                                            )
+                                          : null,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? colorScheme.primary
+                                            : colorScheme.onSurface.withValues(
+                                                alpha: 0.1,
+                                              ),
+                                        width: isSelected ? 2.5 : 1,
+                                      ),
+                                      boxShadow: isSelected
+                                          ? [
+                                              BoxShadow(
+                                                color: colorScheme.primary
+                                                    .withValues(alpha: 0.2),
+                                                blurRadius: 8,
+                                                spreadRadius: 2,
+                                              ),
+                                            ]
+                                          : null,
+                                    ),
+                                    child: isSelected
+                                        ? Icon(
+                                            Icons.check_rounded,
+                                            color: colorScheme.primary,
+                                            size: context.dp(20),
+                                          )
+                                        : null,
+                                  ),
                                 );
                               },
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 200),
-                                width: context.dp(48),
-                                margin: EdgeInsets.only(right: context.dp(10)),
-                                decoration: BoxDecoration(
-                                  color: wp.type == WallpaperType.color
-                                      ? (wp.color ?? const Color(0xFF000000))
-                                      : const Color(0xFF000000),
-                                  image: (wp.type == WallpaperType.asset &&
-                                          wp.path != null)
-                                      ? DecorationImage(
-                                          image: AssetImage(wp.path!),
-                                          fit: wp.fit,
-                                          onError: (e, s) {},
-                                        )
-                                      : null,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? colorScheme.primary
-                                        : colorScheme.onSurface.withValues(
-                                            alpha: 0.1,
-                                          ),
-                                    width: isSelected ? 2.5 : 1,
-                                  ),
-                                  boxShadow: isSelected
-                                      ? [
-                                          BoxShadow(
-                                            color: colorScheme.primary
-                                                .withValues(alpha: 0.2),
-                                            blurRadius: 8,
-                                            spreadRadius: 2,
-                                          ),
-                                        ]
-                                      : null,
-                                ),
-                                child: isSelected
-                                    ? Icon(
-                                        Icons.check_rounded,
-                                        color: colorScheme.primary,
-                                        size: context.dp(20),
-                                      )
-                                    : null,
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: context.dp(18)),
-                _buildSectionLabel('TEXT DENSITY'),
-                SizedBox(height: context.dp(8)),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: Responsive.bubbleMaxWidth(
-                        context,
-                        MediaQuery.sizeOf(context).width.clamp(0.0, 680.0),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOutCubic,
+                    SizedBox(height: context.dp(18)),
+                    _buildSectionLabel('TEXT DENSITY'),
+                    SizedBox(height: context.dp(8)),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: Responsive.bubbleMaxWidth(
+                            context,
+                            MediaQuery.sizeOf(context).width.clamp(0.0, 680.0),
+                          ),
+                        ),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeOutCubic,
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.dp(8),
+                            horizontal: context.dp(12),
+                          ),
+                          decoration: BoxDecoration(
+                            color: colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.only(
+                              topLeft: Radius.circular(context.dp(18)),
+                              topRight: Radius.circular(context.dp(18)),
+                              bottomLeft: Radius.circular(context.dp(18)),
+                              bottomRight: Radius.circular(context.dp(4)),
+                            ),
+                          ),
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween<double>(
+                              begin: _fontSize,
+                              end: _fontSize,
+                            ),
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOutCubic,
+                            builder: (context, animatedSize, child) {
+                              return ChatMessageText(
+                                text:
+                                    'This is a preview of your chat message size.',
+                                baseStyle: TextStyle(
+                                  fontSize: context.sp(animatedSize),
+                                  color: colorScheme.onPrimaryContainer,
+                                ),
+                                linkColor:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
+                                    ? Colors.blue[300]!
+                                    : Colors.blue[800]!,
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Now',
+                                      style: TextStyle(
+                                        fontSize: context.sp(10),
+                                        color: colorScheme.onPrimaryContainer
+                                            .withValues(alpha: 0.7),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        left: context.dp(4),
+                                      ),
+                                      child: Icon(
+                                        Icons.done_all,
+                                        size: context.dp(13),
+                                        color: Colors.blue,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: context.dp(12)),
+                    Container(
                       padding: EdgeInsets.symmetric(
-                        vertical: context.dp(8),
-                        horizontal: context.dp(12),
+                        horizontal: context.dp(14),
+                        vertical: context.dp(12),
                       ),
                       decoration: BoxDecoration(
-                        color: colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.only(
-                          topLeft: Radius.circular(context.dp(18)),
-                          topRight: Radius.circular(context.dp(18)),
-                          bottomLeft: Radius.circular(context.dp(18)),
-                          bottomRight: Radius.circular(context.dp(4)),
+                        color: colorScheme.onSurface.withValues(alpha: 0.04),
+                        borderRadius: BorderRadius.circular(context.dp(18)),
+                        border: Border.all(
+                          color: colorScheme.onSurface.withValues(alpha: 0.08),
                         ),
                       ),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween<double>(begin: _fontSize, end: _fontSize),
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, animatedSize, child) {
-                          return ChatMessageText(
-                            text:
-                                'This is a preview of your chat message size.',
-                            baseStyle: TextStyle(
-                              fontSize: context.sp(animatedSize),
-                              color: colorScheme.onPrimaryContainer,
-                            ),
-                            linkColor:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? Colors.blue[300]!
-                                : Colors.blue[800]!,
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Now',
-                                  style: TextStyle(
-                                    fontSize: context.sp(10),
-                                    color: colorScheme.onPrimaryContainer
-                                        .withValues(alpha: 0.7),
-                                  ),
-                                ),
-                                Padding(
-                                  padding: EdgeInsets.only(left: context.dp(4)),
-                                  child: Icon(
-                                    Icons.done_all,
-                                    size: context.dp(13),
-                                    color: Colors.blue,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(height: context.dp(12)),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: context.dp(14),
-                    vertical: context.dp(12),
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.onSurface.withValues(alpha: 0.04),
-                    borderRadius: BorderRadius.circular(context.dp(18)),
-                    border: Border.all(
-                      color: colorScheme.onSurface.withValues(alpha: 0.08),
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Chat Text Density',
-                            style: TextStyle(
-                              fontSize: context.sp(14),
-                              fontWeight: FontWeight.w600,
-                              color: colorScheme.onSurface,
-                            ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Chat Text Density',
+                                style: TextStyle(
+                                  fontSize: context.sp(14),
+                                  fontWeight: FontWeight.w600,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                              Text(
+                                _getDensityLabel(_fontSize),
+                                style: TextStyle(
+                                  fontSize: context.sp(13),
+                                  fontWeight: FontWeight.bold,
+                                  color: colorScheme.primary,
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            _getDensityLabel(_fontSize),
-                            style: TextStyle(
-                              fontSize: context.sp(13),
-                              fontWeight: FontWeight.bold,
-                              color: colorScheme.primary,
-                            ),
+                          SizedBox(height: context.dp(10)),
+                          Row(
+                            children: [
+                              _buildDensityOption('Small', 14.0),
+                              SizedBox(width: context.dp(6)),
+                              _buildDensityOption('Medium', 17.0),
+                              SizedBox(width: context.dp(6)),
+                              _buildDensityOption('Large', 20.0),
+                            ],
                           ),
                         ],
                       ),
-                      SizedBox(height: context.dp(10)),
-                      Row(
+                    ),
+                    SizedBox(height: context.dp(18)),
+                    _buildSectionLabel('PREFERENCES'),
+                    SizedBox(height: context.dp(8)),
+                    Material(
+                      color: colorScheme.onSurface.withValues(alpha: 0.04),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.dp(18)),
+                        side: BorderSide(
+                          color: colorScheme.onSurface.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Column(
                         children: [
-                          _buildDensityOption('Small', 14.0),
-                          SizedBox(width: context.dp(6)),
-                          _buildDensityOption('Medium', 17.0),
-                          SizedBox(width: context.dp(6)),
-                          _buildDensityOption('Large', 20.0),
+                          _buildSwitchTile(
+                            icon: huge.HugeIcons.strokeRoundedSent,
+                            title: 'Show Send Button',
+                            subtitle: 'Always show the send button in chats',
+                            value: _alwaysShowSend,
+                            onChanged: (val) {
+                              setState(() => _alwaysShowSend = val);
+                              _savePreference('chat_always_show_send', val);
+                            },
+                          ),
+                          Divider(height: 1, indent: context.dp(48)),
+                          _buildSwitchTile(
+                            icon: huge.HugeIcons.strokeRoundedDownload01,
+                            title: 'Save to Gallery',
+                            subtitle:
+                                'Automatically save media files to your storage',
+                            value: _saveToGallery,
+                            onChanged: (val) {
+                              setState(() => _saveToGallery = val);
+                              _savePreference('chat_save_to_gallery', val);
+                            },
+                          ),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    SizedBox(height: context.dp(18)),
+                    _buildSectionLabel('DANGER ZONE'),
+                    SizedBox(height: context.dp(8)),
+                    Material(
+                      color: colorScheme.onSurface.withValues(alpha: 0.04),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(context.dp(18)),
+                        side: BorderSide(
+                          color: colorScheme.onSurface.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
+                        dense: true,
+                        visualDensity: const VisualDensity(vertical: -1),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: context.dp(12),
+                          vertical: context.dp(2),
+                        ),
+                        onTap: _clearAllHistories,
+                        leading: Container(
+                          padding: EdgeInsets.all(context.dp(7)),
+                          decoration: BoxDecoration(
+                            color: colorScheme.error.withValues(alpha: 0.1),
+                            shape: BoxShape.circle,
+                          ),
+                          child: huge.HugeIcon(
+                            icon: huge.HugeIcons.strokeRoundedDelete02,
+                            size: context.dp(18),
+                            color: colorScheme.error,
+                          ),
+                        ),
+                        title: Text(
+                          'Clear Chat Histories',
+                          style: TextStyle(
+                            fontSize: context.sp(14),
+                            fontWeight: FontWeight.w600,
+                            color: colorScheme.error,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Clear all conversation logs on this device',
+                          style: TextStyle(
+                            fontSize: context.sp(12),
+                            color: colorScheme.onSurface.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        trailing: Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          size: context.dp(14),
+                          color: colorScheme.error.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: context.dp(24)),
+                  ],
                 ),
-                SizedBox(height: context.dp(18)),
-                _buildSectionLabel('PREFERENCES'),
-                SizedBox(height: context.dp(8)),
-                Container(
-                  decoration: BoxDecoration(
-                    color: colorScheme.onSurface.withValues(alpha: 0.04),
-                    borderRadius: BorderRadius.circular(context.dp(18)),
-                    border: Border.all(
-                      color: colorScheme.onSurface.withValues(alpha: 0.08),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildSwitchTile(
-                        icon: huge.HugeIcons.strokeRoundedSent,
-                        title: 'Show Send Button',
-                        subtitle: 'Always show the send button in chats',
-                        value: _alwaysShowSend,
-                        onChanged: (val) {
-                          setState(() => _alwaysShowSend = val);
-                          _savePreference('chat_always_show_send', val);
-                        },
-                      ),
-                      Divider(height: 1, indent: context.dp(48)),
-                      _buildSwitchTile(
-                        icon: huge.HugeIcons.strokeRoundedDownload01,
-                        title: 'Save to Gallery',
-                        subtitle:
-                            'Automatically save media files to your storage',
-                        value: _saveToGallery,
-                        onChanged: (val) {
-                          setState(() => _saveToGallery = val);
-                          _savePreference('chat_save_to_gallery', val);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: context.dp(18)),
-                _buildSectionLabel('DANGER ZONE'),
-                SizedBox(height: context.dp(8)),
-                Container(
-                  decoration: BoxDecoration(
-                    color: colorScheme.onSurface.withValues(alpha: 0.04),
-                    borderRadius: BorderRadius.circular(context.dp(18)),
-                    border: Border.all(
-                      color: colorScheme.onSurface.withValues(alpha: 0.08),
-                    ),
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    visualDensity: const VisualDensity(vertical: -1),
-                    contentPadding: EdgeInsets.symmetric(
-                      horizontal: context.dp(12),
-                      vertical: context.dp(2),
-                    ),
-                    onTap: _clearAllHistories,
-                    leading: Container(
-                      padding: EdgeInsets.all(context.dp(7)),
-                      decoration: BoxDecoration(
-                        color: colorScheme.error.withValues(alpha: 0.1),
-                        shape: BoxShape.circle,
-                      ),
-                      child: huge.HugeIcon(
-                        icon: huge.HugeIcons.strokeRoundedDelete02,
-                        size: context.dp(18),
-                        color: colorScheme.error,
-                      ),
-                    ),
-                    title: Text(
-                      'Clear Chat Histories',
-                      style: TextStyle(
-                        fontSize: context.sp(14),
-                        fontWeight: FontWeight.w600,
-                        color: colorScheme.error,
-                      ),
-                    ),
-                    subtitle: Text(
-                      'Clear all conversation logs on this device',
-                      style: TextStyle(
-                        fontSize: context.sp(12),
-                        color: colorScheme.onSurface.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    trailing: Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: context.dp(14),
-                      color: colorScheme.error.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ),
-                SizedBox(height: context.dp(24)),
-              ],
+              ),
             ),
-          ),
-        ),
     );
   }
 
@@ -584,10 +596,7 @@ class _ChatSettingsPageState extends State<ChatSettingsPage> {
         ),
       ),
       onTap: () => onChanged(!value),
-      trailing: CompactSwitch(
-        value: value,
-        onChanged: onChanged,
-      ),
+      trailing: CompactSwitch(value: value, onChanged: onChanged),
     );
   }
 }

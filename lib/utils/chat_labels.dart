@@ -76,11 +76,7 @@ List<String> parseUserLabels(Map<String, dynamic>? userData, String peerId) {
 }
 
 /// Returns true if [peerId] has [label] (case-insensitive).
-bool userHasLabel(
-  Map<String, dynamic>? userData,
-  String peerId,
-  String label,
-) {
+bool userHasLabel(Map<String, dynamic>? userData, String peerId, String label) {
   final target = label.toLowerCase();
   return parseUserLabels(
     userData,
@@ -106,16 +102,30 @@ List<String> parseLabelOrder(Map<String, dynamic>? userData) {
   return result;
 }
 
+/// Parses `hidden_labels` list (deleted default labels) from a user doc.
+List<String> parseHiddenLabels(Map<String, dynamic>? userData) {
+  final rawList = userData?['hidden_labels'];
+  if (rawList is! List) return <String>[];
+  return rawList
+      .map((e) => normalizeChatLabel(e.toString()).toLowerCase())
+      .where((e) => e.isNotEmpty)
+      .toSet()
+      .toList();
+}
+
 /// Returns all selectable labels (defaults + user custom + any assigned),
-/// ordered according to `label_order` when present.
+/// ordered according to `label_order` when present, excluding `hidden_labels`.
 List<String> collectAvailableLabels(Map<String, dynamic>? userData) {
   final seen = <String>{};
+  final hidden = parseHiddenLabels(userData).toSet();
   final result = <String>[];
 
   void addUnique(String value) {
     final normalized = normalizeChatLabel(value);
     if (normalized.isEmpty) return;
-    if (seen.add(normalized.toLowerCase())) {
+    final lower = normalized.toLowerCase();
+    if (hidden.contains(lower)) return;
+    if (seen.add(lower)) {
       result.add(normalized);
     }
   }
@@ -237,6 +247,13 @@ class ChatLabelRepository {
     final resolvedLabel = match ?? normalized;
 
     final updates = <String, dynamic>{};
+    final hiddenLabels = parseHiddenLabels(data);
+    if (hiddenLabels.contains(normalized.toLowerCase())) {
+      updates['hidden_labels'] = FieldValue.arrayRemove([
+        normalized.toLowerCase(),
+        normalized,
+      ]);
+    }
     if (match == null) {
       updates['custom_labels'] = FieldValue.arrayUnion([resolvedLabel]);
     }
@@ -260,8 +277,9 @@ class ChatLabelRepository {
     return resolvedLabel;
   }
 
-  /// Deletes a custom (non-default) label from `custom_labels` and removes it
-  /// from every user entry inside `chat_labels`.
+  /// Deletes any label (custom or default). Default labels are recorded in
+  /// `hidden_labels` so they stay removed, and the label is stripped from all
+  /// chats and `label_order`.
   Future<void> deleteCustomLabel({
     required String currentUserId,
     required String label,
@@ -270,7 +288,6 @@ class ChatLabelRepository {
     final isDefault = kDefaultChatLabels.any(
       (preset) => preset.toLowerCase() == targetLower,
     );
-    if (isDefault) return;
 
     final userRef = _firestore.collection('users').doc(currentUserId);
     final snapshot = await userRef.get();
@@ -278,8 +295,20 @@ class ChatLabelRepository {
 
     final customLabels = parseCustomLabels(data)
       ..removeWhere((l) => l.toLowerCase() == targetLower);
+    final order = parseLabelOrder(data)
+      ..removeWhere((l) => l.toLowerCase() == targetLower);
 
-    final updates = <String, dynamic>{'custom_labels': customLabels};
+    final updates = <String, dynamic>{
+      'custom_labels': customLabels,
+      if (order.isNotEmpty) 'label_order': order,
+    };
+
+    if (isDefault) {
+      updates['hidden_labels'] = FieldValue.arrayUnion([targetLower]);
+    }
+    if (targetLower == 'favorites') {
+      updates['favorite_contacts'] = <String>[];
+    }
 
     final labelsMap = parseChatLabelsMap(data);
     labelsMap.forEach((peerId, labels) {
@@ -294,6 +323,120 @@ class ChatLabelRepository {
     });
 
     await userRef.update(updates);
+  }
+
+  /// Renames a custom (non-default) label in `custom_labels`, `label_order`,
+  /// and across every user entry in `chat_labels`.
+  Future<String> renameCustomLabel({
+    required String currentUserId,
+    required String oldLabel,
+    required String newLabel,
+  }) async {
+    final oldNormalized = normalizeChatLabel(oldLabel);
+    final newNormalized = normalizeChatLabel(newLabel);
+    if (newNormalized.isEmpty) {
+      throw ArgumentError('Label name cannot be empty.');
+    }
+    if (newNormalized.length > 24) {
+      throw ArgumentError('Label name must be 24 characters or fewer.');
+    }
+
+    final oldLower = oldNormalized.toLowerCase();
+    final newLower = newNormalized.toLowerCase();
+    final isDefault = kDefaultChatLabels.any(
+      (preset) => preset.toLowerCase() == oldLower,
+    );
+    if (isDefault) return oldNormalized;
+
+    final userRef = _firestore.collection('users').doc(currentUserId);
+    final snapshot = await userRef.get();
+    final data = snapshot.data();
+
+    final available = collectAvailableLabels(data);
+    final duplicate = available.any(
+      (l) => l.toLowerCase() == newLower && l.toLowerCase() != oldLower,
+    );
+    if (duplicate) {
+      throw ArgumentError('A label with that name already exists.');
+    }
+
+    final customLabels = parseCustomLabels(
+      data,
+    ).map((l) => l.toLowerCase() == oldLower ? newNormalized : l).toList();
+    if (!customLabels.any((l) => l.toLowerCase() == newLower)) {
+      customLabels.add(newNormalized);
+    }
+
+    final order = parseLabelOrder(
+      data,
+    ).map((l) => l.toLowerCase() == oldLower ? newNormalized : l).toList();
+
+    final updates = <String, dynamic>{
+      'custom_labels': customLabels,
+      if (order.isNotEmpty) 'label_order': order,
+    };
+
+    final labelsMap = parseChatLabelsMap(data);
+    labelsMap.forEach((peerId, labels) {
+      bool changed = false;
+      final updated = labels.map((l) {
+        if (l.toLowerCase() == oldLower) {
+          changed = true;
+          return newNormalized;
+        }
+        return l;
+      }).toList();
+      if (changed) {
+        updates['chat_labels.$peerId'] = updated.toSet().toList();
+      }
+    });
+
+    await userRef.update(updates);
+    return newNormalized;
+  }
+
+  /// Replaces the set of users assigned to [label] on [currentUserId]'s doc.
+  /// Keeps `favorite_contacts` in sync when [label] is `'Favorites'`.
+  Future<void> setLabelMembers({
+    required String currentUserId,
+    required String label,
+    required Set<String> memberIds,
+  }) async {
+    final normalized = normalizeChatLabel(label);
+    if (normalized.isEmpty) return;
+    final targetLower = normalized.toLowerCase();
+
+    final userRef = _firestore.collection('users').doc(currentUserId);
+    final snapshot = await userRef.get();
+    final data = snapshot.data();
+
+    final labelsMap = parseChatLabelsMap(data);
+    final allPeerIds = <String>{...labelsMap.keys, ...memberIds};
+    final updates = <String, dynamic>{};
+
+    for (final peerId in allPeerIds) {
+      final current = List<String>.from(labelsMap[peerId] ?? const <String>[]);
+      final hasIt = current.any((l) => l.toLowerCase() == targetLower);
+      final shouldHave = memberIds.contains(peerId);
+
+      if (shouldHave && !hasIt) {
+        current.add(normalized);
+        updates['chat_labels.$peerId'] = current;
+      } else if (!shouldHave && hasIt) {
+        current.removeWhere((l) => l.toLowerCase() == targetLower);
+        updates['chat_labels.$peerId'] = current.isEmpty
+            ? FieldValue.delete()
+            : current;
+      }
+    }
+
+    if (targetLower == 'favorites') {
+      updates['favorite_contacts'] = memberIds.toList();
+    }
+
+    if (updates.isNotEmpty) {
+      await userRef.update(updates);
+    }
   }
 
   /// Persists the user's preferred label display order in `label_order`.

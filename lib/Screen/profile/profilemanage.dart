@@ -58,10 +58,28 @@ class _ProfileManageState extends State<ProfileManage> {
               (data['isPrivate'] as bool?) ??
               (data['privacy_is_private'] as bool?) ??
               localPrivate;
-          if (remotePrivate != _isPrivateProfile) {
-            setState(() => _isPrivateProfile = remotePrivate);
-            await prefs.setBool('privacy_is_private', remotePrivate);
-          }
+          final remotePhoto =
+              (data['privacy_profile_pic'] as String?) ?? _profilePhotoPrivacy;
+          final remoteLastSeen =
+              (data['privacy_last_seen'] as String?) ?? _lastSeenPrivacy;
+          final remoteAbout =
+              (data['privacy_about'] as String?) ?? _aboutPrivacy;
+          final remoteStatus =
+              (data['privacy_status'] as String?) ?? _statusPrivacy;
+
+          setState(() {
+            _isPrivateProfile = remotePrivate;
+            _profilePhotoPrivacy = remotePhoto;
+            _lastSeenPrivacy = remoteLastSeen;
+            _aboutPrivacy = remoteAbout;
+            _statusPrivacy = remoteStatus;
+          });
+
+          await prefs.setBool('privacy_is_private', remotePrivate);
+          await prefs.setString('privacy_profile_pic', remotePhoto);
+          await prefs.setString('privacy_last_seen', remoteLastSeen);
+          await prefs.setString('privacy_about', remoteAbout);
+          await prefs.setString('privacy_status', remoteStatus);
         }
       }
     } catch (e) {
@@ -105,15 +123,32 @@ class _ProfileManageState extends State<ProfileManage> {
   }
 
   Future<void> _updatePrivacyPref(String key, String value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(key, value);
-    final user = _auth.currentUser;
-    if (user != null) {
-      await _firestore
-          .collection('users')
-          .doc(user.uid)
-          .update({key: value})
-          .catchError((_) {});
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(key, value);
+      final user = _auth.currentUser;
+      if (user != null) {
+        await _firestore.collection('users').doc(user.uid).set({
+          key: value,
+        }, SetOptions(merge: true));
+      }
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          'Privacy setting updated to $value',
+          type: SnackBarType.info,
+          duration: const Duration(seconds: 2),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error updating privacy setting ($key): $e');
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          'Could not save privacy setting',
+          type: SnackBarType.error,
+        );
+      }
     }
   }
 

@@ -387,14 +387,11 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   Future<void> _pickDocument() async {
     Navigator.of(context).pop();
     try {
-      final picked = await FilePicker.pickFiles(
-        type: FileType.any,
-        withData: true,
-      );
+      final picked = await FilePicker.pickFiles(type: FileType.any);
       if (picked == null || picked.files.isEmpty) return;
       final file = picked.files.first;
-      final bytes = file.bytes;
-      if (bytes == null) {
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty) {
         if (!mounted) return;
         showCustomSnackBar(
           context,

@@ -169,97 +169,32 @@ class _AddFilterChipButton extends StatelessWidget {
         : const Color(0xFF4B5563);
 
     return Tooltip(
-      message: 'New filter (Coming soon)',
+      message: 'Manage labels',
       child: Semantics(
         button: true,
-        label: 'Create new filter, coming soon',
+        label: 'Add or manage labels',
         child: Material(
           color: Colors.transparent,
-          child: Builder(
-            builder: (btnCtx) => InkWell(
-              onTap: () => _showNearbyComingSoon(btnCtx),
-              borderRadius: BorderRadius.circular(20),
-              splashColor:
-                  (isDark ? AppColors.accentHighlight : colorScheme.primary)
-                      .withValues(alpha: 0.16),
-              highlightColor: Colors.transparent,
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: backgroundColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: borderColor, width: 1),
-                ),
-                child: Icon(
-                  Icons.add_rounded,
-                  size: 16,
-                  color: foregroundColor,
-                ),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(20),
+            splashColor:
+                (isDark ? AppColors.accentHighlight : colorScheme.primary)
+                    .withValues(alpha: 0.16),
+            highlightColor: Colors.transparent,
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: backgroundColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: borderColor, width: 1),
               ),
+              child: Icon(Icons.add_rounded, size: 16, color: foregroundColor),
             ),
           ),
         ),
       ),
-    );
-  }
-
-  void _showNearbyComingSoon(BuildContext btnCtx) {
-    final overlay = Overlay.of(btnCtx).context.findRenderObject() as RenderBox?;
-    final box = btnCtx.findRenderObject() as RenderBox?;
-    if (overlay == null || box == null) {
-      onTap();
-      return;
-    }
-
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final bottomRight = box.localToGlobal(
-      box.size.bottomRight(Offset.zero),
-      ancestor: overlay,
-    );
-    final position = RelativeRect.fromLTRB(
-      topLeft.dx,
-      bottomRight.dy + 6,
-      overlay.size.width - bottomRight.dx,
-      overlay.size.height - bottomRight.dy,
-    );
-
-    showMenu<void>(
-      context: btnCtx,
-      position: position,
-      elevation: 10,
-      color: AppColors.modalSurface(isDark),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.1),
-      ),
-      constraints: const BoxConstraints(minWidth: 150, maxWidth: 210),
-      items: [
-        PopupMenuItem<void>(
-          enabled: false,
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.auto_awesome_rounded,
-                size: 15,
-                color: AppColors.textMain(isDark),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Filters coming soon',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textMain(isDark),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
@@ -331,11 +266,7 @@ class _FilterChipPill extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  icon,
-                  size: 14,
-                  color: foregroundColor,
-                ),
+                Icon(icon, size: 14, color: foregroundColor),
                 const SizedBox(width: 5),
                 Text(
                   label,

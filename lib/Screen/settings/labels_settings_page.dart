@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cuqter/utils/chat_labels.dart';
 import 'package:cuqter/utils/colors.dart';
@@ -27,10 +28,7 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          behavior: SnackBarBehavior.floating,
-        ),
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
       );
   }
 
@@ -159,6 +157,368 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
     }
   }
 
+  Future<void> _showEditLabelDialog(
+    String label,
+    bool isDefault,
+    Map<String, dynamic>? userData,
+  ) async {
+    final uid = _currentUid;
+    if (uid == null) return;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+    final inverseFg = isDark
+        ? AppColors.darkBackground
+        : AppColors.lightBackground;
+
+    final nameController = TextEditingController(text: label);
+    final labelsMap = parseChatLabelsMap(userData);
+    final targetLower = label.toLowerCase();
+
+    final selectedPeerIds = <String>{
+      for (final entry in labelsMap.entries)
+        if (entry.value.any((l) => l.toLowerCase() == targetLower)) entry.key,
+    };
+    if (targetLower == 'favorites') {
+      selectedPeerIds.addAll(parseFavoriteContacts(userData));
+    }
+
+    final friendIds = ((userData?['contacts'] as List<dynamic>?) ?? const [])
+        .map((e) => e.toString())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> allUsers = const [];
+    try {
+      if (friendIds.isNotEmpty) {
+        final snap = await FirebaseFirestore.instance.collection('users').get();
+        allUsers = snap.docs
+            .where((doc) => doc.id != uid && friendIds.contains(doc.id))
+            .toList();
+        allUsers.sort((a, b) {
+          final nameA = (a.data()['name'] ?? a.data()['username'] ?? '')
+              .toString()
+              .toLowerCase();
+          final nameB = (b.data()['name'] ?? b.data()['username'] ?? '')
+              .toString()
+              .toLowerCase();
+          return nameA.compareTo(nameB);
+        });
+      }
+    } catch (_) {}
+
+    if (!mounted) {
+      nameController.dispose();
+      return;
+    }
+
+    String? renameError;
+    bool saving = false;
+
+    await showDialog<void>(
+      context: context,
+      barrierColor: AppColors.modalScrim(isDark),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => Dialog(
+          backgroundColor: AppColors.modalSurface(isDark),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: AppColors.modalBorder(isDark)),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420, maxHeight: 540),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.edit_rounded, size: 19, color: fg),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Edit "$label"',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  if (!isDefault) ...[
+                    TextField(
+                      controller: nameController,
+                      maxLength: 24,
+                      style: TextStyle(color: fg, fontSize: 14),
+                      decoration: InputDecoration(
+                        labelText: 'Rename label',
+                        counterText: '',
+                        errorText: renameError,
+                        isDense: true,
+                        filled: true,
+                        fillColor: AppColors.elevatedSurface(isDark),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: AppColors.dividerColor(isDark),
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide(
+                            color: AppColors.dividerColor(isDark),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  Text(
+                    'FRIENDS IN LABEL (${selectedPeerIds.length})',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.8,
+                      color: muted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Flexible(
+                    child: allUsers.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Text(
+                                'No friends found.',
+                                style: TextStyle(color: muted, fontSize: 13),
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: allUsers.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 6),
+                            itemBuilder: (_, idx) {
+                              final doc = allUsers[idx];
+                              final data = doc.data();
+                              final name =
+                                  (data['name'] ?? data['username'] ?? 'User')
+                                      .toString();
+                              final username = (data['username'] ?? '')
+                                  .toString();
+                              final profilePic = (data['profilepic'] ?? '')
+                                  .toString()
+                                  .trim();
+                              final checked = selectedPeerIds.contains(doc.id);
+                              final initials = name.trim().isNotEmpty
+                                  ? name.trim()[0].toUpperCase()
+                                  : 'U';
+                              return Material(
+                                color: checked
+                                    ? fg.withValues(alpha: isDark ? 0.1 : 0.06)
+                                    : AppColors.elevatedSurface(isDark),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  side: BorderSide(
+                                    color: checked
+                                        ? fg.withValues(alpha: 0.45)
+                                        : AppColors.dividerColor(isDark),
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  dense: true,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 2,
+                                  ),
+                                  onTap: () {
+                                    setDialogState(() {
+                                      if (checked) {
+                                        selectedPeerIds.remove(doc.id);
+                                      } else {
+                                        selectedPeerIds.add(doc.id);
+                                      }
+                                    });
+                                  },
+                                  leading: CircleAvatar(
+                                    radius: 19,
+                                    backgroundColor: AppColors.surfaceCard(
+                                      isDark,
+                                    ),
+                                    backgroundImage:
+                                        profilePic.isNotEmpty &&
+                                            profilePic.startsWith('http')
+                                        ? ResizeImage(
+                                            CachedNetworkImageProvider(
+                                              profilePic,
+                                            ),
+                                            width: 120,
+                                            height: 120,
+                                          )
+                                        : null,
+                                    child: profilePic.isEmpty
+                                        ? Text(
+                                            initials,
+                                            style: TextStyle(
+                                              color: fg,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                  title: Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: fg,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: username.isNotEmpty
+                                      ? Text(
+                                          '@$username',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: muted,
+                                            fontSize: 12,
+                                          ),
+                                        )
+                                      : null,
+                                  trailing: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: checked ? fg : Colors.transparent,
+                                      border: Border.all(
+                                        color: checked
+                                            ? fg
+                                            : muted.withValues(alpha: 0.45),
+                                        width: 1.6,
+                                      ),
+                                    ),
+                                    child: checked
+                                        ? Icon(
+                                            Icons.check_rounded,
+                                            size: 14,
+                                            color: inverseFg,
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: saving
+                            ? null
+                            : () => Navigator.of(dialogContext).pop(),
+                        child: Text('Cancel', style: TextStyle(color: muted)),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                String targetLabel = label;
+                                if (!isDefault) {
+                                  final newName = normalizeChatLabel(
+                                    nameController.text,
+                                  );
+                                  if (newName.isEmpty) {
+                                    setDialogState(
+                                      () => renameError = 'Enter a label name',
+                                    );
+                                    return;
+                                  }
+                                  targetLabel = newName;
+                                }
+
+                                setDialogState(() {
+                                  saving = true;
+                                  renameError = null;
+                                });
+
+                                try {
+                                  if (!isDefault && targetLabel != label) {
+                                    await _repository.renameCustomLabel(
+                                      currentUserId: uid,
+                                      oldLabel: label,
+                                      newLabel: targetLabel,
+                                    );
+                                  }
+                                  await _repository.setLabelMembers(
+                                    currentUserId: uid,
+                                    label: targetLabel,
+                                    memberIds: selectedPeerIds,
+                                  );
+                                  if (dialogContext.mounted) {
+                                    Navigator.of(dialogContext).pop();
+                                  }
+                                  if (!mounted) return;
+                                  setState(() => _localOrder = null);
+                                  HapticFeedback.lightImpact();
+                                  _showMessage('Label "$targetLabel" updated');
+                                } catch (e) {
+                                  setDialogState(() {
+                                    saving = false;
+                                    renameError = e.toString().replaceFirst(
+                                      'Invalid argument(s): ',
+                                      '',
+                                    );
+                                  });
+                                }
+                              },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: fg,
+                          foregroundColor: inverseFg,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: saving
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: inverseFg,
+                                ),
+                              )
+                            : const Text('Save'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    nameController.dispose();
+  }
+
   Future<void> _deleteLabel(String label) async {
     final uid = _currentUid;
     if (uid == null) return;
@@ -214,7 +574,11 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
     }
   }
 
-  Future<void> _onReorder(List<String> current, int oldIndex, int newIndex) async {
+  Future<void> _onReorder(
+    List<String> current,
+    int oldIndex,
+    int newIndex,
+  ) async {
     final uid = _currentUid;
     if (uid == null) return;
 
@@ -376,93 +740,129 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                 final count =
                                     chatCounts[label.toLowerCase()] ?? 0;
 
-                                return Container(
+                                return Padding(
                                   key: ValueKey('label_${label.toLowerCase()}'),
-                                  margin: EdgeInsets.only(bottom: context.dp(8)),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.surfaceCard(isDark),
-                                    borderRadius: BorderRadius.circular(
-                                      context.dp(14),
-                                    ),
-                                    border: Border.all(
-                                      color: AppColors.dividerColor(isDark),
-                                      width: 1.1,
-                                    ),
+                                  padding: EdgeInsets.only(
+                                    bottom: context.dp(8),
                                   ),
-                                  child: ListTile(
-                                    contentPadding: EdgeInsets.only(
-                                      left: context.dp(12),
-                                      right: context.dp(8),
-                                      top: context.dp(2),
-                                      bottom: context.dp(2),
+                                  child: Material(
+                                    color: AppColors.surfaceCard(isDark),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        context.dp(14),
+                                      ),
+                                      side: BorderSide(
+                                        color: AppColors.dividerColor(isDark),
+                                        width: 1.1,
+                                      ),
                                     ),
-                                    leading: Container(
-                                      width: context.dp(36),
-                                      height: context.dp(36),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.elevatedSurface(isDark),
-                                        borderRadius: BorderRadius.circular(
-                                          context.dp(10),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: ListTile(
+                                      onTap: () => _showEditLabelDialog(
+                                        label,
+                                        isDefault,
+                                        userData,
+                                      ),
+                                      contentPadding: EdgeInsets.only(
+                                        left: context.dp(12),
+                                        right: context.dp(8),
+                                        top: context.dp(2),
+                                        bottom: context.dp(2),
+                                      ),
+                                      leading: Container(
+                                        width: context.dp(36),
+                                        height: context.dp(36),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.elevatedSurface(
+                                            isDark,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            context.dp(10),
+                                          ),
+                                          border: Border.all(
+                                            color: AppColors.dividerColor(
+                                              isDark,
+                                            ),
+                                          ),
                                         ),
-                                        border: Border.all(
-                                          color: AppColors.dividerColor(isDark),
+                                        child: Icon(
+                                          iconForChatLabel(
+                                            label,
+                                            selected: true,
+                                          ),
+                                          size: context.dp(18),
+                                          color: colorScheme.primary,
                                         ),
                                       ),
-                                      child: Icon(
-                                        iconForChatLabel(label, selected: true),
-                                        size: context.dp(18),
-                                        color: colorScheme.primary,
+                                      title: Text(
+                                        label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: context.sp(14.5),
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textMain(isDark),
+                                        ),
                                       ),
-                                    ),
-                                    title: Text(
-                                      label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: context.sp(14.5),
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textMain(isDark),
+                                      subtitle: Text(
+                                        count == 1
+                                            ? '1 chat'
+                                            : '$count chats'
+                                                  '${isDefault ? ' • Default' : ''}',
+                                        style: TextStyle(
+                                          fontSize: context.sp(12),
+                                          color: AppColors.textMuted(isDark),
+                                        ),
                                       ),
-                                    ),
-                                    subtitle: Text(
-                                      count == 1
-                                          ? '1 chat'
-                                          : '$count chats'
-                                                '${isDefault ? ' • Default' : ''}',
-                                      style: TextStyle(
-                                        fontSize: context.sp(12),
-                                        color: AppColors.textMuted(isDark),
-                                      ),
-                                    ),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if (!isDefault)
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip: 'Edit $label',
+                                            icon: Icon(
+                                              Icons.edit_rounded,
+                                              size: context.dp(19),
+                                              color: AppColors.textMuted(
+                                                isDark,
+                                              ),
+                                            ),
+                                            onPressed: () =>
+                                                _showEditLabelDialog(
+                                                  label,
+                                                  isDefault,
+                                                  userData,
+                                                ),
+                                          ),
                                           IconButton(
                                             tooltip: 'Delete $label',
                                             icon: Icon(
                                               Icons.delete_outline_rounded,
                                               size: context.dp(20),
-                                              color: AppColors.textMuted(isDark),
+                                              color: AppColors.textMuted(
+                                                isDark,
+                                              ),
                                             ),
                                             onPressed: () =>
                                                 _deleteLabel(label),
                                           ),
-                                        ReorderableDragStartListener(
-                                          index: index,
-                                          child: Padding(
-                                            padding: EdgeInsets.symmetric(
-                                              horizontal: context.dp(8),
-                                              vertical: context.dp(8),
-                                            ),
-                                            child: Icon(
-                                              Icons.drag_handle_rounded,
-                                              size: context.dp(22),
-                                              color: AppColors.textMuted(isDark),
+                                          ReorderableDragStartListener(
+                                            index: index,
+                                            child: Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                horizontal: context.dp(8),
+                                                vertical: context.dp(8),
+                                              ),
+                                              child: Icon(
+                                                Icons.drag_handle_rounded,
+                                                size: context.dp(22),
+                                                color: AppColors.textMuted(
+                                                  isDark,
+                                                ),
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 );

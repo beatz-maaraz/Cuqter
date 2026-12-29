@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cuqter/Screen/profile/profilemanage.dart';
 import 'package:cuqter/Screen/status/create_status_screen.dart';
 import 'package:cuqter/Screen/status/status_view_screen.dart';
 import 'package:cuqter/modules/status.dart';
@@ -102,6 +103,13 @@ class _StatusPageState extends State<StatusPage>
                     builder: (context) => const CreateStatusScreen(),
                   ),
                 );
+              } else if (value == 'privacy') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ProfileManage(),
+                  ),
+                );
               }
             },
             itemBuilder: (context) => [
@@ -145,47 +153,50 @@ class _StatusPageState extends State<StatusPage>
           ),
         ],
       ),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FloatingActionButton.small(
-            heroTag: 'status_text_fab',
-            tooltip: 'Text status',
-            backgroundColor: AppColors.surfaceCard(isDark),
-            foregroundColor: AppColors.textMain(isDark),
-            elevation: 3,
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CreateStatusScreen(),
-                ),
-              );
-            },
-            child: Icon(Icons.edit_rounded, size: context.dp(20)),
-          ),
-          SizedBox(height: context.dp(12)),
-          FloatingActionButton(
-            heroTag: 'status_camera_fab',
-            tooltip: 'Camera status',
-            backgroundColor: colorScheme.primary,
-            foregroundColor: colorScheme.onPrimary,
-            elevation: 4,
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CreateStatusScreen(),
-                ),
-              );
-            },
-            child: huge.HugeIcon(
-              icon: huge.HugeIcons.strokeRoundedCamera01,
-              color: colorScheme.onPrimary,
-              size: context.dp(24),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(bottom: context.dp(68)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FloatingActionButton.small(
+              heroTag: 'status_text_fab',
+              tooltip: 'Text status',
+              backgroundColor: AppColors.surfaceCard(isDark),
+              foregroundColor: AppColors.textMain(isDark),
+              elevation: 3,
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const CreateStatusScreen(),
+                  ),
+                );
+              },
+              child: Icon(Icons.edit_rounded, size: context.dp(20)),
             ),
-          ),
-        ],
+            SizedBox(height: context.dp(12)),
+            FloatingActionButton(
+              heroTag: 'status_camera_fab',
+              tooltip: 'Camera status',
+              backgroundColor: colorScheme.primary,
+              foregroundColor: colorScheme.onPrimary,
+              elevation: 4,
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const CreateStatusScreen(),
+                  ),
+                );
+              },
+              child: huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedCamera01,
+                color: colorScheme.onPrimary,
+                size: context.dp(24),
+              ),
+            ),
+          ],
+        ),
       ),
       body: StreamBuilder<DocumentSnapshot>(
         stream: _currentUserStream ?? const Stream.empty(),
