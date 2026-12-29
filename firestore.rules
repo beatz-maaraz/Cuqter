@@ -140,7 +140,13 @@ service cloud.firestore {
           'senderName',
           'text',
           'type',
-          'createdAt'
+          'createdAt',
+          'mediaUrl',
+          'fileName',
+          'replyToId',
+          'replyToText',
+          'replyToSenderName',
+          'reactions'
         ])
         && data.senderId is string
         && data.senderId.size() > 0
@@ -150,8 +156,23 @@ service cloud.firestore {
         && data.text is string
         && data.text.size() > 0
         && data.text.size() <= 4000
-        && data.type in ['text', 'system']
-        && (data.createdAt == null || data.createdAt is timestamp);
+        && data.type in [
+          'text',
+          'system',
+          'image',
+          'video',
+          'audio',
+          'document',
+          'location',
+          'contact'
+        ]
+        && (data.createdAt == null || data.createdAt is timestamp)
+        && (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 2000))
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 255))
+        && (!('replyToId' in data) || (data.replyToId is string && data.replyToId.size() <= 128))
+        && (!('replyToText' in data) || (data.replyToText is string && data.replyToText.size() <= 4000))
+        && (!('replyToSenderName' in data) || (data.replyToSenderName is string && data.replyToSenderName.size() <= 100))
+        && (!('reactions' in data) || data.reactions is map);
     }
 
     // -------------------------------------------------------------------------
@@ -220,9 +241,15 @@ service cloud.firestore {
           && isValidGroupMessage(request.resource.data)
           && request.resource.data.senderId == request.auth.uid;
 
-        // Messages are immutable; only group admins may delete for moderation.
-        allow update: if false;
-        allow delete: if isGroupAdmin(groupId);
+        // Group members may only toggle their own emoji reaction on a message.
+        allow update: if isGroupMember(groupId)
+          && changedKeys().hasOnly(['reactions'])
+          && request.resource.data.reactions is map
+          && request.resource.data.reactions.diff(resource.data.get('reactions', {})).affectedKeys().hasOnly([request.auth.uid]);
+
+        // Group admins or the original sender may delete a message.
+        allow delete: if isGroupAdmin(groupId)
+          || (isGroupMember(groupId) && resource.data.senderId == request.auth.uid);
       }
     }
 

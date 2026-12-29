@@ -613,6 +613,19 @@ class _HomepageState extends State<Homepage>
     return StreamBuilder<List<GroupModel>>(
       stream: GroupService().getUserGroups(currentUid),
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: EdgeInsets.all(context.dp(24)),
+              child: Text(
+                'Could not load groups. Please try again.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: muted, fontSize: context.sp(13.5)),
+              ),
+            ),
+          );
+        }
+
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
@@ -675,8 +688,19 @@ class _HomepageState extends State<Homepage>
                   final group = groups[index];
                   final lastMsg = group.lastMessage;
                   final subtitleText = lastMsg != null
-                      ? lastMsg.text
+                      ? (lastMsg.senderId == currentUid
+                            ? 'You: ${lastMsg.text}'
+                            : (lastMsg.senderName.isNotEmpty &&
+                                      !lastMsg.text.startsWith(
+                                        lastMsg.senderName,
+                                      )
+                                  ? '${lastMsg.senderName}: ${lastMsg.text}'
+                                  : lastMsg.text))
                       : '${group.memberCount} members';
+                  final sentAt = lastMsg?.sentAt ?? group.updatedAt;
+                  final timeText = sentAt != null
+                      ? _formatGroupTimestamp(sentAt)
+                      : '';
                   return Material(
                     color: Colors.transparent,
                     child: ListTile(
@@ -708,13 +732,30 @@ class _HomepageState extends State<Homepage>
                           fontSize: context.sp(12.5),
                         ),
                       ),
-                      trailing: Text(
-                        '${group.memberCount}',
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: context.sp(11.5),
-                          fontWeight: FontWeight.w600,
-                        ),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (timeText.isNotEmpty)
+                            Text(
+                              timeText,
+                              style: TextStyle(
+                                color: muted,
+                                fontSize: context.sp(10.5),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          SizedBox(height: context.dp(3)),
+                          Text(
+                            '${group.memberCount} members',
+                            style: TextStyle(
+                              color: muted.withValues(alpha: 0.8),
+                              fontSize: context.sp(10.5),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
                       onTap: () {
                         Navigator.push(
@@ -736,6 +777,21 @@ class _HomepageState extends State<Homepage>
         );
       },
     );
+  }
+
+  String _formatGroupTimestamp(DateTime dateTime) {
+    final now = DateTime.now();
+    final sameDay =
+        now.year == dateTime.year &&
+        now.month == dateTime.month &&
+        now.day == dateTime.day;
+    if (sameDay) {
+      final hour12 = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
+      final minute = dateTime.minute.toString().padLeft(2, '0');
+      final period = dateTime.hour >= 12 ? 'PM' : 'AM';
+      return '$hour12:$minute $period';
+    }
+    return '${dateTime.day}/${dateTime.month}/${dateTime.year % 100}';
   }
 
   void _openContactList() {

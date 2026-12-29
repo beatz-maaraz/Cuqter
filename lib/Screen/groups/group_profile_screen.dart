@@ -3,7 +3,6 @@ import 'package:cuqter/services/group_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/group_widgets.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:intl/intl.dart';
@@ -89,7 +88,7 @@ class _GroupProfileScreenState extends State<GroupProfileScreen> {
     final fg = AppColors.textMain(isDark);
     final muted = AppColors.textMuted(isDark);
     final divider = AppColors.dividerColor(isDark);
-    final currentUid = FirebaseAuth.instance.currentUser?.uid;
+    final currentUid = _groupService.currentUserId;
 
     final group = _group;
     final count = group?.memberCount ?? 0;

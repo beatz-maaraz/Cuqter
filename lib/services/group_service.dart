@@ -14,6 +14,8 @@ class GroupService {
     : _firestore = firestore ?? FirebaseFirestore.instance,
       _auth = auth ?? FirebaseAuth.instance;
 
+  String? get currentUserId => _auth.currentUser?.uid;
+
   CollectionReference<Map<String, dynamic>> get _groupsRef =>
       _firestore.collection('groups');
 
@@ -264,9 +266,9 @@ class GroupService {
       'text': trimmed,
       'type': type,
       'createdAt': FieldValue.serverTimestamp(),
-      if (replyToId != null) 'replyToId': replyToId,
-      if (replyToText != null) 'replyToText': replyToText,
-      if (replyToSenderName != null) 'replyToSenderName': replyToSenderName,
+      'replyToId': ?replyToId,
+      'replyToText': ?replyToText,
+      'replyToSenderName': ?replyToSenderName,
     });
     batch.update(groupDoc, {
       'updatedAt': FieldValue.serverTimestamp(),
@@ -307,9 +309,9 @@ class GroupService {
       'mediaUrl': mediaUrl,
       if (fileName != null && fileName.isNotEmpty) 'fileName': fileName,
       'createdAt': FieldValue.serverTimestamp(),
-      if (replyToId != null) 'replyToId': replyToId,
-      if (replyToText != null) 'replyToText': replyToText,
-      if (replyToSenderName != null) 'replyToSenderName': replyToSenderName,
+      'replyToId': ?replyToId,
+      'replyToText': ?replyToText,
+      'replyToSenderName': ?replyToSenderName,
     });
     batch.update(groupDoc, {
       'updatedAt': FieldValue.serverTimestamp(),

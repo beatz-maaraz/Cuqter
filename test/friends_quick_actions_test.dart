@@ -28,7 +28,7 @@ Widget _wrapWithApp({
 void main() {
   group('FriendsQuickActions Widget Tests', () {
     testWidgets(
-      'renders New contact and New group with Coming Soon badge and handles taps',
+      'renders New contact and New group actions and handles taps',
       (WidgetTester tester) async {
         var newContactTaps = 0;
         var newGroupTaps = 0;
@@ -44,12 +44,9 @@ void main() {
 
         expect(find.text('New contact'), findsOneWidget);
         expect(find.text('New group'), findsOneWidget);
-        expect(find.text('Coming Soon'), findsOneWidget);
+        expect(find.text('Coming Soon'), findsNothing);
         expect(find.bySemanticsLabel('New contact'), findsOneWidget);
-        expect(
-          find.bySemanticsLabel('New group, coming soon'),
-          findsOneWidget,
-        );
+        expect(find.bySemanticsLabel('New group'), findsOneWidget);
 
         await tester.tap(find.text('New contact'));
         await tester.pump();
@@ -83,7 +80,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('New contact'), findsOneWidget);
         expect(find.text('New group'), findsOneWidget);
-        expect(find.text('Coming Soon'), findsOneWidget);
+        expect(find.text('Coming Soon'), findsNothing);
       },
     );
   });

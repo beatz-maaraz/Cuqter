@@ -2557,13 +2557,13 @@ class _ChatScreenState extends State<ChatScreen>
                               ? Image.network(
                                   _customWallpaperUrl!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
+                                  errorBuilder: (_, _, _) =>
                                       ColoredBox(color: AppColors.primaryBg(isDark)),
                                 )
                               : Image.file(
                                   File(_customWallpaperUrl!),
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
+                                  errorBuilder: (_, _, _) =>
                                       ColoredBox(color: AppColors.primaryBg(isDark)),
                                 ))
                           : (() {
@@ -2579,7 +2579,7 @@ class _ChatScreenState extends State<ChatScreen>
                                       ? 'assets/Wallpaper/dark.png'
                                       : 'assets/Wallpaper/light.png',
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
+                                  errorBuilder: (_, _, _) =>
                                       ColoredBox(color: AppColors.primaryBg(isDark)),
                                 );
                               }
@@ -2588,7 +2588,7 @@ class _ChatScreenState extends State<ChatScreen>
                                 return Image.asset(
                                   wp.path!,
                                   fit: wp.fit,
-                                  errorBuilder: (_, __, ___) =>
+                                  errorBuilder: (_, _, _) =>
                                       ColoredBox(color: AppColors.primaryBg(isDark)),
                                 );
                               }
