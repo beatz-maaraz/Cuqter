@@ -1284,7 +1284,8 @@ class _HomepageState extends State<Homepage>
                               }
                             }
 
-                            if (_selectedFilter == ChatFilter.groups &&
+                            if ((_selectedFilter == ChatFilter.groups ||
+                                    activeLabel?.toLowerCase() == 'groups') &&
                                 currentUid != null) {
                               return _buildGroupsTabView(
                                 context: context,

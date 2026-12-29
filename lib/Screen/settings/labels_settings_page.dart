@@ -646,7 +646,7 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                 context.dp(88),
                               ),
                               itemCount: labels.length,
-                              onReorder: (oldIndex, newIndex) =>
+                              onReorderItem: (oldIndex, newIndex) =>
                                   _onReorder(labels, oldIndex, newIndex),
                               proxyDecorator: (child, index, animation) {
                                 return Material(
@@ -823,10 +823,26 @@ class _CreateLabelDialog extends StatefulWidget {
 
 class _CreateLabelDialogState extends State<_CreateLabelDialog>
     with SingleTickerProviderStateMixin {
+  static const List<({IconData icon, String label})> _iconOptions = [
+    (icon: Icons.label_rounded, label: 'Label'),
+    (icon: Icons.favorite_rounded, label: 'Favorites'),
+    (icon: Icons.people_rounded, label: 'Friends'),
+    (icon: Icons.home_rounded, label: 'Family'),
+    (icon: Icons.work_rounded, label: 'Work'),
+    (icon: Icons.school_rounded, label: 'College'),
+    (icon: Icons.star_rounded, label: 'VIP'),
+    (icon: Icons.bolt_rounded, label: 'Urgent'),
+    (icon: Icons.music_note_rounded, label: 'Music'),
+    (icon: Icons.sports_esports_rounded, label: 'Gaming'),
+    (icon: Icons.shopping_bag_rounded, label: 'Shop'),
+    (icon: Icons.flight_rounded, label: 'Travel'),
+  ];
+
   final TextEditingController _controller = TextEditingController();
   late final AnimationController _entranceController;
   late final Animation<double> _fadeAnimation;
   late final Animation<Offset> _slideAnimation;
+  IconData _selectedIcon = Icons.label_rounded;
   String? _errorText;
 
   @override
@@ -852,6 +868,115 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
     _entranceController.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _openIconPicker() async {
+    final isDark = widget.isDark;
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+    final divider = AppColors.dividerColor(isDark);
+
+    final picked = await showModalBottomSheet<IconData>(
+      context: context,
+      backgroundColor: AppColors.modalSurface(isDark),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(context.dp(20)),
+        ),
+        side: BorderSide(color: AppColors.modalBorder(isDark)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            context.dp(16),
+            context.dp(12),
+            context.dp(16),
+            context.dp(18),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: context.dp(36),
+                height: 4,
+                decoration: BoxDecoration(
+                  color: divider,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              SizedBox(height: context.dp(12)),
+              Text(
+                'Choose label icon',
+                style: TextStyle(
+                  fontSize: context.sp(15),
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+              SizedBox(height: context.dp(12)),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const ClampingScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 1,
+                  ),
+                  itemCount: _iconOptions.length,
+                  itemBuilder: (_, index) {
+                    final option = _iconOptions[index];
+                    final isSelected = option.icon == _selectedIcon;
+                    return Material(
+                      color: isSelected
+                          ? (isDark ? Colors.white : Colors.black)
+                          : AppColors.elevatedSurface(isDark),
+                      borderRadius: BorderRadius.circular(context.dp(12)),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(context.dp(12)),
+                        onTap: () => Navigator.of(sheetCtx).pop(option.icon),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              option.icon,
+                              size: context.dp(22),
+                              color: isSelected
+                                  ? (isDark ? Colors.black : Colors.white)
+                                  : fg,
+                            ),
+                            SizedBox(height: context.dp(3)),
+                            Text(
+                              option.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: context.sp(10),
+                                fontWeight: FontWeight.w600,
+                                color: isSelected
+                                    ? (isDark ? Colors.black : Colors.white)
+                                    : muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (picked != null && mounted) {
+      setState(() => _selectedIcon = picked);
+    }
   }
 
   void _submit() {
@@ -895,7 +1020,7 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
               borderRadius: BorderRadius.circular(context.dp(12)),
             ),
             child: Icon(
-              Icons.label_outline_rounded,
+              _selectedIcon,
               color: fg,
               size: context.dp(24),
             ),
@@ -930,7 +1055,7 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.label_rounded,
+                            _selectedIcon,
                             size: context.dp(12),
                             color: previewText.isEmpty
                                 ? muted
@@ -1008,37 +1133,65 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
               color: divider.withValues(alpha: isDark ? 0.55 : 0.8),
             ),
             SizedBox(height: context.dp(12)),
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              maxLength: 24,
-              textInputAction: TextInputAction.done,
-              style: TextStyle(color: fg),
-              onChanged: (_) {
-                if (_errorText != null) {
-                  setState(() => _errorText = null);
-                }
-              },
-              decoration: InputDecoration(
-                hintText: 'Label name (e.g. College, VIP)',
-                hintStyle: TextStyle(color: muted),
-                errorText: _errorText,
-                filled: true,
-                fillColor: elevated,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: divider),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Tooltip(
+                  message: 'Choose icon',
+                  child: Material(
+                    color: elevated,
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _openIconPicker,
+                      child: Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: divider),
+                        ),
+                        child: Icon(_selectedIcon, color: fg, size: 22),
+                      ),
+                    ),
+                  ),
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: divider),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    autofocus: true,
+                    maxLength: 24,
+                    textInputAction: TextInputAction.done,
+                    style: TextStyle(color: fg),
+                    onChanged: (_) {
+                      if (_errorText != null) {
+                        setState(() => _errorText = null);
+                      }
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Label name (e.g. College, VIP)',
+                      hintStyle: TextStyle(color: muted),
+                      errorText: _errorText,
+                      filled: true,
+                      fillColor: elevated,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: divider),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: divider),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: fg, width: 1.4),
+                      ),
+                    ),
+                    onSubmitted: (_) => _submit(),
+                  ),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: fg, width: 1.4),
-                ),
-              ),
-              onSubmitted: (_) => _submit(),
+              ],
             ),
           ],
         ),

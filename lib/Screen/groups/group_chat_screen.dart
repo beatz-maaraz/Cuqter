@@ -346,28 +346,6 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     }
   }
 
-  Future<void> _pickImage() async {
-    Navigator.of(context).pop();
-    try {
-      final picked = await _imagePicker.pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
-      );
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      await _uploadAndSendMedia(
-        bytes: bytes,
-        fileName: picked.name.isNotEmpty ? picked.name : 'photo.jpg',
-        resourceType: 'image',
-        messageType: 'image',
-        previewText: 'Photo',
-      );
-    } catch (_) {
-      if (!mounted) return;
-      showCustomSnackBar(context, 'Failed to pick image.', isError: true);
-    }
-  }
-
   Future<void> _pickCameraPhoto() async {
     try {
       final picked = await _imagePicker.pickImage(
@@ -388,25 +366,6 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     } catch (_) {
       if (!mounted) return;
       showCustomSnackBar(context, 'Failed to capture photo.', isError: true);
-    }
-  }
-
-  Future<void> _pickVideo() async {
-    Navigator.of(context).pop();
-    try {
-      final picked = await _imagePicker.pickVideo(source: ImageSource.gallery);
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      await _uploadAndSendMedia(
-        bytes: bytes,
-        fileName: picked.name.isNotEmpty ? picked.name : 'video.mp4',
-        resourceType: 'video',
-        messageType: 'video',
-        previewText: 'Video',
-      );
-    } catch (_) {
-      if (!mounted) return;
-      showCustomSnackBar(context, 'Failed to pick video.', isError: true);
     }
   }
 
@@ -2218,65 +2177,6 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
           ),
         );
       },
-    );
-  }
-}
-
-class _AttachmentOption extends StatelessWidget {
-  final dynamic icon;
-  final String label;
-  final Color color;
-  final Color fg;
-  final VoidCallback onTap;
-
-  const _AttachmentOption({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.fg,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(context.dp(14)),
-      onTap: onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: context.dp(12),
-          vertical: context.dp(8),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: context.dp(50),
-              height: context.dp(50),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: huge.HugeIcon(
-                  icon: icon,
-                  color: color,
-                  size: context.dp(24),
-                ),
-              ),
-            ),
-            SizedBox(height: context.dp(6)),
-            Text(
-              label,
-              style: TextStyle(
-                color: fg,
-                fontSize: context.sp(12.5),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
