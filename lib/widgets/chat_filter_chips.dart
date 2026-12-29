@@ -1,8 +1,9 @@
+import 'package:cuqter/utils/chat_labels.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:flutter/material.dart';
 
 /// Filter options shown beneath the chat list search bar (or below Status).
-enum ChatFilter { all, unread, groups }
+enum ChatFilter { all, unread, favorites, groups }
 
 extension ChatFilterX on ChatFilter {
   String get label {
@@ -11,6 +12,8 @@ extension ChatFilterX on ChatFilter {
         return 'All';
       case ChatFilter.unread:
         return 'Unread';
+      case ChatFilter.favorites:
+        return 'Favorites';
       case ChatFilter.groups:
         return 'Groups';
     }
@@ -26,6 +29,10 @@ extension ChatFilterX on ChatFilter {
         return selected
             ? Icons.mark_chat_unread_rounded
             : Icons.mark_chat_unread_outlined;
+      case ChatFilter.favorites:
+        return selected
+            ? Icons.favorite_rounded
+            : Icons.favorite_border_rounded;
       case ChatFilter.groups:
         return selected ? Icons.group_rounded : Icons.group_outlined;
     }
@@ -37,10 +44,17 @@ extension ChatFilterX on ChatFilter {
         return 'No messages yet — Start the conversation';
       case ChatFilter.unread:
         return 'No unread messages — You\'re all caught up';
+      case ChatFilter.favorites:
+        return 'No favorite chats yet — Add Favorites from a profile';
       case ChatFilter.groups:
         return 'No group chats yet — Start the conversation';
     }
   }
+}
+
+/// Returns the empty-state copy for a selected dynamic chat label.
+String chatLabelEmptyStateMessage(String label) {
+  return 'No chats labeled "$label" yet — Add labels from a profile';
 }
 
 /// Horizontal scrollable row of compact pill-shaped filter chips for the
@@ -48,6 +62,9 @@ extension ChatFilterX on ChatFilter {
 class ChatFilterChips extends StatelessWidget {
   final ChatFilter selectedFilter;
   final ValueChanged<ChatFilter> onSelected;
+  final List<String> labels;
+  final String? selectedLabel;
+  final ValueChanged<String?>? onLabelSelected;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onAddFilter;
 
@@ -55,6 +72,9 @@ class ChatFilterChips extends StatelessWidget {
     super.key,
     required this.selectedFilter,
     required this.onSelected,
+    this.labels = const <String>[],
+    this.selectedLabel,
+    this.onLabelSelected,
     this.padding = const EdgeInsets.symmetric(horizontal: 24.0),
     this.onAddFilter,
   });
@@ -64,6 +84,9 @@ class ChatFilterChips extends StatelessWidget {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final activeLabelLower = selectedLabel?.toLowerCase();
+    final hasActiveLabel =
+        activeLabelLower != null && activeLabelLower.isNotEmpty;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -75,11 +98,37 @@ class ChatFilterChips extends StatelessWidget {
           for (var i = 0; i < ChatFilter.values.length; i++) ...[
             if (i > 0) const SizedBox(width: 8),
             _FilterChipPill(
-              filter: ChatFilter.values[i],
-              isSelected: selectedFilter == ChatFilter.values[i],
+              label: ChatFilter.values[i].label,
+              icon: ChatFilter.values[i].icon(
+                selected:
+                    !hasActiveLabel && selectedFilter == ChatFilter.values[i],
+              ),
+              isSelected:
+                  !hasActiveLabel && selectedFilter == ChatFilter.values[i],
               isDark: isDark,
               colorScheme: colorScheme,
               onTap: () => onSelected(ChatFilter.values[i]),
+            ),
+          ],
+          for (final label in labels) ...[
+            const SizedBox(width: 8),
+            _FilterChipPill(
+              label: label,
+              icon: iconForChatLabel(
+                label,
+                selected: activeLabelLower == label.toLowerCase(),
+              ),
+              isSelected: activeLabelLower == label.toLowerCase(),
+              isDark: isDark,
+              colorScheme: colorScheme,
+              onTap: () {
+                if (onLabelSelected == null) return;
+                if (activeLabelLower == label.toLowerCase()) {
+                  onLabelSelected!(null);
+                } else {
+                  onLabelSelected!(label);
+                }
+              },
             ),
           ],
           if (onAddFilter != null) ...[
@@ -216,14 +265,16 @@ class _AddFilterChipButton extends StatelessWidget {
 }
 
 class _FilterChipPill extends StatelessWidget {
-  final ChatFilter filter;
+  final String label;
+  final IconData icon;
   final bool isSelected;
   final bool isDark;
   final ColorScheme colorScheme;
   final VoidCallback onTap;
 
   const _FilterChipPill({
-    required this.filter,
+    required this.label,
+    required this.icon,
     required this.isSelected,
     required this.isDark,
     required this.colorScheme,
@@ -257,7 +308,7 @@ class _FilterChipPill extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      label: filter.label,
+      label: label,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -281,13 +332,13 @@ class _FilterChipPill extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  filter.icon(selected: isSelected),
+                  icon,
                   size: 14,
                   color: foregroundColor,
                 ),
                 const SizedBox(width: 5),
                 Text(
-                  filter.label,
+                  label,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,

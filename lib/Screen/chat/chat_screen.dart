@@ -1985,6 +1985,7 @@ class _ChatScreenState extends State<ChatScreen>
                                     data?['profilepic']?.toString() ??
                                     widget.receiverProfilePic ??
                                     '',
+                                onOpenChat: () => Navigator.pop(context),
                               ),
                             ),
                           ),
@@ -2002,6 +2003,7 @@ class _ChatScreenState extends State<ChatScreen>
                                   data?['profilepic']?.toString() ??
                                   widget.receiverProfilePic ??
                                   '',
+                              onOpenChat: () => Navigator.pop(context),
                             ),
                           ),
                         );

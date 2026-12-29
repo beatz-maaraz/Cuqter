@@ -24,6 +24,7 @@ import 'package:cuqter/Screen/profile/contact_screen.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:cuqter/Screen/chat/share_intent_screen.dart';
+import 'package:cuqter/utils/chat_labels.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/chat_filter_chips.dart';
 import 'package:cuqter/widgets/empty_chat_list_state.dart';
@@ -33,6 +34,7 @@ import 'package:cuqter/models/group_model.dart';
 import 'package:cuqter/services/group_service.dart';
 import 'package:cuqter/widgets/group_widgets.dart';
 import 'package:cuqter/widgets/shared_entity_cards.dart';
+import 'package:cuqter/widgets/manage_user_labels_sheet.dart';
 
 class Homepage extends StatefulWidget {
   final bool isDesktop;
@@ -81,6 +83,7 @@ class _HomepageState extends State<Homepage>
   final MessageService _messageService = MessageService();
   String searchQuery = "";
   ChatFilter _selectedFilter = ChatFilter.all;
+  String? _selectedLabel;
   Stream<DocumentSnapshot>? _currentUserStream;
   Stream<QuerySnapshot>? _usersStream;
   final Map<String, int> _unreadCounts = {};
@@ -545,6 +548,39 @@ class _HomepageState extends State<Homepage>
               Text(
                 isPinned ? 'Unpin Chat' : 'Pin Chat',
                 style: TextStyle(color: colorScheme.onSurface, fontSize: 14),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          height: 38,
+          onTap: () {
+            final currentUid = _auth.currentUser?.uid;
+            if (currentUid == null) return;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              showManageUserLabelsSheet(
+                context: context,
+                currentUserId: currentUid,
+                peerId: otherUserId,
+                peerName: userName,
+              );
+            });
+          },
+          child: Row(
+            children: [
+              Icon(
+                Icons.label_outline_rounded,
+                size: 18,
+                color: colorScheme.onSurface,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Labels',
+                style: TextStyle(
+                  color: colorScheme.onSurface,
+                  fontSize: 14,
+                ),
               ),
             ],
           ),
@@ -1083,39 +1119,7 @@ class _HomepageState extends State<Homepage>
 
             SizedBox(height: context.dp(8)),
 
-            if (!widget.isDesktop && !statusInNavigation) ...[
-              // Status List above filter chips when Status is not in navigation
-              _buildStatusList(context),
-
-              Divider(
-                height: context.dp(8),
-                thickness: 1,
-                indent: context.dp(16),
-                endIndent: context.dp(16),
-                color: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-              ),
-
-              SizedBox(height: context.dp(6)),
-            ],
-
-            ChatFilterChips(
-              selectedFilter: _selectedFilter,
-              padding: EdgeInsets.symmetric(horizontal: context.dp(24)),
-              onSelected: (filter) {
-                if (_selectedFilter != filter) {
-                  setState(() {
-                    _selectedFilter = filter;
-                  });
-                }
-              },
-              onAddFilter: () {},
-            ),
-
-            SizedBox(height: context.dp(8)),
-
-            // Chat List
+            // Filter chips, status list, and chat list share one user doc stream
             Expanded(
               child: StreamBuilder<DocumentSnapshot>(
                 stream: _currentUserStream ?? const Stream.empty(),
@@ -1123,9 +1127,10 @@ class _HomepageState extends State<Homepage>
                   List<dynamic> myContacts = [];
                   List<dynamic> pinnedChats = [];
                   List<dynamic> hiddenChats = [];
+                  Map<String, dynamic>? myData;
                   if (userSnapshot.hasData &&
                       userSnapshot.data?.exists == true) {
-                    var myData =
+                    myData =
                         userSnapshot.data!.data() as Map<String, dynamic>?;
                     if (myData != null) {
                       myContacts = myData['contacts'] as List<dynamic>? ?? [];
@@ -1136,11 +1141,74 @@ class _HomepageState extends State<Homepage>
                     }
                   }
 
-                  return StreamBuilder<QuerySnapshot>(
-                    stream: _usersStream,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting &&
-                          !snapshot.hasData) {
+                  final dynamicLabels = collectFilterableCustomLabels(myData);
+                  final activeLabel =
+                      (_selectedLabel != null &&
+                          dynamicLabels.any(
+                            (l) =>
+                                l.toLowerCase() ==
+                                _selectedLabel!.toLowerCase(),
+                          ))
+                      ? _selectedLabel
+                      : null;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!widget.isDesktop && !statusInNavigation) ...[
+                        // Status List above filter chips when Status is not in navigation
+                        _buildStatusList(context),
+
+                        Divider(
+                          height: context.dp(8),
+                          thickness: 1,
+                          indent: context.dp(16),
+                          endIndent: context.dp(16),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest
+                              .withValues(alpha: 0.35),
+                        ),
+
+                        SizedBox(height: context.dp(6)),
+                      ],
+
+                      ChatFilterChips(
+                        selectedFilter: _selectedFilter,
+                        labels: dynamicLabels,
+                        selectedLabel: activeLabel,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(24),
+                        ),
+                        onSelected: (filter) {
+                          if (_selectedFilter != filter ||
+                              _selectedLabel != null) {
+                            setState(() {
+                              _selectedFilter = filter;
+                              _selectedLabel = null;
+                            });
+                          }
+                        },
+                        onLabelSelected: (label) {
+                          setState(() {
+                            _selectedLabel = label;
+                            if (label == null) {
+                              _selectedFilter = ChatFilter.all;
+                            }
+                          });
+                        },
+                        onAddFilter: () {},
+                      ),
+
+                      SizedBox(height: context.dp(8)),
+
+                      Expanded(
+                        child: StreamBuilder<QuerySnapshot>(
+                          stream: _usersStream,
+                          builder: (context, snapshot) {
+                            if (snapshot.connectionState ==
+                                    ConnectionState.waiting &&
+                                !snapshot.hasData) {
                         return const Center(child: CircularProgressIndicator());
                       }
                       if (snapshot.hasError && !snapshot.hasData) {
@@ -1211,12 +1279,17 @@ class _HomepageState extends State<Homepage>
 
                       var users = baseUsers.where((doc) {
                         if (currentUid == null) return false;
+                        if (activeLabel != null) {
+                          return userHasLabel(myData, doc.id, activeLabel);
+                        }
                         switch (_selectedFilter) {
                           case ChatFilter.all:
                             return true;
                           case ChatFilter.unread:
                             final chatId = getChatId(currentUid, doc.id);
                             return (_unreadCounts[chatId] ?? 0) > 0;
+                          case ChatFilter.favorites:
+                            return userHasLabel(myData, doc.id, 'Favorites');
                           case ChatFilter.groups:
                             return false;
                         }
@@ -1254,6 +1327,7 @@ class _HomepageState extends State<Homepage>
                       if (users.isEmpty) {
                         final MascotMood mood = switch (_selectedFilter) {
                           ChatFilter.unread => MascotMood.curious,
+                          ChatFilter.favorites => MascotMood.curious,
                           ChatFilter.groups => MascotMood.lively,
                           ChatFilter.all => MascotMood.waving,
                         };
@@ -1262,18 +1336,27 @@ class _HomepageState extends State<Homepage>
                           switchInCurve: Curves.easeOutCubic,
                           switchOutCurve: Curves.easeInCubic,
                           child: RepaintBoundary(
-                            key: ValueKey('empty_${_selectedFilter.name}'),
+                            key: ValueKey(
+                              'empty_${activeLabel ?? _selectedFilter.name}',
+                            ),
                             child: EmptyChatListState(
                               mood: mood,
                               showAvatarRow:
+                                  activeLabel == null &&
                                   _selectedFilter != ChatFilter.unread,
                               showStartChatButton:
+                                  activeLabel == null &&
                                   _selectedFilter == ChatFilter.all,
-                              subtitleText: _selectedFilter == ChatFilter.unread
+                              subtitleText: activeLabel != null
+                                  ? chatLabelEmptyStateMessage(activeLabel)
+                                  : _selectedFilter == ChatFilter.unread
                                   ? 'No unread chats'
+                                  : _selectedFilter == ChatFilter.favorites
+                                  ? _selectedFilter.emptyStateMessage
                                   : null,
                               onCreateGroup:
-                                  _selectedFilter == ChatFilter.groups
+                                  activeLabel == null &&
+                                      _selectedFilter == ChatFilter.groups
                                   ? _openCreateGroup
                                   : null,
                               onStartChat: _openContactList,
@@ -1812,6 +1895,9 @@ class _HomepageState extends State<Homepage>
                         ), // ListView.builder
                       ); // Scrollbar
                     }, // StreamBuilder builder
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),

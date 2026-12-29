@@ -716,6 +716,11 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
                                   bio: _viewingContactProfile!['bio']!,
                                   profilepic:
                                       _viewingContactProfile!['profilepic']!,
+                                  onOpenChat: () {
+                                    setState(() {
+                                      _viewingContactProfile = null;
+                                    });
+                                  },
                                 ),
                               ),
                             ],
