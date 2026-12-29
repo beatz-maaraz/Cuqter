@@ -1203,209 +1203,306 @@ class _ChatScreenState extends State<ChatScreen>
     }
   }
 
+  String _wallpaperLabel(ChatWallpaper wp) {
+    if (wp.type == WallpaperType.theme) return 'Auto';
+    final path = (wp.path ?? '').toLowerCase();
+    if (path.contains('cuqter_dark')) return 'Cuqter Dark';
+    if (path.contains('cuqter_light')) return 'Cuqter Light';
+    if (path.contains('dark.png')) return 'Classic Dark';
+    if (path.contains('light.png')) return 'Classic Light';
+    if (path.contains('1.png')) return 'Minimal';
+    return 'Color';
+  }
+
   void _showWallpaperOptions() {
-    final colorScheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    showModalBottomSheet(
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+    final cardBg = AppColors.surfaceCard(isDark);
+    final elevatedBg = AppColors.elevatedSurface(isDark);
+    final divider = AppColors.dividerColor(isDark);
+    final inverseFg = isDark
+        ? AppColors.darkBackground
+        : AppColors.lightBackground;
+
+    showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
       barrierColor: AppColors.modalScrim(isDark),
       isScrollControlled: true,
-      builder: (BuildContext context) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: AppColors.modalSurface(isDark),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(
-              color: AppColors.modalBorder(isDark),
-              width: 1.25,
+      builder: (BuildContext sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(
+              context.dp(18),
+              context.dp(12),
+              context.dp(18),
+              context.dp(22),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.2),
-                blurRadius: 24,
-                offset: const Offset(0, -6),
+            decoration: BoxDecoration(
+              color: AppColors.modalSurface(isDark),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(context.dp(26)),
               ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 5,
-                  margin: const EdgeInsets.only(bottom: 20),
-                  decoration: BoxDecoration(
-                    color: colorScheme.onSurface.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppColors.modalBorder(isDark),
+                width: 1.2,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: context.dp(38),
+                    height: context.dp(4),
+                    margin: EdgeInsets.only(bottom: context.dp(16)),
+                    decoration: BoxDecoration(
+                      color: divider,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                'Chat Wallpaper',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Personalize your conversation background',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colorScheme.onSurface.withValues(alpha: 0.6),
-                ),
-              ),
-              const SizedBox(height: 24),
-              InkWell(
-                onTap: () async {
-                  Navigator.pop(context);
-                  final ImagePicker picker = ImagePicker();
-                  final XFile? image = await picker.pickImage(
-                    source: ImageSource.gallery,
-                  );
-                  if (image != null) {
-                    setState(() {
-                      _customWallpaperUrl = image.path;
-                    });
-                    _saveWallpaperPreference();
-                  }
-                },
-                borderRadius: BorderRadius.circular(16),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 16,
-                    horizontal: 20,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
+                Row(
+                  children: [
+                    Container(
+                      width: context.dp(38),
+                      height: context.dp(38),
+                      decoration: BoxDecoration(
+                        color: elevatedBg,
+                        borderRadius: BorderRadius.circular(context.dp(12)),
+                        border: Border.all(color: divider),
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.photo_library_rounded,
-                        color: colorScheme.onPrimary,
-                        size: 28,
-                      ),
-                      const SizedBox(width: 16),
-                      Text(
-                        'Pick from Gallery',
-                        style: TextStyle(
-                          color: colorScheme.onPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                      child: Center(
+                        child: huge.HugeIcon(
+                          icon: huge.HugeIcons.strokeRoundedImage02,
+                          color: fg,
+                          size: context.dp(19),
+                          strokeWidth: 1.9,
                         ),
                       ),
-                      const Spacer(),
-                      Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        color: colorScheme.onPrimary.withValues(alpha: 0.7),
-                        size: 16,
+                    ),
+                    SizedBox(width: context.dp(12)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Chat Wallpaper',
+                            style: TextStyle(
+                              fontSize: context.sp(17.5),
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
+                              color: fg,
+                            ),
+                          ),
+                          Text(
+                            'Personalize your chat background',
+                            style: TextStyle(
+                              fontSize: context.sp(12),
+                              color: muted,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
+                    if (_customWallpaperUrl != null || _wallpaperIndex != 0)
+                      TextButton(
+                        onPressed: () {
+                          setState(() {
+                            _wallpaperIndex = 0;
+                            _customWallpaperUrl = null;
+                          });
+                          _saveWallpaperPreference();
+                          Navigator.pop(sheetCtx);
+                        },
+                        style: TextButton.styleFrom(
+                          foregroundColor: muted,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        child: Text(
+                          'Reset',
+                          style: TextStyle(
+                            fontSize: context.sp(12.5),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                SizedBox(height: context.dp(18)),
+                // Pick from gallery action row
+                Material(
+                  color: fg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(context.dp(16)),
                   ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Wallpapers',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 80,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: ChatWallpaper.defaultWallpapers.length,
-                  itemBuilder: (context, index) {
-                    final wp = ChatWallpaper.defaultWallpapers[index];
-                    bool isSelected =
-                        _wallpaperIndex == index && _customWallpaperUrl == null;
-                    return GestureDetector(
-                      onTap: () {
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () async {
+                      Navigator.pop(sheetCtx);
+                      final ImagePicker picker = ImagePicker();
+                      final XFile? image = await picker.pickImage(
+                        source: ImageSource.gallery,
+                      );
+                      if (image != null) {
                         setState(() {
-                          _wallpaperIndex = index;
-                          _customWallpaperUrl = null;
+                          _customWallpaperUrl = image.path;
                         });
                         _saveWallpaperPreference();
-                        Navigator.pop(context);
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 60,
-                        margin: const EdgeInsets.only(right: 12),
-                        decoration: BoxDecoration(
-                          color: wp.type == WallpaperType.color
-                              ? (wp.color ?? const Color(0xFF000000))
-                              : const Color(0xFF000000),
-                          image: wp.type == WallpaperType.theme
-                              ? DecorationImage(
-                                  image: AssetImage(
-                                    Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? 'assets/Wallpaper/dark.png'
-                                        : 'assets/Wallpaper/light.png',
-                                  ),
-                                  fit: BoxFit.cover,
-                                  onError: (exception, stackTrace) {},
-                                )
-                              : (wp.type == WallpaperType.asset &&
-                                        wp.path != null
-                                    ? DecorationImage(
-                                        image: AssetImage(wp.path!),
-                                        fit: BoxFit.cover,
-                                        onError: (exception, stackTrace) {},
-                                      )
-                                    : null),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isSelected
-                                ? colorScheme.primary
-                                : colorScheme.onSurface.withValues(alpha: 0.1),
-                            width: isSelected ? 3 : 1,
-                          ),
-                          boxShadow: isSelected
-                              ? [
-                                  BoxShadow(
-                                    color: colorScheme.primary.withValues(
-                                      alpha: 0.2,
-                                    ),
-                                    blurRadius: 8,
-                                    spreadRadius: 2,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: isSelected
-                            ? Icon(
-                                Icons.check_circle_rounded,
-                                color: colorScheme.primary,
-                                size: 24,
-                              )
-                            : null,
+                      }
+                    },
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        vertical: context.dp(13),
+                        horizontal: context.dp(16),
                       ),
-                    );
-                  },
+                      child: Row(
+                        children: [
+                          huge.HugeIcon(
+                            icon: huge.HugeIcons.strokeRoundedAlbum02,
+                            color: inverseFg,
+                            size: context.dp(20),
+                            strokeWidth: 1.9,
+                          ),
+                          SizedBox(width: context.dp(12)),
+                          Expanded(
+                            child: Text(
+                              'Pick from Gallery',
+                              style: TextStyle(
+                                color: inverseFg,
+                                fontSize: context.sp(14.5),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          huge.HugeIcon(
+                            icon: huge.HugeIcons.strokeRoundedArrowRight01,
+                            color: inverseFg.withValues(alpha: 0.72),
+                            size: context.dp(18),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 32),
-            ],
+                SizedBox(height: context.dp(18)),
+                Text(
+                  'WALLPAPERS',
+                  style: TextStyle(
+                    fontSize: context.sp(11),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    color: muted,
+                  ),
+                ),
+                SizedBox(height: context.dp(10)),
+                SizedBox(
+                  height: context.dp(146),
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: ChatWallpaper.defaultWallpapers.length,
+                    separatorBuilder: (_, _) => SizedBox(width: context.dp(10)),
+                    itemBuilder: (context, index) {
+                      final wp = ChatWallpaper.defaultWallpapers[index];
+                      final isSelected =
+                          _wallpaperIndex == index &&
+                          _customWallpaperUrl == null;
+                      final assetPath = wp.type == WallpaperType.theme
+                          ? (isDark
+                                ? 'assets/Wallpaper/cuqter_dark.jpg'
+                                : 'assets/Wallpaper/cuqter_light.jpg')
+                          : wp.path;
+
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() {
+                            _wallpaperIndex = index;
+                            _customWallpaperUrl = null;
+                          });
+                          _saveWallpaperPreference();
+                          Navigator.pop(sheetCtx);
+                        },
+                        child: SizedBox(
+                          width: context.dp(82),
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  curve: Curves.easeOutCubic,
+                                  decoration: BoxDecoration(
+                                    color: wp.type == WallpaperType.color
+                                        ? (wp.color ?? cardBg)
+                                        : cardBg,
+                                    borderRadius: BorderRadius.circular(
+                                      context.dp(16),
+                                    ),
+                                    border: Border.all(
+                                      color: isSelected ? fg : divider,
+                                      width: isSelected ? 2.4 : 1.0,
+                                    ),
+                                    image: assetPath != null
+                                        ? DecorationImage(
+                                            image: AssetImage(assetPath),
+                                            fit: BoxFit.cover,
+                                            onError: (_, _) {},
+                                          )
+                                        : null,
+                                  ),
+                                  child: isSelected
+                                      ? Align(
+                                          alignment: Alignment.topRight,
+                                          child: Container(
+                                            margin: EdgeInsets.all(
+                                              context.dp(6),
+                                            ),
+                                            width: context.dp(22),
+                                            height: context.dp(22),
+                                            decoration: BoxDecoration(
+                                              color: fg,
+                                              shape: BoxShape.circle,
+                                            ),
+                                            child: Center(
+                                              child: huge.HugeIcon(
+                                                icon: huge
+                                                    .HugeIcons
+                                                    .strokeRoundedTick02,
+                                                color: inverseFg,
+                                                size: context.dp(13),
+                                                strokeWidth: 2.5,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                              ),
+                              SizedBox(height: context.dp(6)),
+                              Text(
+                                _wallpaperLabel(wp),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: context.sp(11),
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: isSelected ? fg : muted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -2579,8 +2676,8 @@ class _ChatScreenState extends State<ChatScreen>
                               if (wp.type == WallpaperType.theme) {
                                 return Image.asset(
                                   isDark
-                                      ? 'assets/Wallpaper/dark.png'
-                                      : 'assets/Wallpaper/light.png',
+                                      ? 'assets/Wallpaper/cuqter_dark.jpg'
+                                      : 'assets/Wallpaper/cuqter_light.jpg',
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) =>
                                       ColoredBox(color: AppColors.primaryBg(isDark)),

@@ -19,6 +19,14 @@ class ChatWallpaper {
     ChatWallpaper(
       type: WallpaperType.theme,
     ), // Automatically adapts to light/dark mode
+    ChatWallpaper(
+      type: WallpaperType.asset,
+      path: 'assets/Wallpaper/cuqter_dark.jpg',
+    ),
+    ChatWallpaper(
+      type: WallpaperType.asset,
+      path: 'assets/Wallpaper/cuqter_light.jpg',
+    ),
     ChatWallpaper(type: WallpaperType.asset, path: 'assets/Wallpaper/1.png'),
     ChatWallpaper(type: WallpaperType.asset, path: 'assets/Wallpaper/dark.png'),
     ChatWallpaper(type: WallpaperType.asset, path: 'assets/Wallpaper/light.png'),

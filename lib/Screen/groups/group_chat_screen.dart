@@ -365,6 +365,29 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     }
   }
 
+  Future<void> _pickCameraPhoto() async {
+    try {
+      final picked = await _imagePicker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      await _uploadAndSendMedia(
+        bytes: bytes,
+        fileName: picked.name.isNotEmpty
+            ? picked.name
+            : 'cam_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        resourceType: 'image',
+        messageType: 'image',
+        previewText: 'Photo',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Failed to capture photo.', isError: true);
+    }
+  }
+
   Future<void> _pickVideo() async {
     Navigator.of(context).pop();
     try {
@@ -855,11 +878,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     );
   }
 
-  Widget _buildReactionRow(
-    GroupMessageModel msg,
-    bool isMe,
-    bool isDark,
-  ) {
+  Widget _buildReactionRow(GroupMessageModel msg, bool isMe, bool isDark) {
     if (msg.reactions.isEmpty) return const SizedBox.shrink();
     final counts = <String, int>{};
     for (final emoji in msg.reactions.values) {
@@ -927,7 +946,11 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     final url = msg.mediaUrl ?? '';
     if (msg.isImage) {
       return Padding(
-        padding: EdgeInsets.only(bottom: msg.text.isNotEmpty && msg.text != 'Photo' ? context.dp(6) : 0),
+        padding: EdgeInsets.only(
+          bottom: msg.text.isNotEmpty && msg.text != 'Photo'
+              ? context.dp(6)
+              : 0,
+        ),
         child: GestureDetector(
           onTap: () => _openFullScreenImage(url),
           child: ClipRRect(
@@ -1064,7 +1087,11 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                 ),
               ),
               SizedBox(width: context.dp(6)),
-              Icon(Icons.open_in_new_rounded, size: context.dp(15), color: mutedColor),
+              Icon(
+                Icons.open_in_new_rounded,
+                size: context.dp(15),
+                color: mutedColor,
+              ),
             ],
           ),
         ),
@@ -1116,9 +1143,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     final bubbleBorder = isMe
         ? (isDark ? AppColors.darkDivider : Colors.transparent)
         : AppColors.dividerColor(isDark);
-    final textColor = isMe
-        ? Colors.white
-        : AppColors.textMain(isDark);
+    final textColor = isMe ? Colors.white : AppColors.textMain(isDark);
     final mutedColor = isMe
         ? Colors.white.withValues(alpha: 0.68)
         : AppColors.textMuted(isDark);
@@ -1472,7 +1497,10 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                         _replyPreviewText(_replyingTo!),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: muted, fontSize: context.sp(12)),
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: context.sp(12),
+                        ),
                       ),
                     ],
                   ),
@@ -1489,22 +1517,43 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
           bottom: !_showEmojiPicker,
           child: Container(
             padding: EdgeInsets.fromLTRB(
-              context.dp(8),
-              context.dp(7),
-              context.dp(8),
-              context.dp(7),
+              context.dp(10),
+              context.dp(6),
+              context.dp(10),
+              context.dp(10),
             ),
-            decoration: BoxDecoration(
-              color: cardBg,
-              border: Border(top: BorderSide(color: divider)),
-            ),
+            color: Colors.transparent,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                // Circular + attachment button (matches ChatScreen)
+                Material(
+                  color: AppColors.surfaceCard(isDark).withValues(alpha: 0.96),
+                  shape: CircleBorder(side: BorderSide(color: divider)),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: _isUploading ? null : _showAttachmentSheet,
+                    child: SizedBox(
+                      width: context.dp(44),
+                      height: context.dp(44),
+                      child: Center(
+                        child: huge.HugeIcon(
+                          icon: huge.HugeIcons.strokeRoundedAdd01,
+                          color: fg,
+                          size: context.dp(21),
+                          strokeWidth: 2.0,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: context.dp(8)),
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: AppColors.elevatedSurface(isDark),
+                      color: AppColors.surfaceCard(
+                        isDark,
+                      ).withValues(alpha: 0.96),
                       borderRadius: BorderRadius.circular(context.dp(24)),
                       border: Border.all(color: divider),
                     ),
@@ -1522,7 +1571,9 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                           ),
                           onPressed: () {
                             FocusScope.of(context).unfocus();
-                            setState(() => _showEmojiPicker = !_showEmojiPicker);
+                            setState(
+                              () => _showEmojiPicker = !_showEmojiPicker,
+                            );
                           },
                         ),
                         Expanded(
@@ -1531,9 +1582,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                               final isEnter =
                                   event is KeyDownEvent &&
                                   event.logicalKey == LogicalKeyboardKey.enter;
-                              final isShift = HardwareKeyboard
-                                  .instance
-                                  .isShiftPressed;
+                              final isShift =
+                                  HardwareKeyboard.instance.isShiftPressed;
                               if (kIsWeb && isEnter && !isShift) {
                                 _sendMessage();
                                 return KeyEventResult.handled;
@@ -1563,27 +1613,31 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                               ),
                               decoration: InputDecoration(
                                 border: InputBorder.none,
-                                hintText: 'Message group...',
+                                hintText: 'Message...',
                                 hintStyle: TextStyle(
                                   color: muted,
                                   fontSize: context.sp(14.5),
                                 ),
-                                contentPadding: EdgeInsets.symmetric(
-                                  vertical: context.dp(11),
+                                contentPadding: EdgeInsets.fromLTRB(
+                                  0,
+                                  context.dp(11),
+                                  context.dp(10),
+                                  context.dp(11),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                        IconButton(
-                          tooltip: 'Attach',
-                          icon: huge.HugeIcon(
-                            icon: huge.HugeIcons.strokeRoundedAttachment01,
-                            color: muted,
-                            size: context.dp(20),
+                        if (!_hasText)
+                          IconButton(
+                            tooltip: 'Camera',
+                            icon: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedCamera01,
+                              color: muted,
+                              size: context.dp(20),
+                            ),
+                            onPressed: _isUploading ? null : _pickCameraPhoto,
                           ),
-                          onPressed: _isUploading ? null : _showAttachmentSheet,
-                        ),
                       ],
                     ),
                   ),
@@ -1593,7 +1647,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                   onTap: _sendMessage,
                   backgroundColor: _hasText
                       ? fg
-                      : AppColors.elevatedSurface(isDark),
+                      : AppColors.surfaceCard(isDark).withValues(alpha: 0.96),
                   pressedColor: fg.withValues(alpha: 0.78),
                   iconColor: _hasText
                       ? (isDark
@@ -1608,26 +1662,37 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
           ),
         ),
         if (_showEmojiPicker)
-          SizedBox(
-            height: context.dp(260),
-            child: EmojiPicker(
-              textEditingController: _messageController,
-              onEmojiSelected: (_, _) => _onComposerTextChanged(),
-              config: Config(
-                height: context.dp(260),
-                emojiViewConfig: EmojiViewConfig(
-                  backgroundColor: AppColors.primaryBg(isDark),
-                  columns: 8,
-                  emojiSizeMax: 26,
+          ClipRRect(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(context.dp(20)),
+            ),
+            child: Container(
+              height: context.dp(270),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceCard(isDark),
+                border: Border(
+                  top: BorderSide(color: AppColors.dividerColor(isDark)),
                 ),
-                categoryViewConfig: CategoryViewConfig(
-                  backgroundColor: cardBg,
-                  iconColor: muted,
-                  iconColorSelected: fg,
-                  indicatorColor: fg,
-                ),
-                bottomActionBarConfig: const BottomActionBarConfig(
-                  enabled: false,
+              ),
+              child: EmojiPicker(
+                textEditingController: _messageController,
+                onEmojiSelected: (_, _) => _onComposerTextChanged(),
+                config: Config(
+                  height: context.dp(260),
+                  emojiViewConfig: EmojiViewConfig(
+                    backgroundColor: AppColors.primaryBg(isDark),
+                    columns: 8,
+                    emojiSizeMax: 26,
+                  ),
+                  categoryViewConfig: CategoryViewConfig(
+                    backgroundColor: cardBg,
+                    iconColor: muted,
+                    iconColorSelected: fg,
+                    indicatorColor: fg,
+                  ),
+                  bottomActionBarConfig: const BottomActionBarConfig(
+                    enabled: false,
+                  ),
                 ),
               ),
             ),
@@ -1715,7 +1780,10 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                       onPressed: () => _openGroupInfo(group),
                       child: Text(
                         'View Group Info',
-                        style: TextStyle(color: fg, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          color: fg,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -1833,32 +1901,106 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                 if (_isSearching)
                   IconButton(
                     tooltip: 'Clear search',
-                    icon: Icon(Icons.close_rounded, color: fg),
+                    icon: huge.HugeIcon(
+                      icon: huge.HugeIcons.strokeRoundedCancel01,
+                      color: fg,
+                      size: context.dp(20),
+                    ),
                     onPressed: () {
                       _searchController.clear();
                       setState(() => _searchQuery = '');
                     },
                   )
-                else ...[
-                  IconButton(
-                    tooltip: 'Search messages',
-                    icon: huge.HugeIcon(
-                      icon: huge.HugeIcons.strokeRoundedSearch01,
+                else
+                  PopupMenuButton<String>(
+                    tooltip: 'More options',
+                    icon: Icon(
+                      Icons.more_vert_rounded,
                       color: fg,
-                      size: context.dp(20),
+                      size: context.dp(22),
                     ),
-                    onPressed: () => setState(() => _isSearching = true),
-                  ),
-                  IconButton(
-                    tooltip: 'Group Info',
-                    icon: huge.HugeIcon(
-                      icon: huge.HugeIcons.strokeRoundedInformationCircle,
-                      color: fg,
-                      size: context.dp(21),
+                    color: AppColors.modalSurface(isDark),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: AppColors.modalBorder(isDark)),
                     ),
-                    onPressed: () => _openGroupInfo(group),
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'info':
+                          _openGroupInfo(group);
+                          break;
+                        case 'search':
+                          setState(() => _isSearching = true);
+                          break;
+                        case 'attach':
+                          if (!_isUploading) _showAttachmentSheet();
+                          break;
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem<String>(
+                        value: 'info',
+                        child: Row(
+                          children: [
+                            huge.HugeIcon(
+                              icon:
+                                  huge.HugeIcons.strokeRoundedInformationCircle,
+                              color: fg,
+                              size: context.dp(18),
+                            ),
+                            SizedBox(width: context.dp(10)),
+                            Text(
+                              'Group Info',
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'search',
+                        child: Row(
+                          children: [
+                            huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedSearch01,
+                              color: fg,
+                              size: context.dp(18),
+                            ),
+                            SizedBox(width: context.dp(10)),
+                            Text(
+                              'Search messages',
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'attach',
+                        child: Row(
+                          children: [
+                            huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedAdd01,
+                              color: fg,
+                              size: context.dp(18),
+                            ),
+                            SizedBox(width: context.dp(10)),
+                            Text(
+                              'Share media & files',
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
               ],
             ),
             body: groupDeleted
@@ -1888,13 +2030,15 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                 : Stack(
                     children: [
                       Positioned.fill(
-                        child: Image.asset(
-                          isDark
-                              ? 'assets/Wallpaper/dark.png'
-                              : 'assets/Wallpaper/light.png',
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) =>
-                              ColoredBox(color: AppColors.primaryBg(isDark)),
+                        child: RepaintBoundary(
+                          child: Image.asset(
+                            isDark
+                                ? 'assets/Wallpaper/cuqter_dark.jpg'
+                                : 'assets/Wallpaper/cuqter_light.jpg',
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                ColoredBox(color: AppColors.primaryBg(isDark)),
+                          ),
                         ),
                       ),
                       Column(
