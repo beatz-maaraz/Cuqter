@@ -82,13 +82,78 @@ class _StatusPageState extends State<StatusPage>
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Add status',
-            icon: huge.HugeIcon(
-              icon: huge.HugeIcons.strokeRoundedAddCircleHalfDot,
+          PopupMenuButton<String>(
+            tooltip: 'More options',
+            icon: Icon(
+              Icons.more_vert_rounded,
               color: AppColors.textMain(isDark),
               size: context.dp(22),
             ),
+            color: AppColors.modalSurface(isDark),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: AppColors.modalBorder(isDark)),
+            ),
+            onSelected: (value) {
+              if (value == 'add_status') {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const CreateStatusScreen(),
+                  ),
+                );
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem<String>(
+                value: 'add_status',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.add_circle_outline_rounded,
+                      size: context.dp(18),
+                      color: AppColors.textMain(isDark),
+                    ),
+                    SizedBox(width: context.dp(10)),
+                    Text(
+                      'New status',
+                      style: TextStyle(color: AppColors.textMain(isDark)),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'privacy',
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      size: context.dp(18),
+                      color: AppColors.textMain(isDark),
+                    ),
+                    SizedBox(width: context.dp(10)),
+                    Text(
+                      'Status privacy',
+                      style: TextStyle(color: AppColors.textMain(isDark)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingActionButton.small(
+            heroTag: 'status_text_fab',
+            tooltip: 'Text status',
+            backgroundColor: AppColors.surfaceCard(isDark),
+            foregroundColor: AppColors.textMain(isDark),
+            elevation: 3,
             onPressed: () {
               Navigator.push(
                 context,
@@ -97,6 +162,28 @@ class _StatusPageState extends State<StatusPage>
                 ),
               );
             },
+            child: Icon(Icons.edit_rounded, size: context.dp(20)),
+          ),
+          SizedBox(height: context.dp(12)),
+          FloatingActionButton(
+            heroTag: 'status_camera_fab',
+            tooltip: 'Camera status',
+            backgroundColor: colorScheme.primary,
+            foregroundColor: colorScheme.onPrimary,
+            elevation: 4,
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const CreateStatusScreen(),
+                ),
+              );
+            },
+            child: huge.HugeIcon(
+              icon: huge.HugeIcons.strokeRoundedCamera01,
+              color: colorScheme.onPrimary,
+              size: context.dp(24),
+            ),
           ),
         ],
       ),
@@ -390,22 +477,6 @@ class _StatusPageState extends State<StatusPage>
               fontSize: context.sp(12.5),
               color: AppColors.textMuted(isDark),
             ),
-          ),
-          trailing: IconButton(
-            tooltip: 'Create new status',
-            icon: huge.HugeIcon(
-              icon: huge.HugeIcons.strokeRoundedCamera01,
-              color: colorScheme.primary,
-              size: context.dp(20),
-            ),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CreateStatusScreen(),
-                ),
-              );
-            },
           ),
         ),
       ),
