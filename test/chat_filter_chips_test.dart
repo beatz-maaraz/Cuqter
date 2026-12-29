@@ -28,7 +28,7 @@ Widget _wrapWithApp({
 void main() {
   group('ChatFilterChips Widget Tests', () {
     testWidgets(
-      'renders All, Unread, Groups, and Calls chips with All selected by default',
+      'renders All, Unread, Favorites, Groups, and Calls chips with All selected by default',
       (WidgetTester tester) async {
         var selected = ChatFilter.all;
 
@@ -47,6 +47,7 @@ void main() {
 
         expect(find.text('All'), findsOneWidget);
         expect(find.text('Unread'), findsOneWidget);
+        expect(find.text('Favorites'), findsOneWidget);
         expect(find.text('Groups'), findsOneWidget);
         expect(find.text('Calls'), findsOneWidget);
 
@@ -74,7 +75,11 @@ void main() {
         final unreadDecoration = unreadContainer.decoration as BoxDecoration;
         expect(unreadDecoration.color, equals(AppColors.accentHighlight));
 
-        // Tap Groups and Calls.
+        // Tap Favorites, Groups, and Calls.
+        await tester.tap(find.text('Favorites'));
+        await tester.pumpAndSettle();
+        expect(selected, equals(ChatFilter.favorites));
+
         await tester.tap(find.text('Groups'));
         await tester.pumpAndSettle();
         expect(selected, equals(ChatFilter.groups));
@@ -82,6 +87,58 @@ void main() {
         await tester.tap(find.text('Calls'));
         await tester.pumpAndSettle();
         expect(selected, equals(ChatFilter.calls));
+      },
+    );
+
+    testWidgets(
+      'supports selecting and toggling off dynamic label chips',
+      (WidgetTester tester) async {
+        var selectedFilter = ChatFilter.all;
+        String? selectedLabel;
+
+        await tester.pumpWidget(
+          _wrapWithApp(
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                return ChatFilterChips(
+                  selectedFilter: selectedFilter,
+                  labels: const ['Friends', 'Work'],
+                  selectedLabel: selectedLabel,
+                  onSelected: (filter) => setState(() {
+                    selectedFilter = filter;
+                    selectedLabel = null;
+                  }),
+                  onLabelSelected: (label) => setState(() {
+                    selectedLabel = label;
+                    if (label == null) selectedFilter = ChatFilter.all;
+                  }),
+                );
+              },
+            ),
+          ),
+        );
+
+        await tester.ensureVisible(find.text('Work'));
+        await tester.tap(find.text('Work'));
+        await tester.pumpAndSettle();
+        expect(selectedLabel, equals('Work'));
+
+        final workContainer = tester.widget<AnimatedContainer>(
+          find.ancestor(
+            of: find.text('Work'),
+            matching: find.byType(AnimatedContainer),
+          ),
+        );
+        expect(
+          (workContainer.decoration as BoxDecoration).color,
+          equals(AppColors.accentHighlight),
+        );
+
+        // Tapping active label clears it back to All.
+        await tester.tap(find.text('Work'));
+        await tester.pumpAndSettle();
+        expect(selectedLabel, isNull);
+        expect(selectedFilter, equals(ChatFilter.all));
       },
     );
 

@@ -1983,6 +1983,7 @@ class _ChatScreenState extends State<ChatScreen>
                                     data?['profilepic']?.toString() ??
                                     widget.receiverProfilePic ??
                                     '',
+                                onOpenChat: () => Navigator.pop(context),
                               ),
                             ),
                           ),
@@ -2000,6 +2001,7 @@ class _ChatScreenState extends State<ChatScreen>
                                   data?['profilepic']?.toString() ??
                                   widget.receiverProfilePic ??
                                   '',
+                              onOpenChat: () => Navigator.pop(context),
                             ),
                           ),
                         );
@@ -3621,15 +3623,6 @@ class _ChatScreenState extends State<ChatScreen>
                                     ),
                                   ),
                                 ),
-                            child: Builder(
-                              key: ValueKey(
-                                snapshot.connectionState ==
-                                        ConnectionState.waiting
-                                    ? 'loading'
-                                    : (!snapshot.hasData ||
-                                              snapshot.data!.docs.isEmpty
-                                          ? 'empty'
-                                          : 'messages'),
                               ),
                             );
                           },

@@ -24,8 +24,11 @@ import 'package:cuqter/Screen/profile/contact_screen.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:cuqter/Screen/chat/share_intent_screen.dart';
+import 'package:cuqter/utils/chat_labels.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/chat_filter_chips.dart';
+import 'package:cuqter/widgets/empty_chat_list_state.dart';
+import 'package:cuqter/widgets/manage_user_labels_sheet.dart';
 
 class Homepage extends StatefulWidget {
   final bool isDesktop;
@@ -74,6 +77,7 @@ class _HomepageState extends State<Homepage>
   final MessageService _messageService = MessageService();
   String searchQuery = "";
   ChatFilter _selectedFilter = ChatFilter.all;
+  String? _selectedLabel;
   Stream<DocumentSnapshot>? _currentUserStream;
   Stream<QuerySnapshot>? _usersStream;
   Stream<QuerySnapshot>? _callHistoryStream;
@@ -543,6 +547,39 @@ class _HomepageState extends State<Homepage>
         PopupMenuItem(
           height: 38,
           onTap: () {
+            final currentUid = _auth.currentUser?.uid;
+            if (currentUid == null) return;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              showManageUserLabelsSheet(
+                context: context,
+                currentUserId: currentUid,
+                peerId: otherUserId,
+                peerName: userName,
+              );
+            });
+          },
+          child: Row(
+            children: [
+              Icon(
+                Icons.label_outline_rounded,
+                size: 18,
+                color: colorScheme.onSurface,
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Labels',
+                style: TextStyle(
+                  color: colorScheme.onSurface,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          height: 38,
+          onTap: () {
             setState(() {
               _isSelectionMode = true;
               _selectedUserIds.add(otherUserId);
@@ -864,45 +901,17 @@ class _HomepageState extends State<Homepage>
 
             SizedBox(height: context.dp(8)),
 
-            ChatFilterChips(
-              selectedFilter: _selectedFilter,
-              padding: EdgeInsets.symmetric(horizontal: context.dp(24)),
-              onSelected: (filter) {
-                if (_selectedFilter != filter) {
-                  setState(() {
-                    _selectedFilter = filter;
-                  });
-                }
-              },
-            ),
-
-            SizedBox(height: context.dp(8)),
-
-            if (!widget.isDesktop && !statusInNavigation) ...[
-              // Status List
-              _buildStatusList(context),
-
-              Divider(
-                height: context.dp(8),
-                thickness: 1,
-                indent: context.dp(16),
-                endIndent: context.dp(16),
-                color: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
-              ),
-            ],
-
-            // Chat List
+            // Filter chips, status list, and chat list share one user doc stream
             Expanded(
               child: StreamBuilder<DocumentSnapshot>(
                 stream: _currentUserStream ?? const Stream.empty(),
                 builder: (context, userSnapshot) {
                   List<dynamic> myContacts = [];
                   List<dynamic> pinnedChats = [];
+                  Map<String, dynamic>? myData;
                   if (userSnapshot.hasData &&
                       userSnapshot.data?.exists == true) {
-                    var myData =
+                    myData =
                         userSnapshot.data!.data() as Map<String, dynamic>?;
                     if (myData != null) {
                       myContacts = myData['contacts'] as List<dynamic>? ?? [];
@@ -911,9 +920,68 @@ class _HomepageState extends State<Homepage>
                     }
                   }
 
-                  return StreamBuilder<QuerySnapshot>(
-                    stream: _usersStream,
-                    builder: (context, snapshot) {
+                  final dynamicLabels = collectFilterableCustomLabels(myData);
+                  final activeLabel =
+                      (_selectedLabel != null &&
+                          dynamicLabels.any(
+                            (l) =>
+                                l.toLowerCase() ==
+                                _selectedLabel!.toLowerCase(),
+                          ))
+                      ? _selectedLabel
+                      : null;
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ChatFilterChips(
+                        selectedFilter: _selectedFilter,
+                        labels: dynamicLabels,
+                        selectedLabel: activeLabel,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.dp(24),
+                        ),
+                        onSelected: (filter) {
+                          if (_selectedFilter != filter ||
+                              _selectedLabel != null) {
+                            setState(() {
+                              _selectedFilter = filter;
+                              _selectedLabel = null;
+                            });
+                          }
+                        },
+                        onLabelSelected: (label) {
+                          setState(() {
+                            _selectedLabel = label;
+                            if (label == null) {
+                              _selectedFilter = ChatFilter.all;
+                            }
+                          });
+                        },
+                      ),
+
+                      SizedBox(height: context.dp(8)),
+
+                      if (!widget.isDesktop && !statusInNavigation) ...[
+                        // Status List
+                        _buildStatusList(context),
+
+                        Divider(
+                          height: context.dp(8),
+                          thickness: 1,
+                          indent: context.dp(16),
+                          endIndent: context.dp(16),
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest
+                              .withValues(alpha: 0.35),
+                        ),
+                      ],
+
+                      Expanded(
+                        child: StreamBuilder<QuerySnapshot>(
+                          stream: _usersStream,
+                          builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
                         return const Center(child: CircularProgressIndicator());
                       }
@@ -921,7 +989,8 @@ class _HomepageState extends State<Homepage>
                       final allUserDocs = snapshot.data?.docs ?? [];
                       final currentUid = _auth.currentUser?.uid;
 
-                      if (_selectedFilter == ChatFilter.calls) {
+                      if (activeLabel == null &&
+                          _selectedFilter == ChatFilter.calls) {
                         return _buildFilteredCallList(
                           allUserDocs,
                           colorScheme,
@@ -970,12 +1039,17 @@ class _HomepageState extends State<Homepage>
 
                       var users = baseUsers.where((doc) {
                         if (currentUid == null) return false;
+                        if (activeLabel != null) {
+                          return userHasLabel(myData, doc.id, activeLabel);
+                        }
                         switch (_selectedFilter) {
                           case ChatFilter.all:
                             return true;
                           case ChatFilter.unread:
                             final chatId = getChatId(currentUid, doc.id);
                             return (_unreadCounts[chatId] ?? 0) > 0;
+                          case ChatFilter.favorites:
+                            return userHasLabel(myData, doc.id, 'Favorites');
                           case ChatFilter.groups:
                             final data = doc.data() as Map<String, dynamic>?;
                             return data?['isGroup'] == true ||
@@ -1017,7 +1091,9 @@ class _HomepageState extends State<Homepage>
                       if (users.isEmpty) {
                         return EmptyChatListState(
                           onStartChat: _openContactList,
-                          message: _selectedFilter.emptyStateMessage,
+                          message: activeLabel != null
+                              ? chatLabelEmptyStateMessage(activeLabel)
+                              : _selectedFilter.emptyStateMessage,
                         );
                       }
 
@@ -1518,6 +1594,134 @@ class _HomepageState extends State<Homepage>
                                               ),
                                             ],
                                           ),
+                                          Builder(
+                                            builder: (context) {
+                                              final userLabels =
+                                                  parseUserLabels(
+                                                    myData,
+                                                    userId,
+                                                  );
+                                              if (userLabels.isEmpty) {
+                                                return const SizedBox.shrink();
+                                              }
+                                              final visibleLabels = userLabels
+                                                  .take(2)
+                                                  .toList();
+                                              final extraCount =
+                                                  userLabels.length -
+                                                  visibleLabels.length;
+                                              return Padding(
+                                                padding: EdgeInsets.only(
+                                                  top: context.dp(4),
+                                                ),
+                                                child: Row(
+                                                  children: [
+                                                    for (
+                                                      var i = 0;
+                                                      i < visibleLabels.length;
+                                                      i++
+                                                    ) ...[
+                                                      if (i > 0)
+                                                        SizedBox(
+                                                          width: context.dp(4),
+                                                        ),
+                                                      Flexible(
+                                                        child: Container(
+                                                          padding:
+                                                              EdgeInsets.symmetric(
+                                                                horizontal:
+                                                                    context.dp(
+                                                                      6,
+                                                                    ),
+                                                                vertical:
+                                                                    context.dp(
+                                                                      1.5,
+                                                                    ),
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color: isDark
+                                                                ? AppColors
+                                                                      .interactiveContainer
+                                                                : const Color(
+                                                                    0xFFECECEE,
+                                                                  ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  context.dp(8),
+                                                                ),
+                                                          ),
+                                                          child: Row(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              Icon(
+                                                                iconForChatLabel(
+                                                                  visibleLabels[i],
+                                                                  selected: true,
+                                                                ),
+                                                                size: context
+                                                                    .dp(10),
+                                                                color:
+                                                                    AppColors.textMuted(
+                                                                      isDark,
+                                                                    ),
+                                                              ),
+                                                              SizedBox(
+                                                                width: context
+                                                                    .dp(3),
+                                                              ),
+                                                              Flexible(
+                                                                child: Text(
+                                                                  visibleLabels[i],
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
+                                                                  style: TextStyle(
+                                                                    fontSize:
+                                                                        context.sp(
+                                                                          10,
+                                                                        ),
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                    color: AppColors.textMuted(
+                                                                      isDark,
+                                                                    ),
+                                                                    height: 1.1,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                    if (extraCount > 0) ...[
+                                                      SizedBox(
+                                                        width: context.dp(4),
+                                                      ),
+                                                      Text(
+                                                        '+$extraCount',
+                                                        style: TextStyle(
+                                                          fontSize: context.sp(
+                                                            10,
+                                                          ),
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color:
+                                                              AppColors.textMuted(
+                                                                isDark,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              );
+                                            },
+                                          ),
                                         ],
                                       ),
                                     ),
@@ -1530,6 +1734,9 @@ class _HomepageState extends State<Homepage>
                         ), // ListView.builder
                       ); // Scrollbar
                     }, // StreamBuilder builder
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),

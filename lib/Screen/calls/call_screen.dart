@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/services/active_call_manager.dart';
 import 'package:cuqter/utils/colors.dart';
-import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -349,22 +348,6 @@ class _CallScreenState extends State<CallScreen> {
                                         ),
                                       ],
                                     ),
-                            ),
-                            IconButton(
-                              tooltip: 'Add participant',
-                              visualDensity: VisualDensity.compact,
-                              icon: huge.HugeIcon(
-                                icon: huge.HugeIcons.strokeRoundedUserAdd01,
-                                color: AppColors.darkTextSecondary,
-                                size: context.dp(17),
-                              ),
-                              onPressed: () {
-                                showCustomSnackBar(
-                                  context,
-                                  'Add participant feature coming soon!',
-                                  type: SnackBarType.info,
-                                );
-                              },
                             ),
                           ],
                         ),
