@@ -155,9 +155,62 @@ List<String> collectFilterableCustomLabels(Map<String, dynamic>? userData) {
   ).where((l) => l.toLowerCase() != 'favorites').toList();
 }
 
+/// Curated set of selectable icons for chat labels (key -> IconData).
+const List<({String key, IconData icon, String label})> kChatLabelIconOptions =
+    [
+      (key: 'label', icon: Icons.label_rounded, label: 'Label'),
+      (key: 'favorite', icon: Icons.favorite_rounded, label: 'Favorites'),
+      (key: 'people', icon: Icons.people_rounded, label: 'Friends'),
+      (key: 'home', icon: Icons.home_rounded, label: 'Family'),
+      (key: 'work', icon: Icons.work_rounded, label: 'Work'),
+      (key: 'group', icon: Icons.group_rounded, label: 'Group'),
+      (key: 'school', icon: Icons.school_rounded, label: 'College'),
+      (key: 'star', icon: Icons.star_rounded, label: 'VIP'),
+      (key: 'bolt', icon: Icons.bolt_rounded, label: 'Urgent'),
+      (key: 'folder', icon: Icons.folder_rounded, label: 'Folder'),
+      (key: 'bookmark', icon: Icons.bookmark_rounded, label: 'Saved'),
+      (key: 'music', icon: Icons.music_note_rounded, label: 'Music'),
+      (key: 'gaming', icon: Icons.sports_esports_rounded, label: 'Gaming'),
+      (key: 'shop', icon: Icons.shopping_bag_rounded, label: 'Shop'),
+      (key: 'travel', icon: Icons.flight_rounded, label: 'Travel'),
+    ];
+
+/// Parses the `label_icons` map (`lowercaseLabel -> iconKey`) from a user doc.
+Map<String, String> parseLabelIcons(Map<String, dynamic>? userData) {
+  final raw = userData?['label_icons'];
+  if (raw is! Map) return <String, String>{};
+  final result = <String, String>{};
+  raw.forEach((key, value) {
+    final k = normalizeChatLabel(key.toString()).toLowerCase();
+    final v = value?.toString().trim() ?? '';
+    if (k.isNotEmpty && v.isNotEmpty) {
+      result[k] = v;
+    }
+  });
+  return result;
+}
+
+/// Resolves an [IconData] for a saved [iconKey], falling back to a tag icon.
+IconData iconDataForLabelKey(String? iconKey) {
+  if (iconKey == null || iconKey.isEmpty) return Icons.label_rounded;
+  for (final option in kChatLabelIconOptions) {
+    if (option.key == iconKey) return option.icon;
+  }
+  return Icons.label_rounded;
+}
+
 /// Returns the best matching icon for a chat/profile label.
-IconData iconForChatLabel(String label, {bool selected = false}) {
-  switch (label.toLowerCase()) {
+IconData iconForChatLabel(
+  String label, {
+  bool selected = false,
+  Map<String, String>? customIcons,
+}) {
+  final lower = label.toLowerCase();
+  final customKey = customIcons?[lower];
+  if (customKey != null && customKey.isNotEmpty) {
+    return iconDataForLabelKey(customKey);
+  }
+  switch (lower) {
     case 'favorites':
       return selected ? Icons.favorite_rounded : Icons.favorite_border_rounded;
     case 'friends':
@@ -166,6 +219,9 @@ IconData iconForChatLabel(String label, {bool selected = false}) {
       return selected ? Icons.home_rounded : Icons.home_outlined;
     case 'work':
       return selected ? Icons.work_rounded : Icons.work_outline_rounded;
+    case 'groups':
+    case 'group':
+      return selected ? Icons.group_rounded : Icons.group_outlined;
     default:
       return selected ? Icons.label_rounded : Icons.label_outline_rounded;
   }
@@ -226,6 +282,7 @@ class ChatLabelRepository {
     required String currentUserId,
     required String rawLabel,
     String? assignToPeerId,
+    String? iconKey,
   }) async {
     final normalized = normalizeChatLabel(rawLabel);
     if (normalized.isEmpty) {
@@ -256,6 +313,9 @@ class ChatLabelRepository {
     }
     if (match == null) {
       updates['custom_labels'] = FieldValue.arrayUnion([resolvedLabel]);
+    }
+    if (iconKey != null && iconKey.trim().isNotEmpty) {
+      updates['label_icons.${resolvedLabel.toLowerCase()}'] = iconKey.trim();
     }
 
     if (assignToPeerId != null && assignToPeerId.isNotEmpty) {

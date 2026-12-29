@@ -649,7 +649,6 @@ class _HomepageState extends State<Homepage>
     required List<dynamic> myContacts,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fg = AppColors.textMain(isDark);
     final muted = AppColors.textMuted(isDark);
     final divider = AppColors.dividerColor(isDark);
 
@@ -728,90 +727,11 @@ class _HomepageState extends State<Homepage>
                 separatorBuilder: (_, _) =>
                     Divider(height: 1, indent: context.dp(72), color: divider),
                 itemBuilder: (context, index) {
-                  final group = groups[index];
-                  final lastMsg = group.lastMessage;
-                  final subtitleText = lastMsg != null
-                      ? (lastMsg.senderId == currentUid
-                            ? 'You: ${lastMsg.text}'
-                            : (lastMsg.senderName.isNotEmpty &&
-                                      !lastMsg.text.startsWith(
-                                        lastMsg.senderName,
-                                      )
-                                  ? '${lastMsg.senderName}: ${lastMsg.text}'
-                                  : lastMsg.text))
-                      : '${group.memberCount} members';
-                  final sentAt = lastMsg?.sentAt ?? group.updatedAt;
-                  final timeText = sentAt != null
-                      ? _formatGroupTimestamp(sentAt)
-                      : '';
-                  return Material(
-                    color: Colors.transparent,
-                    child: ListTile(
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: context.dp(14),
-                        vertical: context.dp(4),
-                      ),
-                      leading: GroupAvatar(
-                        name: group.name,
-                        avatarColor: group.avatarColor,
-                        size: context.dp(46),
-                      ),
-                      title: Text(
-                        group.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: fg,
-                          fontSize: context.sp(15),
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      subtitle: Text(
-                        subtitleText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: context.sp(12.5),
-                        ),
-                      ),
-                      trailing: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (timeText.isNotEmpty)
-                            Text(
-                              timeText,
-                              style: TextStyle(
-                                color: muted,
-                                fontSize: context.sp(10.5),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          SizedBox(height: context.dp(3)),
-                          Text(
-                            '${group.memberCount} members',
-                            style: TextStyle(
-                              color: muted.withValues(alpha: 0.8),
-                              fontSize: context.sp(10.5),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => GroupChatScreen(
-                              groupId: group.id,
-                              initialGroup: group,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                  return _buildGroupChatTile(
+                    context,
+                    groups[index],
+                    currentUid,
+                    isDark,
                   );
                 },
               ),
@@ -819,6 +739,91 @@ class _HomepageState extends State<Homepage>
           ],
         );
       },
+    );
+  }
+
+  Widget _buildGroupChatTile(
+    BuildContext context,
+    GroupModel group,
+    String currentUid,
+    bool isDark,
+  ) {
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+    final lastMsg = group.lastMessage;
+    final subtitleText = lastMsg != null && lastMsg.text.isNotEmpty
+        ? (lastMsg.senderId == currentUid
+              ? 'You: ${lastMsg.text}'
+              : (lastMsg.senderName.isNotEmpty &&
+                        !lastMsg.text.startsWith(lastMsg.senderName)
+                    ? '${lastMsg.senderName}: ${lastMsg.text}'
+                    : lastMsg.text))
+        : '${group.memberCount} members';
+    final sentAt = lastMsg?.sentAt ?? group.updatedAt;
+    final timeText = sentAt != null ? _formatGroupTimestamp(sentAt) : '';
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: context.dp(14),
+          vertical: context.dp(4),
+        ),
+        leading: GroupAvatar(
+          name: group.name,
+          avatarColor: group.avatarColor,
+          size: context.dp(46),
+        ),
+        title: Text(
+          group.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: fg,
+            fontSize: context.sp(15),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        subtitle: Text(
+          subtitleText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: muted, fontSize: context.sp(12.5)),
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (timeText.isNotEmpty)
+              Text(
+                timeText,
+                style: TextStyle(
+                  color: muted,
+                  fontSize: context.sp(10.5),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            SizedBox(height: context.dp(3)),
+            Text(
+              '${group.memberCount} members',
+              style: TextStyle(
+                color: muted.withValues(alpha: 0.8),
+                fontSize: context.sp(10.5),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  GroupChatScreen(groupId: group.id, initialGroup: group),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -870,6 +875,9 @@ class _HomepageState extends State<Homepage>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final statusInNavigation = context.select<ThemeProvider, bool>(
       (provider) => provider.statusInNavigation,
+    );
+    final onlyShowOnGroupLabel = context.select<ThemeProvider, bool>(
+      (provider) => provider.onlyShowOnGroupLabel,
     );
 
     return Scaffold(
@@ -1173,6 +1181,7 @@ class _HomepageState extends State<Homepage>
                       ChatFilterChips(
                         selectedFilter: _selectedFilter,
                         labels: dynamicLabels,
+                        labelIcons: parseLabelIcons(myData),
                         selectedLabel: activeLabel,
                         padding: EdgeInsets.symmetric(
                           horizontal: context.dp(24),
@@ -1350,80 +1359,110 @@ class _HomepageState extends State<Homepage>
                               });
                             }
 
-                            if (users.isEmpty) {
-                              final MascotMood mood = switch (_selectedFilter) {
-                                ChatFilter.unread => MascotMood.curious,
-                                ChatFilter.favorites => MascotMood.curious,
-                                ChatFilter.groups => MascotMood.lively,
-                                ChatFilter.all => MascotMood.waving,
-                              };
-                              return AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 180),
-                                switchInCurve: Curves.easeOutCubic,
-                                switchOutCurve: Curves.easeInCubic,
-                                child: RepaintBoundary(
-                                  key: ValueKey(
-                                    'empty_${activeLabel ?? _selectedFilter.name}',
-                                  ),
-                                  child: EmptyChatListState(
-                                    mood: mood,
-                                    showAvatarRow:
-                                        activeLabel == null &&
-                                        _selectedFilter != ChatFilter.unread,
-                                    showStartChatButton:
-                                        activeLabel == null &&
-                                        _selectedFilter == ChatFilter.all,
-                                    subtitleText: activeLabel != null
-                                        ? chatLabelEmptyStateMessage(
-                                            activeLabel,
-                                          )
-                                        : _selectedFilter == ChatFilter.unread
-                                        ? 'No unread chats'
-                                        : _selectedFilter ==
-                                              ChatFilter.favorites
-                                        ? _selectedFilter.emptyStateMessage
-                                        : null,
-                                    onCreateGroup:
-                                        activeLabel == null &&
-                                            _selectedFilter == ChatFilter.groups
-                                        ? _openCreateGroup
-                                        : null,
-                                    onStartChat: _openContactList,
-                                    avatarUrls: _extractPreviewAvatarUrls(
-                                      allUserDocs,
-                                      myContacts,
-                                      currentUid,
+                            final bool includeGroupsInAll =
+                                !onlyShowOnGroupLabel &&
+                                _selectedFilter == ChatFilter.all &&
+                                activeLabel == null &&
+                                currentUid != null;
+
+                            Widget buildChatListView(
+                              List<GroupModel> inlineGroups,
+                            ) {
+                              final visibleGroups = searchQuery.isEmpty
+                                  ? inlineGroups
+                                  : inlineGroups
+                                        .where(
+                                          (g) => g.name
+                                              .toLowerCase()
+                                              .contains(searchQuery),
+                                        )
+                                        .toList();
+
+                              if (users.isEmpty && visibleGroups.isEmpty) {
+                                final MascotMood mood = switch (_selectedFilter) {
+                                  ChatFilter.unread => MascotMood.curious,
+                                  ChatFilter.favorites => MascotMood.curious,
+                                  ChatFilter.groups => MascotMood.lively,
+                                  ChatFilter.all => MascotMood.waving,
+                                };
+                                return AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 180),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  child: RepaintBoundary(
+                                    key: ValueKey(
+                                      'empty_${activeLabel ?? _selectedFilter.name}',
+                                    ),
+                                    child: EmptyChatListState(
+                                      mood: mood,
+                                      showAvatarRow:
+                                          activeLabel == null &&
+                                          _selectedFilter != ChatFilter.unread,
+                                      showStartChatButton:
+                                          activeLabel == null &&
+                                          _selectedFilter == ChatFilter.all,
+                                      subtitleText: activeLabel != null
+                                          ? chatLabelEmptyStateMessage(
+                                              activeLabel,
+                                            )
+                                          : _selectedFilter == ChatFilter.unread
+                                          ? 'No unread chats'
+                                          : _selectedFilter ==
+                                                ChatFilter.favorites
+                                          ? _selectedFilter.emptyStateMessage
+                                          : null,
+                                      onCreateGroup:
+                                          activeLabel == null &&
+                                              _selectedFilter ==
+                                                  ChatFilter.groups
+                                          ? _openCreateGroup
+                                          : null,
+                                      onStartChat: _openContactList,
+                                      avatarUrls: _extractPreviewAvatarUrls(
+                                        allUserDocs,
+                                        myContacts,
+                                        currentUid,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
-                            }
+                                );
+                              }
 
-                            return Scrollbar(
-                              child: ListView.separated(
-                                scrollCacheExtent:
-                                    const ScrollCacheExtent.pixels(500),
-                                padding: EdgeInsets.only(
-                                  top: context.dp(4),
-                                  bottom: widget.isDesktop
-                                      ? context.dp(16)
-                                      : context.dp(84),
-                                ),
-                                physics: const ClampingScrollPhysics(
-                                  parent: RangeMaintainingScrollPhysics(),
-                                ),
-                                itemCount: users.length,
-                                separatorBuilder: (context, index) => Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: AppColors.dividerColor(isDark),
-                                  indent: context.dp(68),
-                                  endIndent: context.dp(12),
-                                ),
-                                itemBuilder: (context, index) {
-                                  var userData =
-                                      users[index].data()
-                                          as Map<String, dynamic>;
+                              final int groupOffset = visibleGroups.length;
+                              return Scrollbar(
+                                child: ListView.separated(
+                                  scrollCacheExtent:
+                                      const ScrollCacheExtent.pixels(500),
+                                  padding: EdgeInsets.only(
+                                    top: context.dp(4),
+                                    bottom: widget.isDesktop
+                                        ? context.dp(16)
+                                        : context.dp(84),
+                                  ),
+                                  physics: const ClampingScrollPhysics(
+                                    parent: RangeMaintainingScrollPhysics(),
+                                  ),
+                                  itemCount: groupOffset + users.length,
+                                  separatorBuilder: (context, index) => Divider(
+                                    height: 1,
+                                    thickness: 1,
+                                    color: AppColors.dividerColor(isDark),
+                                    indent: context.dp(68),
+                                    endIndent: context.dp(12),
+                                  ),
+                                  itemBuilder: (context, rawIndex) {
+                                    if (rawIndex < groupOffset) {
+                                      return _buildGroupChatTile(
+                                        context,
+                                        visibleGroups[rawIndex],
+                                        currentUid!,
+                                        isDark,
+                                      );
+                                    }
+                                    final index = rawIndex - groupOffset;
+                                    var userData =
+                                        users[index].data()
+                                            as Map<String, dynamic>;
                                   String userName =
                                       userData['name'] ?? 'Unknown User';
                                   String userBio =
@@ -1982,7 +2021,21 @@ class _HomepageState extends State<Homepage>
                                   ); // return InkWell
                                 }, // itemBuilder
                               ), // ListView.builder
-                            ); // Scrollbar
+                              ); // Scrollbar
+                            }
+
+                            if (!includeGroupsInAll) {
+                              return buildChatListView(const <GroupModel>[]);
+                            }
+
+                            return StreamBuilder<List<GroupModel>>(
+                              stream: GroupService().getUserGroups(currentUid),
+                              builder: (context, groupSnapshot) {
+                                final groups =
+                                    groupSnapshot.data ?? const <GroupModel>[];
+                                return buildChatListView(groups);
+                              },
+                            );
                           }, // StreamBuilder builder
                         ),
                       ),

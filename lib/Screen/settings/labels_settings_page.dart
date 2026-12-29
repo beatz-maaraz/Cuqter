@@ -713,6 +713,9 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                           iconForChatLabel(
                                             label,
                                             selected: true,
+                                            customIcons: parseLabelIcons(
+                                              userData,
+                                            ),
                                           ),
                                           size: context.dp(18),
                                           color: colorScheme.primary,
@@ -810,8 +813,8 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
   }
 }
 
-/// Keyboard-safe "Create label" dialog with an animated tag preview,
-/// live filter-chip preview pill, and DM keyboard category tab separator.
+/// Keyboard-safe "Create label" dialog with an inline icon picker and
+/// live filter-chip preview pill.
 class _CreateLabelDialog extends StatefulWidget {
   final bool isDark;
 
@@ -821,51 +824,15 @@ class _CreateLabelDialog extends StatefulWidget {
   State<_CreateLabelDialog> createState() => _CreateLabelDialogState();
 }
 
-class _CreateLabelDialogState extends State<_CreateLabelDialog>
-    with SingleTickerProviderStateMixin {
-  static const List<({IconData icon, String label})> _iconOptions = [
-    (icon: Icons.label_rounded, label: 'Label'),
-    (icon: Icons.favorite_rounded, label: 'Favorites'),
-    (icon: Icons.people_rounded, label: 'Friends'),
-    (icon: Icons.home_rounded, label: 'Family'),
-    (icon: Icons.work_rounded, label: 'Work'),
-    (icon: Icons.school_rounded, label: 'College'),
-    (icon: Icons.star_rounded, label: 'VIP'),
-    (icon: Icons.bolt_rounded, label: 'Urgent'),
-    (icon: Icons.music_note_rounded, label: 'Music'),
-    (icon: Icons.sports_esports_rounded, label: 'Gaming'),
-    (icon: Icons.shopping_bag_rounded, label: 'Shop'),
-    (icon: Icons.flight_rounded, label: 'Travel'),
-  ];
-
+class _CreateLabelDialogState extends State<_CreateLabelDialog> {
   final TextEditingController _controller = TextEditingController();
-  late final AnimationController _entranceController;
-  late final Animation<double> _fadeAnimation;
-  late final Animation<Offset> _slideAnimation;
-  IconData _selectedIcon = Icons.label_rounded;
+  String _selectedIconKey = 'label';
   String? _errorText;
 
-  @override
-  void initState() {
-    super.initState();
-    _entranceController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 280),
-    );
-    _fadeAnimation = CurvedAnimation(
-      parent: _entranceController,
-      curve: Curves.easeOutCubic,
-    );
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.12),
-      end: Offset.zero,
-    ).animate(_fadeAnimation);
-    _entranceController.forward();
-  }
+  IconData get _selectedIcon => iconDataForLabelKey(_selectedIconKey);
 
   @override
   void dispose() {
-    _entranceController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -876,7 +843,7 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
     final muted = AppColors.textMuted(isDark);
     final divider = AppColors.dividerColor(isDark);
 
-    final picked = await showModalBottomSheet<IconData>(
+    final picked = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.modalSurface(isDark),
       shape: RoundedRectangleBorder(
@@ -916,20 +883,20 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
               ),
               SizedBox(height: context.dp(12)),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 220),
+                constraints: const BoxConstraints(maxHeight: 240),
                 child: GridView.builder(
                   shrinkWrap: true,
                   physics: const ClampingScrollPhysics(),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 1,
+                    crossAxisCount: 5,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 0.92,
                   ),
-                  itemCount: _iconOptions.length,
+                  itemCount: kChatLabelIconOptions.length,
                   itemBuilder: (_, index) {
-                    final option = _iconOptions[index];
-                    final isSelected = option.icon == _selectedIcon;
+                    final option = kChatLabelIconOptions[index];
+                    final isSelected = option.key == _selectedIconKey;
                     return Material(
                       color: isSelected
                           ? (isDark ? Colors.white : Colors.black)
@@ -937,13 +904,13 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
                       borderRadius: BorderRadius.circular(context.dp(12)),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(context.dp(12)),
-                        onTap: () => Navigator.of(sheetCtx).pop(option.icon),
+                        onTap: () => Navigator.of(sheetCtx).pop(option.key),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
                               option.icon,
-                              size: context.dp(22),
+                              size: context.dp(20),
                               color: isSelected
                                   ? (isDark ? Colors.black : Colors.white)
                                   : fg,
@@ -954,7 +921,7 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: context.sp(10),
+                                fontSize: context.sp(9.5),
                                 fontWeight: FontWeight.w600,
                                 color: isSelected
                                     ? (isDark ? Colors.black : Colors.white)
@@ -975,7 +942,7 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
     );
 
     if (picked != null && mounted) {
-      setState(() => _selectedIcon = picked);
+      setState(() => _selectedIconKey = picked);
     }
   }
 
@@ -985,118 +952,16 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
       setState(() => _errorText = 'Enter a label name');
       return;
     }
-    Navigator.of(context).pop(text);
+    Navigator.of(context).pop((name: text, iconKey: _selectedIconKey));
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = widget.isDark;
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final fg = AppColors.textMain(isDark);
     final muted = AppColors.textMuted(isDark);
     final divider = AppColors.dividerColor(isDark);
     final elevated = AppColors.elevatedSurface(isDark);
-
-    final previewCard = Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: context.dp(12),
-        vertical: context.dp(10),
-      ),
-      decoration: BoxDecoration(
-        color: elevated.withValues(alpha: isDark ? 0.65 : 0.9),
-        borderRadius: BorderRadius.circular(context.dp(14)),
-        border: Border.all(color: divider),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: context.dp(44),
-            height: context.dp(44),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(context.dp(12)),
-            ),
-            child: Icon(
-              _selectedIcon,
-              color: fg,
-              size: context.dp(24),
-            ),
-          ),
-          SizedBox(width: context.dp(12)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _controller,
-                  builder: (context, value, _) {
-                    final previewText = normalizeChatLabel(value.text);
-                    final label = previewText.isEmpty ? 'VIP' : previewText;
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeOutCubic,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: context.dp(10),
-                        vertical: context.dp(3),
-                      ),
-                      decoration: BoxDecoration(
-                        color: previewText.isEmpty
-                            ? (isDark
-                                  ? Colors.white.withValues(alpha: 0.1)
-                                  : Colors.black.withValues(alpha: 0.08))
-                            : (isDark ? Colors.white : Colors.black),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _selectedIcon,
-                            size: context.dp(12),
-                            color: previewText.isEmpty
-                                ? muted
-                                : (isDark ? Colors.black : Colors.white),
-                          ),
-                          SizedBox(width: context.dp(4)),
-                          Flexible(
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: context.sp(11.5),
-                                fontWeight: FontWeight.w700,
-                                color: previewText.isEmpty
-                                    ? muted
-                                    : (isDark ? Colors.black : Colors.white),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                SizedBox(height: context.dp(4)),
-                Text(
-                  'Groups chats as filter chips on your Chats tab',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: context.sp(11),
-                    color: muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
 
     return AlertDialog(
       backgroundColor: AppColors.modalSurface(isDark),
@@ -1117,17 +982,112 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            disableAnimations
-                ? previewCard
-                : FadeTransition(
-                    opacity: _fadeAnimation,
-                    child: SlideTransition(
-                      position: _slideAnimation,
-                      child: previewCard,
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(12),
+                vertical: context.dp(10),
+              ),
+              decoration: BoxDecoration(
+                color: elevated.withValues(alpha: isDark ? 0.65 : 0.9),
+                borderRadius: BorderRadius.circular(context.dp(14)),
+                border: Border.all(color: divider),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: context.dp(40),
+                    height: context.dp(40),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(context.dp(12)),
+                    ),
+                    child: Icon(
+                      _selectedIcon,
+                      color: fg,
+                      size: context.dp(22),
                     ),
                   ),
+                  SizedBox(width: context.dp(12)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _controller,
+                          builder: (context, value, _) {
+                            final previewText = normalizeChatLabel(value.text);
+                            final label =
+                                previewText.isEmpty ? 'VIP' : previewText;
+                            return Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.dp(10),
+                                vertical: context.dp(3),
+                              ),
+                              decoration: BoxDecoration(
+                                color: previewText.isEmpty
+                                    ? (isDark
+                                          ? Colors.white.withValues(alpha: 0.1)
+                                          : Colors.black.withValues(
+                                              alpha: 0.08,
+                                            ))
+                                    : (isDark ? Colors.white : Colors.black),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    _selectedIcon,
+                                    size: context.dp(12),
+                                    color: previewText.isEmpty
+                                        ? muted
+                                        : (isDark
+                                              ? Colors.black
+                                              : Colors.white),
+                                  ),
+                                  SizedBox(width: context.dp(4)),
+                                  Flexible(
+                                    child: Text(
+                                      label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: context.sp(11.5),
+                                        fontWeight: FontWeight.w700,
+                                        color: previewText.isEmpty
+                                            ? muted
+                                            : (isDark
+                                                  ? Colors.black
+                                                  : Colors.white),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                        SizedBox(height: context.dp(4)),
+                        Text(
+                          'Groups chats as filter chips on your Chats tab',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: context.sp(11),
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
             SizedBox(height: context.dp(12)),
-            // Hairline separator matching the DM keyboard category tab strip.
             Container(
               height: 1,
               color: divider.withValues(alpha: isDark ? 0.55 : 0.8),

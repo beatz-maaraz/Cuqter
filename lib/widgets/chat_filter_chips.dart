@@ -63,6 +63,7 @@ class ChatFilterChips extends StatelessWidget {
   final ChatFilter selectedFilter;
   final ValueChanged<ChatFilter> onSelected;
   final List<String> labels;
+  final Map<String, String>? labelIcons;
   final String? selectedLabel;
   final ValueChanged<String?>? onLabelSelected;
   final EdgeInsetsGeometry padding;
@@ -73,6 +74,7 @@ class ChatFilterChips extends StatelessWidget {
     required this.selectedFilter,
     required this.onSelected,
     this.labels = const <String>[],
+    this.labelIcons,
     this.selectedLabel,
     this.onLabelSelected,
     this.padding = const EdgeInsets.symmetric(horizontal: 24.0),
@@ -90,7 +92,7 @@ class ChatFilterChips extends StatelessWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
+      physics: const ClampingScrollPhysics(),
       padding: padding,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -117,6 +119,7 @@ class ChatFilterChips extends StatelessWidget {
               icon: iconForChatLabel(
                 label,
                 selected: activeLabelLower == label.toLowerCase(),
+                customIcons: labelIcons,
               ),
               isSelected: activeLabelLower == label.toLowerCase(),
               isDark: isDark,
