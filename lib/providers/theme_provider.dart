@@ -9,6 +9,7 @@ class ThemeProvider extends ChangeNotifier {
   bool _statusInNavigation = false;
   bool _showNavigationLabels = true;
   bool _showFriendsAlphabet = true;
+  bool _onlyShowOnGroupLabel = false;
   SharedPreferences? _prefs;
   int _persistGen = 0;
 
@@ -21,6 +22,7 @@ class ThemeProvider extends ChangeNotifier {
   bool get statusInNavigation => _statusInNavigation;
   bool get showNavigationLabels => _showNavigationLabels;
   bool get showFriendsAlphabet => _showFriendsAlphabet;
+  bool get onlyShowOnGroupLabel => _onlyShowOnGroupLabel;
 
   bool get isDarkMode => _themeMode == ThemeMode.dark;
 
@@ -90,11 +92,18 @@ class ThemeProvider extends ChangeNotifier {
         _showFriendsAlphabet = showFriendsAlphabet;
       }
 
+      final onlyShowOnGroupLabel = prefs.getBool('only_show_on_group_label');
+      final prevOnlyShowOnGroupLabel = _onlyShowOnGroupLabel;
+      if (onlyShowOnGroupLabel != null) {
+        _onlyShowOnGroupLabel = onlyShowOnGroupLabel;
+      }
+
       if (_themeMode != prevMode ||
           _primaryColor != prevColor ||
           _statusInNavigation != prevStatusInNav ||
           _showNavigationLabels != prevShowNavLabels ||
-          _showFriendsAlphabet != prevShowFriendsAlphabet) {
+          _showFriendsAlphabet != prevShowFriendsAlphabet ||
+          _onlyShowOnGroupLabel != prevOnlyShowOnGroupLabel) {
         notifyListeners();
       }
     } catch (e) {
@@ -121,6 +130,13 @@ class ThemeProvider extends ChangeNotifier {
     _showFriendsAlphabet = value;
     notifyListeners();
     _schedulePersistBool('show_friends_alphabet', value);
+  }
+
+  Future<void> setOnlyShowOnGroupLabel(bool value) async {
+    if (_onlyShowOnGroupLabel == value) return;
+    _onlyShowOnGroupLabel = value;
+    notifyListeners();
+    _schedulePersistBool('only_show_on_group_label', value);
   }
 
   Future<void> toggleTheme(bool isOn) async {

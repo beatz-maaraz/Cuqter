@@ -24,6 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:cuqter/Screen/media/camera_screen.dart';
 import 'package:cuqter/widgets/animated_send_button.dart';
 import 'package:cuqter/widgets/chat_message_text.dart';
+import 'package:cuqter/widgets/emoji_sticker_drawer.dart';
 import 'package:cuqter/widgets/inline_audio_player.dart';
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
@@ -3739,7 +3740,7 @@ class _ChatScreenState extends State<ChatScreen>
 
                             return AnimatedContainer(
                               duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutQuart,
+                              curve: Curves.easeInOut,
                               height: _showEmojiPicker ? totalHeight : 0.0,
                               child: ClipRect(
                                 child: IgnorePointer(
@@ -3766,10 +3767,25 @@ class _ChatScreenState extends State<ChatScreen>
                                           child: ColoredBox(
                                             color: barBg,
                                             child: _emojiPickerMounted
-                                                ? EmojiPicker(
-                                                    textEditingController:
-                                                        _messageController,
-                                                    config: _cachedEmojiConfig!,
+                                                ? EmojiStickerDrawer(
+                                                    emojiView: EmojiPicker(
+                                                      textEditingController:
+                                                          _messageController,
+                                                      config:
+                                                          _cachedEmojiConfig!,
+                                                    ),
+                                                    onStickerSelected: (glyph) {
+                                                      _messageController.text =
+                                                          '${_messageController.text}$glyph';
+                                                      _messageController
+                                                              .selection =
+                                                          TextSelection.collapsed(
+                                                            offset:
+                                                                _messageController
+                                                                    .text
+                                                                    .length,
+                                                          );
+                                                    },
                                                   )
                                                 : const SizedBox.shrink(),
                                           ),

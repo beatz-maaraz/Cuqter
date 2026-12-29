@@ -95,19 +95,19 @@ class ChatFilterChips extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < ChatFilter.values.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
+          for (final filter in ChatFilter.values.where(
+            (f) => f != ChatFilter.groups,
+          )) ...[
+            if (filter != ChatFilter.all) const SizedBox(width: 8),
             _FilterChipPill(
-              label: ChatFilter.values[i].label,
-              icon: ChatFilter.values[i].icon(
-                selected:
-                    !hasActiveLabel && selectedFilter == ChatFilter.values[i],
+              label: filter.label,
+              icon: filter.icon(
+                selected: !hasActiveLabel && selectedFilter == filter,
               ),
-              isSelected:
-                  !hasActiveLabel && selectedFilter == ChatFilter.values[i],
+              isSelected: !hasActiveLabel && selectedFilter == filter,
               isDark: isDark,
               colorScheme: colorScheme,
-              onTap: () => onSelected(ChatFilter.values[i]),
+              onTap: () => onSelected(filter),
             ),
           ],
           for (final label in labels) ...[

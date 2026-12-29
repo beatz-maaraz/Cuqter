@@ -6,6 +6,7 @@ import 'package:cuqter/utils/responsive.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:hugeicons/hugeicons.dart' as huge;
 
 /// Settings page for viewing, creating, deleting, and drag-reordering chat
 /// labels (similar to WhatsApp's Lists/Labels manager).
@@ -65,81 +66,13 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
     final uid = _currentUid;
     if (uid == null) return;
 
-    final controller = TextEditingController();
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    String? errorText;
 
     final created = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: AppColors.modalSurface(isDark),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: AppColors.modalBorder(isDark)),
-          ),
-          title: Text(
-            'Create label',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: AppColors.textMain(isDark),
-            ),
-          ),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLength: 24,
-            textInputAction: TextInputAction.done,
-            style: TextStyle(color: AppColors.textMain(isDark)),
-            decoration: InputDecoration(
-              hintText: 'Label name (e.g. College, VIP)',
-              hintStyle: TextStyle(color: AppColors.textMuted(isDark)),
-              errorText: errorText,
-              filled: true,
-              fillColor: AppColors.elevatedSurface(isDark),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: AppColors.dividerColor(isDark)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: AppColors.dividerColor(isDark)),
-              ),
-            ),
-            onSubmitted: (_) async {
-              final text = normalizeChatLabel(controller.text);
-              if (text.isEmpty) {
-                setDialogState(() => errorText = 'Enter a label name');
-                return;
-              }
-              Navigator.of(dialogContext).pop(text);
-            },
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: Text(
-                'Cancel',
-                style: TextStyle(color: AppColors.textMuted(isDark)),
-              ),
-            ),
-            FilledButton(
-              onPressed: () {
-                final text = normalizeChatLabel(controller.text);
-                if (text.isEmpty) {
-                  setDialogState(() => errorText = 'Enter a label name');
-                  return;
-                }
-                Navigator.of(dialogContext).pop(text);
-              },
-              child: const Text('Create'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _CreateLabelDialog(isDark: isDark),
     );
 
-    controller.dispose();
     if (created == null || !mounted) return;
 
     try {
@@ -644,15 +577,6 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                 ),
               ),
             ),
-          IconButton(
-            tooltip: 'Create label',
-            icon: Icon(
-              Icons.add_rounded,
-              color: AppColors.textMain(isDark),
-              size: context.dp(24),
-            ),
-            onPressed: _showCreateLabelDialog,
-          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -819,8 +743,10 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                         children: [
                                           IconButton(
                                             tooltip: 'Edit $label',
-                                            icon: Icon(
-                                              Icons.edit_rounded,
+                                            icon: huge.HugeIcon(
+                                              icon: huge
+                                                  .HugeIcons
+                                                  .strokeRoundedPencilEdit01,
                                               size: context.dp(19),
                                               color: AppColors.textMuted(
                                                 isDark,
@@ -835,8 +761,10 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                           ),
                                           IconButton(
                                             tooltip: 'Delete $label',
-                                            icon: Icon(
-                                              Icons.delete_outline_rounded,
+                                            icon: huge.HugeIcon(
+                                              icon: huge
+                                                  .HugeIcons
+                                                  .strokeRoundedDelete02,
                                               size: context.dp(20),
                                               color: AppColors.textMuted(
                                                 isDark,
@@ -852,9 +780,11 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                                 horizontal: context.dp(8),
                                                 vertical: context.dp(8),
                                               ),
-                                              child: Icon(
-                                                Icons.drag_handle_rounded,
-                                                size: context.dp(22),
+                                              child: huge.HugeIcon(
+                                                icon: huge
+                                                    .HugeIcons
+                                                    .strokeRoundedMenu02,
+                                                size: context.dp(20),
                                                 color: AppColors.textMuted(
                                                   isDark,
                                                 ),
@@ -876,6 +806,257 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                 },
               ),
       ),
+    );
+  }
+}
+
+/// Keyboard-safe "Create label" dialog with an animated tag preview,
+/// live filter-chip preview pill, and DM keyboard category tab separator.
+class _CreateLabelDialog extends StatefulWidget {
+  final bool isDark;
+
+  const _CreateLabelDialog({required this.isDark});
+
+  @override
+  State<_CreateLabelDialog> createState() => _CreateLabelDialogState();
+}
+
+class _CreateLabelDialogState extends State<_CreateLabelDialog>
+    with SingleTickerProviderStateMixin {
+  final TextEditingController _controller = TextEditingController();
+  late final AnimationController _entranceController;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<Offset> _slideAnimation;
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _entranceController,
+      curve: Curves.easeOutCubic,
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.12),
+      end: Offset.zero,
+    ).animate(_fadeAnimation);
+    _entranceController.forward();
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final text = normalizeChatLabel(_controller.text);
+    if (text.isEmpty) {
+      setState(() => _errorText = 'Enter a label name');
+      return;
+    }
+    Navigator.of(context).pop(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = widget.isDark;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+    final divider = AppColors.dividerColor(isDark);
+    final elevated = AppColors.elevatedSurface(isDark);
+
+    final previewCard = Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(
+        horizontal: context.dp(12),
+        vertical: context.dp(10),
+      ),
+      decoration: BoxDecoration(
+        color: elevated.withValues(alpha: isDark ? 0.65 : 0.9),
+        borderRadius: BorderRadius.circular(context.dp(14)),
+        border: Border.all(color: divider),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: context.dp(44),
+            height: context.dp(44),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.black.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(context.dp(12)),
+            ),
+            child: Icon(
+              Icons.label_outline_rounded,
+              color: fg,
+              size: context.dp(24),
+            ),
+          ),
+          SizedBox(width: context.dp(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _controller,
+                  builder: (context, value, _) {
+                    final previewText = normalizeChatLabel(value.text);
+                    final label = previewText.isEmpty ? 'VIP' : previewText;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      curve: Curves.easeOutCubic,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(10),
+                        vertical: context.dp(3),
+                      ),
+                      decoration: BoxDecoration(
+                        color: previewText.isEmpty
+                            ? (isDark
+                                  ? Colors.white.withValues(alpha: 0.1)
+                                  : Colors.black.withValues(alpha: 0.08))
+                            : (isDark ? Colors.white : Colors.black),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.label_rounded,
+                            size: context.dp(12),
+                            color: previewText.isEmpty
+                                ? muted
+                                : (isDark ? Colors.black : Colors.white),
+                          ),
+                          SizedBox(width: context.dp(4)),
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: context.sp(11.5),
+                                fontWeight: FontWeight.w700,
+                                color: previewText.isEmpty
+                                    ? muted
+                                    : (isDark ? Colors.black : Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                SizedBox(height: context.dp(4)),
+                Text(
+                  'Groups chats as filter chips on your Chats tab',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: context.sp(11),
+                    color: muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return AlertDialog(
+      backgroundColor: AppColors.modalSurface(isDark),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: AppColors.modalBorder(isDark)),
+      ),
+      title: Text(
+        'Create label',
+        style: TextStyle(
+          fontWeight: FontWeight.bold,
+          color: fg,
+        ),
+      ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            disableAnimations
+                ? previewCard
+                : FadeTransition(
+                    opacity: _fadeAnimation,
+                    child: SlideTransition(
+                      position: _slideAnimation,
+                      child: previewCard,
+                    ),
+                  ),
+            SizedBox(height: context.dp(12)),
+            // Hairline separator matching the DM keyboard category tab strip.
+            Container(
+              height: 1,
+              color: divider.withValues(alpha: isDark ? 0.55 : 0.8),
+            ),
+            SizedBox(height: context.dp(12)),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              maxLength: 24,
+              textInputAction: TextInputAction.done,
+              style: TextStyle(color: fg),
+              onChanged: (_) {
+                if (_errorText != null) {
+                  setState(() => _errorText = null);
+                }
+              },
+              decoration: InputDecoration(
+                hintText: 'Label name (e.g. College, VIP)',
+                hintStyle: TextStyle(color: muted),
+                errorText: _errorText,
+                filled: true,
+                fillColor: elevated,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: divider),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: divider),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: fg, width: 1.4),
+                ),
+              ),
+              onSubmitted: (_) => _submit(),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Cancel', style: TextStyle(color: muted)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: isDark ? Colors.white : Colors.black,
+            foregroundColor: isDark ? Colors.black : Colors.white,
+          ),
+          onPressed: _submit,
+          child: const Text('Create'),
+        ),
+      ],
     );
   }
 }

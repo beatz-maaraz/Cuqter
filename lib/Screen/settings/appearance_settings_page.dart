@@ -32,6 +32,9 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
     final showFriendsAlphabet = context.select<ThemeProvider, bool>(
       (provider) => provider.showFriendsAlphabet,
     );
+    final onlyShowOnGroupLabel = context.select<ThemeProvider, bool>(
+      (provider) => provider.onlyShowOnGroupLabel,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.primaryBg(
@@ -80,6 +83,10 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   showNavLabels: showNavLabels,
                   showFriendsAlphabet: showFriendsAlphabet,
                 ),
+                SizedBox(height: context.dp(16)),
+                _buildSectionLabel('GROUP SETTINGS'),
+                SizedBox(height: context.dp(8)),
+                _buildGroupSettingsCard(onlyShowOnGroupLabel),
                 SizedBox(height: context.dp(16)),
                 _buildSectionLabel('LABELS'),
                 SizedBox(height: context.dp(8)),
@@ -665,6 +672,37 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGroupSettingsCard(bool onlyShowOnGroupLabel) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard(isDark),
+        borderRadius: BorderRadius.circular(context.dp(16)),
+        border: Border.all(
+          color: AppColors.dividerColor(isDark),
+          width: 1.2,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(context.dp(15)),
+        child: _buildLayoutToggleTile(
+          isDark: isDark,
+          icon: huge.HugeIcons.strokeRoundedUserGroup,
+          title: 'Only show on Group Label',
+          subtitle: onlyShowOnGroupLabel
+              ? 'Group chats are hidden from All and shown only under the Group label'
+              : 'Group chats appear normally inside the All filter',
+          value: onlyShowOnGroupLabel,
+          showDivider: false,
+          onChanged: (value) {
+            HapticFeedback.selectionClick();
+            context.read<ThemeProvider>().setOnlyShowOnGroupLabel(value);
+          },
         ),
       ),
     );
