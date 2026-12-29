@@ -41,6 +41,7 @@ import 'package:cuqter/services/notification_service.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cuqter/Screen/chat/dropped_files_preview_dialog.dart';
 import 'package:cuqter/widgets/robot_boy_empty_chat_state.dart';
+import 'package:cuqter/widgets/shared_entity_cards.dart';
 
 class ChatScreen extends StatefulWidget {
   final String receiverId;
@@ -3966,7 +3967,10 @@ class _ChatScreenState extends State<ChatScreen>
     IconData? typeIcon;
     String displayPreview = text;
 
-    if (type != 'text' && type != 'location') {
+    if (type != 'text' &&
+        type != 'location' &&
+        type != 'contact' &&
+        type != 'user') {
       displayPreview = _getFileNameFromUrl(text);
     }
 
@@ -3990,6 +3994,16 @@ class _ChatScreenState extends State<ChatScreen>
       case 'location':
         typeIcon = Icons.location_on_rounded;
         displayPreview = 'Location';
+        break;
+      case 'contact':
+        final contact = SharedContactPayload.tryParse(rawText);
+        typeIcon = Icons.contacts_rounded;
+        displayPreview = contact != null ? contact.displayLabel : 'Contact';
+        break;
+      case 'user':
+        final user = SharedUserPayload.tryParse(rawText);
+        typeIcon = Icons.person_outline_rounded;
+        displayPreview = user != null ? user.displayLabel : 'Cuqter User';
         break;
       case 'video_call':
       case 'voice_call':
@@ -4330,6 +4344,18 @@ class _ChatScreenState extends State<ChatScreen>
                                   label: 'Location',
                                   color: AppColors.textMain(isDark),
                                   onTap: _sendLocation,
+                                ),
+                                _buildAttachmentItem(
+                                  icon: Icons.contacts_rounded,
+                                  label: 'Contacts',
+                                  color: AppColors.textMain(isDark),
+                                  onTap: _openContactShareSheet,
+                                ),
+                                _buildAttachmentItem(
+                                  icon: Icons.person_outline_rounded,
+                                  label: 'User',
+                                  color: AppColors.textMain(isDark),
+                                  onTap: _openUserShareSheet,
                                 ),
                               ],
                             ),
@@ -5605,6 +5631,69 @@ class _ChatScreenState extends State<ChatScreen>
     }
   }
 
+  Future<void> _sendSharedPayload({
+    required String type,
+    required String text,
+  }) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return;
+    final chatId = getChatId(currentUser.uid, widget.receiverId);
+    final replyParams = _getReplyParams();
+    _clearReply();
+    await _messageService.sendMessage(
+      chatId: chatId,
+      senderId: currentUser.uid,
+      receiverId: widget.receiverId,
+      text: text,
+      type: type,
+      replyToId: replyParams['replyToId'],
+      replyToText: replyParams['replyToText'],
+      replyToSenderId: replyParams['replyToSenderId'],
+      replyToType: replyParams['replyToType'],
+    );
+  }
+
+  void _openContactShareSheet() {
+    _setAttachmentMenuOpen(false);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
+      builder: (_) => ShareContactBottomSheet(
+        onSend: (contact) {
+          _sendSharedPayload(
+            type: 'contact',
+            text: contact.toJsonString(),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openUserShareSheet() {
+    _setAttachmentMenuOpen(false);
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
+      builder: (_) => ShareUserBottomSheet(
+        currentUserId: currentUser.uid,
+        onUserSelected: (user) {
+          _sendSharedPayload(
+            type: 'user',
+            text: user.toJsonString(),
+          );
+        },
+      ),
+    );
+  }
+
   String _getFileNameFromUrl(String url) {
     try {
       String decoded = Uri.decodeFull(url);
@@ -6605,7 +6694,10 @@ class _ChatScreenState extends State<ChatScreen>
     IconData? typeIcon;
     String displayPreview = text;
 
-    if (type != 'text' && type != 'location') {
+    if (type != 'text' &&
+        type != 'location' &&
+        type != 'contact' &&
+        type != 'user') {
       final List<String> parts = text.split('|');
       final String fileUrl = parts[0];
       displayPreview = _getFileNameFromUrl(fileUrl);
@@ -6631,6 +6723,16 @@ class _ChatScreenState extends State<ChatScreen>
       case 'location':
         typeIcon = Icons.location_on_rounded;
         displayPreview = 'Location';
+        break;
+      case 'contact':
+        final contact = SharedContactPayload.tryParse(text);
+        typeIcon = Icons.contacts_rounded;
+        displayPreview = contact != null ? contact.displayLabel : 'Contact';
+        break;
+      case 'user':
+        final user = SharedUserPayload.tryParse(text);
+        typeIcon = Icons.person_outline_rounded;
+        displayPreview = user != null ? user.displayLabel : 'Cuqter User';
         break;
       case 'video_call':
       case 'voice_call':
@@ -7190,6 +7292,53 @@ class _ChatScreenState extends State<ChatScreen>
               isOverMedia: false,
             ),
           ],
+        );
+
+      case 'contact':
+        final contact =
+            SharedContactPayload.tryParse(text) ??
+            SharedContactPayload(name: 'Contact', phone: text);
+        return SharedContactBubbleCard(
+          contact: contact,
+          isMe: isMe,
+          timeText: timeText,
+          isRead: isRead,
+        );
+
+      case 'user':
+        final userPayload = SharedUserPayload.tryParse(text);
+        if (userPayload == null) {
+          return Text(text);
+        }
+        return SharedUserBubbleCard(
+          user: userPayload,
+          isMe: isMe,
+          timeText: timeText,
+          isRead: isRead,
+          onViewProfile: () {
+            if (widget.isDesktop && widget.onViewProfile != null) {
+              widget.onViewProfile!(
+                userPayload.uid,
+                userPayload.name,
+                userPayload.username,
+                userPayload.bio,
+                userPayload.profilepic,
+              );
+            } else {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => UserProfilePage(
+                    userId: userPayload.uid,
+                    name: userPayload.name,
+                    username: userPayload.username,
+                    bio: userPayload.bio,
+                    profilepic: userPayload.profilepic,
+                  ),
+                ),
+              );
+            }
+          },
         );
 
       case 'video_call':

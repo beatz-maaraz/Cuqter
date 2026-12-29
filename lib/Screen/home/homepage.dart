@@ -32,6 +32,7 @@ import 'package:cuqter/Screen/groups/group_chat_screen.dart';
 import 'package:cuqter/models/group_model.dart';
 import 'package:cuqter/services/group_service.dart';
 import 'package:cuqter/widgets/group_widgets.dart';
+import 'package:cuqter/widgets/shared_entity_cards.dart';
 
 class Homepage extends StatefulWidget {
   final bool isDesktop;
@@ -199,6 +200,14 @@ class _HomepageState extends State<Homepage>
     if (type == 'audio') return '🎵 Audio';
     if (type == 'document') return '📄 Document';
     if (type == 'location') return '📍 Location';
+    if (type == 'contact') {
+      final contact = SharedContactPayload.tryParse(message.text);
+      return contact != null ? '👤 ${contact.displayLabel}' : '👤 Contact';
+    }
+    if (type == 'user') {
+      final user = SharedUserPayload.tryParse(message.text);
+      return user != null ? '🪪 ${user.displayLabel}' : '🪪 Cuqter User';
+    }
     if (type == 'video_call') return '📹 Video Call';
     if (type == 'voice_call') return '📞 Voice Call';
 

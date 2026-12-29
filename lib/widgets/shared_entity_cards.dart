@@ -1,0 +1,1063 @@
+import 'dart:convert';
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cuqter/utils/colors.dart';
+import 'package:cuqter/utils/custom_snackbar.dart';
+import 'package:cuqter/utils/responsive.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:hugeicons/hugeicons.dart' as huge;
+import 'package:url_launcher/url_launcher.dart';
+
+/// Serialized payload for a shared phone contact message (`type: 'contact'`).
+class SharedContactPayload {
+  final String name;
+  final String phone;
+
+  const SharedContactPayload({
+    required this.name,
+    required this.phone,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'name': name.trim(),
+    'phone': phone.trim(),
+  };
+
+  String toJsonString() => jsonEncode(toJson());
+
+  static SharedContactPayload? tryParse(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map<String, dynamic>) {
+        final name = decoded['name']?.toString().trim() ?? '';
+        final phone = decoded['phone']?.toString().trim() ?? '';
+        if (name.isEmpty && phone.isEmpty) return null;
+        return SharedContactPayload(
+          name: name.isNotEmpty ? name : phone,
+          phone: phone,
+        );
+      }
+    } catch (_) {
+      // Fallback for plain text "Name|Phone" legacy/manual payloads.
+      final parts = trimmed.split('|');
+      if (parts.length >= 2) {
+        return SharedContactPayload(
+          name: parts[0].trim(),
+          phone: parts[1].trim(),
+        );
+      }
+    }
+    return null;
+  }
+
+  String get displayLabel => name.isNotEmpty ? name : phone;
+}
+
+/// Serialized payload for a shared Cuqter app user message (`type: 'user'`).
+class SharedUserPayload {
+  final String uid;
+  final String name;
+  final String username;
+  final String bio;
+  final String profilepic;
+
+  const SharedUserPayload({
+    required this.uid,
+    required this.name,
+    required this.username,
+    this.bio = '',
+    this.profilepic = '',
+  });
+
+  Map<String, dynamic> toJson() => {
+    'uid': uid.trim(),
+    'name': name.trim(),
+    'username': username.trim(),
+    'bio': bio.trim(),
+    'profilepic': profilepic.trim(),
+  };
+
+  String toJsonString() => jsonEncode(toJson());
+
+  static SharedUserPayload? tryParse(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is Map<String, dynamic>) {
+        final uid = decoded['uid']?.toString().trim() ?? '';
+        final name = decoded['name']?.toString().trim() ?? '';
+        final username = decoded['username']?.toString().trim() ?? '';
+        if (uid.isEmpty && name.isEmpty && username.isEmpty) return null;
+        return SharedUserPayload(
+          uid: uid,
+          name: name.isNotEmpty ? name : (username.isNotEmpty ? username : 'Cuqter User'),
+          username: username,
+          bio: decoded['bio']?.toString().trim() ?? '',
+          profilepic: decoded['profilepic']?.toString().trim() ?? '',
+        );
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  String get displayLabel => username.isNotEmpty ? '@$username' : name;
+}
+
+/// Chat bubble card displaying a shared phone contact with phone number,
+/// quick Copy action, and Call action (`tel:`).
+class SharedContactBubbleCard extends StatelessWidget {
+  final SharedContactPayload contact;
+  final bool isMe;
+  final String timeText;
+  final bool isRead;
+
+  const SharedContactBubbleCard({
+    super.key,
+    required this.contact,
+    required this.isMe,
+    required this.timeText,
+    required this.isRead,
+  });
+
+  Future<void> _callNumber(BuildContext context) async {
+    final cleaned = contact.phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (cleaned.isEmpty) return;
+    final uri = Uri(scheme: 'tel', path: cleaned);
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri);
+      } else if (context.mounted) {
+        showCustomSnackBar(
+          context,
+          'Unable to open dialer on this device',
+          type: SnackBarType.info,
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showCustomSnackBar(
+          context,
+          'Unable to open dialer on this device',
+          type: SnackBarType.info,
+        );
+      }
+    }
+  }
+
+  void _copyNumber(BuildContext context) {
+    if (contact.phone.trim().isEmpty) return;
+    Clipboard.setData(ClipboardData(text: contact.phone.trim()));
+    showCustomSnackBar(
+      context,
+      'Copied ${contact.phone.trim()}',
+      type: SnackBarType.info,
+      duration: const Duration(seconds: 2),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
+    final textMain = isMe
+        ? (isDark ? AppColors.darkTextPrimary : Colors.white)
+        : AppColors.textMain(isDark);
+    final textMuted = isMe
+        ? (isDark ? AppColors.darkTextSecondary : Colors.white.withValues(alpha: 0.78))
+        : AppColors.textMuted(isDark);
+    final surface = isMe
+        ? (isDark ? const Color(0xFF1C1C20) : Colors.white.withValues(alpha: 0.14))
+        : AppColors.elevatedSurface(isDark);
+    final border = isMe
+        ? Colors.white.withValues(alpha: isDark ? 0.14 : 0.24)
+        : AppColors.dividerColor(isDark);
+    final initials = contact.displayLabel.isNotEmpty
+        ? contact.displayLabel[0].toUpperCase()
+        : '#';
+
+    return Container(
+      constraints: BoxConstraints(
+        minWidth: context.dp(208),
+        maxWidth: (MediaQuery.sizeOf(context).width * 0.68).clamp(216.0, 276.0),
+      ),
+      padding: EdgeInsets.all(context.dp(10)),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(context.dp(14)),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: context.dp(20),
+                backgroundColor: isMe
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : AppColors.surfaceCard(isDark),
+                child: Text(
+                  initials,
+                  style: TextStyle(
+                    fontSize: context.sp(15),
+                    fontWeight: FontWeight.w700,
+                    color: textMain,
+                  ),
+                ),
+              ),
+              SizedBox(width: context.dp(10)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      contact.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: context.sp(14),
+                        fontWeight: FontWeight.w700,
+                        color: textMain,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.phone_outlined,
+                          size: context.dp(12.5),
+                          color: textMuted,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            contact.phone.isNotEmpty
+                                ? contact.phone
+                                : 'No phone number',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: context.sp(12.5),
+                              color: textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (contact.phone.isNotEmpty) ...[
+            SizedBox(height: context.dp(10)),
+            Row(
+              children: [
+                Expanded(
+                  child: _CardActionButton(
+                    icon: Icons.copy_rounded,
+                    label: 'Copy',
+                    textColor: textMain,
+                    borderColor: border,
+                    onTap: () => _copyNumber(context),
+                  ),
+                ),
+                SizedBox(width: context.dp(8)),
+                Expanded(
+                  child: _CardActionButton(
+                    icon: Icons.call_rounded,
+                    label: 'Call',
+                    textColor: textMain,
+                    borderColor: border,
+                    onTap: () => _callNumber(context),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          SizedBox(height: context.dp(6)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Contact',
+                style: TextStyle(
+                  fontSize: context.sp(10.5),
+                  fontWeight: FontWeight.w600,
+                  color: textMuted,
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    timeText,
+                    style: TextStyle(
+                      fontSize: context.sp(10.5),
+                      color: textMuted,
+                    ),
+                  ),
+                  if (isMe) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      isRead ? Icons.done_all_rounded : Icons.done_rounded,
+                      size: context.dp(13.5),
+                      color: isRead ? colorScheme.primary : textMuted,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chat bubble card displaying a shared Cuqter app user account with a
+/// tap-to-view-profile action.
+class SharedUserBubbleCard extends StatelessWidget {
+  final SharedUserPayload user;
+  final bool isMe;
+  final String timeText;
+  final bool isRead;
+  final VoidCallback onViewProfile;
+
+  const SharedUserBubbleCard({
+    super.key,
+    required this.user,
+    required this.isMe,
+    required this.timeText,
+    required this.isRead,
+    required this.onViewProfile,
+  });
+
+  ImageProvider? _resolveAvatar() {
+    if (user.profilepic.isEmpty) return null;
+    if (user.profilepic.startsWith('http')) {
+      return ResizeImage(
+        CachedNetworkImageProvider(user.profilepic),
+        width: 128,
+        height: 128,
+      );
+    }
+    return AssetImage(user.profilepic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
+    final textMain = isMe
+        ? (isDark ? AppColors.darkTextPrimary : Colors.white)
+        : AppColors.textMain(isDark);
+    final textMuted = isMe
+        ? (isDark ? AppColors.darkTextSecondary : Colors.white.withValues(alpha: 0.78))
+        : AppColors.textMuted(isDark);
+    final surface = isMe
+        ? (isDark ? const Color(0xFF1C1C20) : Colors.white.withValues(alpha: 0.14))
+        : AppColors.elevatedSurface(isDark);
+    final border = isMe
+        ? Colors.white.withValues(alpha: isDark ? 0.14 : 0.24)
+        : AppColors.dividerColor(isDark);
+    final initials = user.name.isNotEmpty ? user.name[0].toUpperCase() : 'U';
+
+    return Container(
+      constraints: BoxConstraints(
+        minWidth: context.dp(208),
+        maxWidth: (MediaQuery.sizeOf(context).width * 0.68).clamp(216.0, 276.0),
+      ),
+      padding: EdgeInsets.all(context.dp(10)),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(context.dp(14)),
+        border: Border.all(color: border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: context.dp(20),
+                backgroundColor: isMe
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : AppColors.surfaceCard(isDark),
+                backgroundImage: _resolveAvatar(),
+                onBackgroundImageError:
+                    user.profilepic.isNotEmpty ? (_, _) {} : null,
+                child: user.profilepic.isEmpty
+                    ? Text(
+                        initials,
+                        style: TextStyle(
+                          fontSize: context.sp(15),
+                          fontWeight: FontWeight.w700,
+                          color: textMain,
+                        ),
+                      )
+                    : null,
+              ),
+              SizedBox(width: context.dp(10)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: context.sp(14),
+                        fontWeight: FontWeight.w700,
+                        color: textMain,
+                      ),
+                    ),
+                    if (user.username.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '@${user.username}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: context.sp(12),
+                          color: textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: context.dp(10)),
+          _CardActionButton(
+            icon: Icons.person_outline_rounded,
+            label: 'View Profile',
+            textColor: textMain,
+            borderColor: border,
+            onTap: onViewProfile,
+          ),
+          SizedBox(height: context.dp(6)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Cuqter User',
+                style: TextStyle(
+                  fontSize: context.sp(10.5),
+                  fontWeight: FontWeight.w600,
+                  color: textMuted,
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    timeText,
+                    style: TextStyle(
+                      fontSize: context.sp(10.5),
+                      color: textMuted,
+                    ),
+                  ),
+                  if (isMe) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      isRead ? Icons.done_all_rounded : Icons.done_rounded,
+                      size: context.dp(13.5),
+                      color: isRead ? colorScheme.primary : textMuted,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CardActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color textColor;
+  final Color borderColor;
+  final VoidCallback onTap;
+
+  const _CardActionButton({
+    required this.icon,
+    required this.label,
+    required this.textColor,
+    required this.borderColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(context.dp(10)),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            vertical: context.dp(7),
+            horizontal: context.dp(10),
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(context.dp(10)),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: context.dp(14), color: textColor),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: context.sp(12),
+                  fontWeight: FontWeight.w600,
+                  color: textColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet allowing the user to enter and send a phone contact card
+/// (name + phone number) inside a chat thread.
+class ShareContactBottomSheet extends StatefulWidget {
+  final ValueChanged<SharedContactPayload> onSend;
+
+  const ShareContactBottomSheet({
+    super.key,
+    required this.onSend,
+  });
+
+  @override
+  State<ShareContactBottomSheet> createState() =>
+      _ShareContactBottomSheetState();
+}
+
+class _ShareContactBottomSheetState extends State<ShareContactBottomSheet> {
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _nameController.text.trim();
+    final phone = _phoneController.text.trim();
+    if (name.isEmpty) {
+      setState(() => _errorText = 'Please enter a contact name');
+      return;
+    }
+    if (phone.isEmpty || phone.replaceAll(RegExp(r'[^0-9]'), '').length < 5) {
+      setState(() => _errorText = 'Please enter a valid phone number');
+      return;
+    }
+    Navigator.pop(context);
+    widget.onSend(SharedContactPayload(name: name, phone: phone));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textMain = AppColors.textMain(isDark);
+    final textMuted = AppColors.textMuted(isDark);
+    final surface = AppColors.modalSurface(isDark);
+    final border = AppColors.modalBorder(isDark);
+    final elevated = AppColors.elevatedSurface(isDark);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: Container(
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border.all(color: border, width: 1.25),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          context.dp(20),
+          context.dp(12),
+          context.dp(20),
+          context.dp(20) + MediaQuery.paddingOf(context).bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.dividerColor(isDark),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              SizedBox(height: context.dp(16)),
+              Row(
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(context.dp(8)),
+                    decoration: BoxDecoration(
+                      color: elevated,
+                      borderRadius: BorderRadius.circular(context.dp(12)),
+                    ),
+                    child: Icon(
+                      Icons.contacts_rounded,
+                      size: context.dp(20),
+                      color: textMain,
+                    ),
+                  ),
+                  SizedBox(width: context.dp(12)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Share Contact',
+                          style: TextStyle(
+                            fontSize: context.sp(17),
+                            fontWeight: FontWeight.w800,
+                            color: textMain,
+                          ),
+                        ),
+                        Text(
+                          'Send a name and phone number',
+                          style: TextStyle(
+                            fontSize: context.sp(12.5),
+                            color: textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: context.dp(18)),
+              TextField(
+                controller: _nameController,
+                textInputAction: TextInputAction.next,
+                textCapitalization: TextCapitalization.words,
+                style: TextStyle(color: textMain, fontSize: context.sp(14.5)),
+                onChanged: (_) {
+                  if (_errorText != null) setState(() => _errorText = null);
+                },
+                decoration: InputDecoration(
+                  labelText: 'Contact name',
+                  hintText: 'e.g. Arun Kumar',
+                  prefixIcon: Icon(
+                    Icons.person_outline_rounded,
+                    color: textMuted,
+                    size: context.dp(20),
+                  ),
+                  filled: true,
+                  fillColor: elevated,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(context.dp(14)),
+                    borderSide: BorderSide(color: AppColors.dividerColor(isDark)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(context.dp(14)),
+                    borderSide: BorderSide(color: AppColors.dividerColor(isDark)),
+                  ),
+                ),
+              ),
+              SizedBox(height: context.dp(12)),
+              TextField(
+                controller: _phoneController,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.done,
+                style: TextStyle(color: textMain, fontSize: context.sp(14.5)),
+                onChanged: (_) {
+                  if (_errorText != null) setState(() => _errorText = null);
+                },
+                onSubmitted: (_) => _submit(),
+                decoration: InputDecoration(
+                  labelText: 'Phone number',
+                  hintText: 'e.g. +91 98765 43210',
+                  prefixIcon: Icon(
+                    Icons.phone_outlined,
+                    color: textMuted,
+                    size: context.dp(20),
+                  ),
+                  filled: true,
+                  fillColor: elevated,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(context.dp(14)),
+                    borderSide: BorderSide(color: AppColors.dividerColor(isDark)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(context.dp(14)),
+                    borderSide: BorderSide(color: AppColors.dividerColor(isDark)),
+                  ),
+                ),
+              ),
+              if (_errorText != null) ...[
+                SizedBox(height: context.dp(8)),
+                Text(
+                  _errorText!,
+                  style: TextStyle(
+                    fontSize: context.sp(12.5),
+                    color: AppColors.errorFailed,
+                  ),
+                ),
+              ],
+              SizedBox(height: context.dp(18)),
+              SizedBox(
+                height: context.dp(46),
+                child: FilledButton.icon(
+                  onPressed: _submit,
+                  icon: Icon(Icons.send_rounded, size: context.dp(18)),
+                  label: const Text(
+                    'Send Contact',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: textMain,
+                    foregroundColor: isDark
+                        ? AppColors.darkBackground
+                        : AppColors.lightBackground,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(context.dp(14)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet listing Cuqter app user accounts so the sender can pick and
+/// share an account card directly in the chat thread.
+class ShareUserBottomSheet extends StatefulWidget {
+  final String currentUserId;
+  final ValueChanged<SharedUserPayload> onUserSelected;
+
+  const ShareUserBottomSheet({
+    super.key,
+    required this.currentUserId,
+    required this.onUserSelected,
+  });
+
+  @override
+  State<ShareUserBottomSheet> createState() => _ShareUserBottomSheetState();
+}
+
+class _ShareUserBottomSheetState extends State<ShareUserBottomSheet> {
+  final TextEditingController _searchController = TextEditingController();
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  late final Stream<DocumentSnapshot> _currentUserStream;
+  late final Stream<QuerySnapshot> _usersStream;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _currentUserStream = _firestore
+        .collection('users')
+        .doc(widget.currentUserId)
+        .snapshots();
+    _usersStream = _firestore.collection('users').snapshots();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textMain = AppColors.textMain(isDark);
+    final textMuted = AppColors.textMuted(isDark);
+    final surface = AppColors.modalSurface(isDark);
+    final border = AppColors.modalBorder(isDark);
+    final elevated = AppColors.elevatedSurface(isDark);
+
+    return Container(
+      height: MediaQuery.sizeOf(context).height * 0.72,
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: Border.all(color: border, width: 1.25),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        context.dp(16),
+        context.dp(12),
+        context.dp(16),
+        MediaQuery.paddingOf(context).bottom + context.dp(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.dividerColor(isDark),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          SizedBox(height: context.dp(14)),
+          Row(
+            children: [
+              Container(
+                padding: EdgeInsets.all(context.dp(8)),
+                decoration: BoxDecoration(
+                  color: elevated,
+                  borderRadius: BorderRadius.circular(context.dp(12)),
+                ),
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  size: context.dp(20),
+                  color: textMain,
+                ),
+              ),
+              SizedBox(width: context.dp(12)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Share User Account',
+                      style: TextStyle(
+                        fontSize: context.sp(17),
+                        fontWeight: FontWeight.w800,
+                        color: textMain,
+                      ),
+                    ),
+                    Text(
+                      'Select a Cuqter account to send',
+                      style: TextStyle(
+                        fontSize: context.sp(12.5),
+                        color: textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: context.dp(14)),
+          TextField(
+            controller: _searchController,
+            style: TextStyle(color: textMain, fontSize: context.sp(14)),
+            onChanged: (value) =>
+                setState(() => _query = value.trim().toLowerCase()),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Search by name or @username...',
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                color: textMuted,
+                size: context.dp(20),
+              ),
+              filled: true,
+              fillColor: elevated,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(context.dp(16)),
+                borderSide: BorderSide.none,
+              ),
+            ),
+          ),
+          SizedBox(height: context.dp(12)),
+          Expanded(
+            child: StreamBuilder<DocumentSnapshot>(
+              stream: _currentUserStream,
+              builder: (context, meSnapshot) {
+                final myData =
+                    meSnapshot.data?.data() as Map<String, dynamic>?;
+                final myContacts =
+                    (myData?['contacts'] as List<dynamic>? ?? [])
+                        .whereType<String>()
+                        .toSet();
+
+                return StreamBuilder<QuerySnapshot>(
+                  stream: _usersStream,
+                  builder: (context, usersSnapshot) {
+                    if (usersSnapshot.connectionState ==
+                        ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    final docs = usersSnapshot.data?.docs ?? [];
+                    final filtered = docs.where((doc) {
+                      if (doc.id == widget.currentUserId) return false;
+                      final data = doc.data() as Map<String, dynamic>?;
+                      if (data == null) return false;
+                      final name = data['name']?.toString().trim() ?? '';
+                      final username =
+                          data['username']?.toString().trim() ?? '';
+                      if (name.isEmpty && username.isEmpty) return false;
+
+                      final isFriend = myContacts.contains(doc.id);
+                      final isPrivate =
+                          data['isPrivate'] == true ||
+                          data['privacy_is_private'] == true;
+                      if (isPrivate && !isFriend) return false;
+
+                      if (_query.isEmpty) return isFriend;
+                      return name.toLowerCase().contains(_query) ||
+                          username.toLowerCase().contains(_query);
+                    }).toList();
+
+                    if (filtered.isEmpty) {
+                      return Center(
+                        child: Text(
+                          _query.isEmpty
+                              ? 'Search to find a Cuqter account'
+                              : 'No users found',
+                          style: TextStyle(
+                            fontSize: context.sp(14),
+                            color: textMuted,
+                          ),
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      itemCount: filtered.length,
+                      separatorBuilder: (_, _) => Divider(
+                        height: 1,
+                        indent: context.dp(58),
+                        color: AppColors.dividerColor(isDark),
+                      ),
+                      itemBuilder: (context, index) {
+                        final doc = filtered[index];
+                        final data = doc.data() as Map<String, dynamic>;
+                        final payload = SharedUserPayload(
+                          uid: doc.id,
+                          name: data['name']?.toString() ?? 'Cuqter User',
+                          username: data['username']?.toString() ?? '',
+                          bio: data['bio']?.toString() ?? '',
+                          profilepic: data['profilepic']?.toString() ?? '',
+                        );
+                        final initials = payload.name.isNotEmpty
+                            ? payload.name[0].toUpperCase()
+                            : 'U';
+
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(context.dp(12)),
+                          onTap: () {
+                            Navigator.pop(context);
+                            widget.onUserSelected(payload);
+                          },
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: context.dp(10),
+                              horizontal: context.dp(4),
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: context.dp(20),
+                                  backgroundColor: elevated,
+                                  backgroundImage: payload.profilepic.isNotEmpty
+                                      ? (payload.profilepic.startsWith('http')
+                                                ? ResizeImage(
+                                                    CachedNetworkImageProvider(
+                                                      payload.profilepic,
+                                                    ),
+                                                    width: 120,
+                                                    height: 120,
+                                                  )
+                                                : AssetImage(
+                                                    payload.profilepic,
+                                                  ))
+                                            as ImageProvider
+                                      : null,
+                                  child: payload.profilepic.isEmpty
+                                      ? Text(
+                                          initials,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            color: textMain,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                SizedBox(width: context.dp(12)),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        payload.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: context.sp(14.5),
+                                          fontWeight: FontWeight.w600,
+                                          color: textMain,
+                                        ),
+                                      ),
+                                      if (payload.username.isNotEmpty)
+                                        Text(
+                                          '@${payload.username}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: context.sp(12.5),
+                                            color: textMuted,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                huge.HugeIcon(
+                                  icon: huge.HugeIcons.strokeRoundedSent,
+                                  size: context.dp(18),
+                                  color: textMuted,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
