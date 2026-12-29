@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/widgets/compact_switch.dart';
+import 'package:cuqter/Screen/settings/labels_settings_page.dart';
 
 class AppearanceSettingsPage extends StatefulWidget {
   const AppearanceSettingsPage({super.key});
@@ -79,6 +80,10 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                   showNavLabels: showNavLabels,
                   showFriendsAlphabet: showFriendsAlphabet,
                 ),
+                SizedBox(height: context.dp(16)),
+                _buildSectionLabel('LABELS'),
+                SizedBox(height: context.dp(8)),
+                _buildLabelsNavigationCard(),
                 SizedBox(height: context.dp(20)),
               ],
             ),
@@ -565,6 +570,99 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                 SizedBox(width: context.dp(8)),
                 CompactSwitch(value: value, onChanged: onChanged),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLabelsNavigationCard() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard(isDark),
+        borderRadius: BorderRadius.circular(context.dp(16)),
+        border: Border.all(
+          color: AppColors.dividerColor(isDark),
+          width: 1.2,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(context.dp(15)),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () {
+              HapticFeedback.selectionClick();
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LabelsSettingsPage(),
+                ),
+              );
+            },
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(12),
+                vertical: context.dp(12),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: context.dp(36),
+                    height: context.dp(36),
+                    decoration: BoxDecoration(
+                      color: AppColors.elevatedSurface(isDark),
+                      borderRadius: BorderRadius.circular(context.dp(10)),
+                      border: Border.all(
+                        color: AppColors.dividerColor(isDark),
+                        width: 1,
+                      ),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        Icons.label_outline_rounded,
+                        color: AppColors.textMain(isDark),
+                        size: context.dp(19),
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: context.dp(12)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Labels',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: context.sp(14),
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textMain(isDark),
+                          ),
+                        ),
+                        SizedBox(height: context.dp(2)),
+                        Text(
+                          'View, create, and reorder chat filter labels',
+                          style: TextStyle(
+                            fontSize: context.sp(12),
+                            height: 1.3,
+                            color: AppColors.textMuted(isDark),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: context.dp(8)),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textMuted(isDark),
+                    size: context.dp(22),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

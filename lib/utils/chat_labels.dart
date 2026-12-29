@@ -88,7 +88,26 @@ bool userHasLabel(
   ).any((existing) => existing.toLowerCase() == target);
 }
 
-/// Returns all selectable labels (defaults + user custom + any assigned).
+/// Parses `label_order` list from a user doc.
+List<String> parseLabelOrder(Map<String, dynamic>? userData) {
+  final rawList = userData?['label_order'];
+  if (rawList is! List) return <String>[];
+
+  final seen = <String>{};
+  final result = <String>[];
+  for (final item in rawList) {
+    final normalized = normalizeChatLabel(item.toString());
+    if (normalized.isEmpty) continue;
+    final lower = normalized.toLowerCase();
+    if (seen.add(lower)) {
+      result.add(normalized);
+    }
+  }
+  return result;
+}
+
+/// Returns all selectable labels (defaults + user custom + any assigned),
+/// ordered according to `label_order` when present.
 List<String> collectAvailableLabels(Map<String, dynamic>? userData) {
   final seen = <String>{};
   final result = <String>[];
@@ -101,6 +120,9 @@ List<String> collectAvailableLabels(Map<String, dynamic>? userData) {
     }
   }
 
+  for (final ordered in parseLabelOrder(userData)) {
+    addUnique(ordered);
+  }
   for (final preset in kDefaultChatLabels) {
     addUnique(preset);
   }
@@ -272,5 +294,24 @@ class ChatLabelRepository {
     });
 
     await userRef.update(updates);
+  }
+
+  /// Persists the user's preferred label display order in `label_order`.
+  Future<void> saveLabelOrder({
+    required String currentUserId,
+    required List<String> order,
+  }) async {
+    final seen = <String>{};
+    final normalized = <String>[];
+    for (final item in order) {
+      final value = normalizeChatLabel(item);
+      if (value.isEmpty) continue;
+      if (seen.add(value.toLowerCase())) {
+        normalized.add(value);
+      }
+    }
+    await _firestore.collection('users').doc(currentUserId).update({
+      'label_order': normalized,
+    });
   }
 }
