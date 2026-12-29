@@ -9,14 +9,17 @@ import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/animated_send_button.dart';
+import 'package:cuqter/widgets/chat_attachment_menu.dart';
 import 'package:cuqter/widgets/chat_message_text.dart';
 import 'package:cuqter/widgets/group_widgets.dart';
 import 'package:cuqter/widgets/inline_audio_player.dart';
+import 'package:cuqter/widgets/shared_entity_cards.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
@@ -446,75 +449,180 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     }
   }
 
-  void _showAttachmentSheet() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fg = AppColors.textMain(isDark);
-    final muted = AppColors.textMuted(isDark);
-    final divider = AppColors.dividerColor(isDark);
+  Future<void> _pickGalleryMedia() async {
+    try {
+      final picked = await _imagePicker.pickMedia();
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      final name = picked.name;
+      final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+      final isVideo = const {
+        'mp4',
+        'mov',
+        'avi',
+        'mkv',
+        'webm',
+        'm4v',
+      }.contains(ext);
+      await _uploadAndSendMedia(
+        bytes: bytes,
+        fileName: name,
+        resourceType: isVideo ? 'video' : 'image',
+        messageType: isVideo ? 'video' : 'image',
+        previewText: isVideo ? 'Video' : 'Photo',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Failed to pick media.', isError: true);
+    }
+  }
 
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.modalSurface(isDark),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(context.dp(22)),
+  Future<void> _pickAudio() async {
+    try {
+      final result = await FilePicker.pickFiles(type: FileType.audio);
+      if (result == null || result.files.isEmpty) return;
+      final file = result.files.single;
+      final bytes = await file.readAsBytes();
+      await _uploadAndSendMedia(
+        bytes: bytes,
+        fileName: file.name,
+        resourceType: 'video',
+        messageType: 'audio',
+        previewText: 'Audio',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Failed to pick audio.', isError: true);
+    }
+  }
+
+  Future<void> _sendLocation() async {
+    try {
+      LocationPermission permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied) {
+          if (!mounted) return;
+          showCustomSnackBar(
+            context,
+            'Location permission denied. Please allow location access.',
+            isError: true,
+          );
+          return;
+        }
+      }
+      if (permission == LocationPermission.deniedForever) {
+        if (!mounted) return;
+        showCustomSnackBar(
+          context,
+          'Location permission permanently denied. Please enable it in settings.',
+          isError: true,
+        );
+        return;
+      }
+      if (!kIsWeb) {
+        final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+        if (!serviceEnabled) {
+          if (!mounted) return;
+          showCustomSnackBar(
+            context,
+            'Location services are disabled. Please enable GPS.',
+            isError: true,
+          );
+          return;
+        }
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
         ),
-        side: BorderSide(color: AppColors.modalBorder(isDark)),
+      );
+      final coords = '${position.latitude},${position.longitude}';
+      await _groupService.sendMediaMessage(
+        groupId: widget.groupId,
+        type: 'location',
+        mediaUrl: coords,
+        previewText: coords,
+      );
+      _scrollToBottom();
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Failed to share location.', isError: true);
+    }
+  }
+
+  Future<void> _openUserShareSheet() async {
+    final uid = _currentUid;
+    if (uid == null) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
+      builder: (_) => ShareUserBottomSheet(
+        currentUserId: uid,
+        onUserSelected: (payload) async {
+          try {
+            await _groupService.sendMediaMessage(
+              groupId: widget.groupId,
+              type: 'user',
+              mediaUrl: '',
+              previewText: payload.toJsonString(),
+            );
+            _scrollToBottom();
+          } catch (_) {
+            if (!mounted) return;
+            showCustomSnackBar(
+              context,
+              'Failed to share user.',
+              isError: true,
+            );
+          }
+        },
       ),
-      builder: (sheetContext) {
+    );
+  }
+
+  void _showAttachmentSheet() {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.transparent,
+      builder: (dialogContext) {
         return SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              context.dp(16),
-              context.dp(12),
-              context.dp(16),
-              context.dp(20),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: context.dp(36),
-                  height: context.dp(4),
-                  decoration: BoxDecoration(
-                    color: divider,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: context.dp(12),
+                bottom: context.dp(68),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: ChatAttachmentMenu(
+                  onGalleryTap: () {
+                    Navigator.of(dialogContext).pop();
+                    _pickGalleryMedia();
+                  },
+                  onAudioTap: () {
+                    Navigator.of(dialogContext).pop();
+                    _pickAudio();
+                  },
+                  onDocumentTap: () {
+                    Navigator.of(dialogContext).pop();
+                    _pickDocument();
+                  },
+                  onLocationTap: () {
+                    Navigator.of(dialogContext).pop();
+                    _sendLocation();
+                  },
+                  onUserTap: () {
+                    Navigator.of(dialogContext).pop();
+                    _openUserShareSheet();
+                  },
+                  footerText: 'Shared with all members in this group',
                 ),
-                SizedBox(height: context.dp(16)),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _AttachmentOption(
-                      icon: huge.HugeIcons.strokeRoundedImage01,
-                      label: 'Photo',
-                      color: const Color(0xFF2563EB),
-                      fg: fg,
-                      onTap: _pickImage,
-                    ),
-                    _AttachmentOption(
-                      icon: huge.HugeIcons.strokeRoundedVideo01,
-                      label: 'Video',
-                      color: const Color(0xFF7C3AED),
-                      fg: fg,
-                      onTap: _pickVideo,
-                    ),
-                    _AttachmentOption(
-                      icon: huge.HugeIcons.strokeRoundedFile01,
-                      label: 'Document',
-                      color: const Color(0xFF0D9488),
-                      fg: fg,
-                      onTap: _pickDocument,
-                    ),
-                  ],
-                ),
-                SizedBox(height: context.dp(6)),
-                Text(
-                  'Files are shared with all members in this group',
-                  style: TextStyle(color: muted, fontSize: context.sp(11.5)),
-                ),
-              ],
+              ),
             ),
           ),
         );
