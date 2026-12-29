@@ -27,6 +27,11 @@ import 'package:cuqter/Screen/chat/share_intent_screen.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/chat_filter_chips.dart';
 import 'package:cuqter/widgets/empty_chat_list_state.dart';
+import 'package:cuqter/Screen/groups/create_group_screen.dart';
+import 'package:cuqter/Screen/groups/group_chat_screen.dart';
+import 'package:cuqter/models/group_model.dart';
+import 'package:cuqter/services/group_service.dart';
+import 'package:cuqter/widgets/group_widgets.dart';
 
 class Homepage extends StatefulWidget {
   final bool isDesktop;
@@ -587,6 +592,152 @@ class _HomepageState extends State<Homepage>
     );
   }
 
+  void _openCreateGroup() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CreateGroupScreen()),
+    );
+  }
+
+  Widget _buildGroupsTabView({
+    required BuildContext context,
+    required String currentUid,
+    required List<QueryDocumentSnapshot> allUserDocs,
+    required List<dynamic> myContacts,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+    final divider = AppColors.dividerColor(isDark);
+
+    return StreamBuilder<List<GroupModel>>(
+      stream: GroupService().getUserGroups(currentUid),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final groups = snapshot.data ?? const <GroupModel>[];
+        if (groups.isEmpty) {
+          return AnimatedSwitcher(
+            duration: const Duration(milliseconds: 180),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: RepaintBoundary(
+              key: const ValueKey('empty_groups'),
+              child: EmptyChatListState(
+                mood: MascotMood.lively,
+                showAvatarRow: true,
+                showStartChatButton: false,
+                onCreateGroup: _openCreateGroup,
+                onStartChat: _openContactList,
+                avatarUrls: _extractPreviewAvatarUrls(
+                  allUserDocs,
+                  myContacts,
+                  currentUid,
+                ),
+              ),
+            ),
+          );
+        }
+
+        return Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.dp(14),
+                context.dp(6),
+                context.dp(14),
+                context.dp(4),
+              ),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _openCreateGroup,
+                  icon: Icon(Icons.group_add_rounded, size: context.dp(17)),
+                  label: Text(
+                    'New Group',
+                    style: TextStyle(
+                      fontSize: context.sp(13),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                itemCount: groups.length,
+                separatorBuilder: (_, _) =>
+                    Divider(height: 1, indent: context.dp(72), color: divider),
+                itemBuilder: (context, index) {
+                  final group = groups[index];
+                  final lastMsg = group.lastMessage;
+                  final subtitleText = lastMsg != null
+                      ? lastMsg.text
+                      : '${group.memberCount} members';
+                  return Material(
+                    color: Colors.transparent,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: context.dp(14),
+                        vertical: context.dp(4),
+                      ),
+                      leading: GroupAvatar(
+                        name: group.name,
+                        avatarColor: group.avatarColor,
+                        size: context.dp(46),
+                      ),
+                      title: Text(
+                        group.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: fg,
+                          fontSize: context.sp(15),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      subtitle: Text(
+                        subtitleText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: context.sp(12.5),
+                        ),
+                      ),
+                      trailing: Text(
+                        '${group.memberCount}',
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: context.sp(11.5),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => GroupChatScreen(
+                              groupId: group.id,
+                              initialGroup: group,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _openContactList() {
     Navigator.push(
       context,
@@ -983,6 +1134,16 @@ class _HomepageState extends State<Homepage>
                         }
                       }
 
+                      if (_selectedFilter == ChatFilter.groups &&
+                          currentUid != null) {
+                        return _buildGroupsTabView(
+                          context: context,
+                          currentUid: currentUid,
+                          allUserDocs: allUserDocs,
+                          myContacts: myContacts,
+                        );
+                      }
+
                       var users = baseUsers.where((doc) {
                         if (currentUid == null) return false;
                         switch (_selectedFilter) {
@@ -992,9 +1153,7 @@ class _HomepageState extends State<Homepage>
                             final chatId = getChatId(currentUid, doc.id);
                             return (_unreadCounts[chatId] ?? 0) > 0;
                           case ChatFilter.groups:
-                            final data = doc.data() as Map<String, dynamic>?;
-                            return data?['isGroup'] == true ||
-                                data?['type'] == 'group';
+                            return false;
                         }
                       }).toList();
 
@@ -1050,12 +1209,7 @@ class _HomepageState extends State<Homepage>
                                   : null,
                               onCreateGroup:
                                   _selectedFilter == ChatFilter.groups
-                                  ? () => showCustomSnackBar(
-                                      context,
-                                      'Create Group is coming soon!',
-                                      type: SnackBarType.info,
-                                      duration: const Duration(seconds: 2),
-                                    )
+                                  ? _openCreateGroup
                                   : null,
                               onStartChat: _openContactList,
                               avatarUrls: _extractPreviewAvatarUrls(

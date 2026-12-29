@@ -1,0 +1,318 @@
+rules_version = '2';
+
+// Cloud Firestore Security Rules for Cuqter.
+// NOTE: Treat these rules as a prototype — review and test thoroughly with
+// the Firebase Emulator Suite before deploying to production.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Core Auth & Utility Helpers
+    // -------------------------------------------------------------------------
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // -------------------------------------------------------------------------
+    // Group Helpers & Domain Validators
+    // -------------------------------------------------------------------------
+
+    function groupPath(groupId) {
+      return /databases/$(database)/documents/groups/$(groupId);
+    }
+
+    function isGroupMemberData(data) {
+      return isSignedIn()
+        && data.memberIds is list
+        && request.auth.uid in data.memberIds;
+    }
+
+    function isGroupAdminData(data) {
+      return isSignedIn()
+        && data.roles is map
+        && data.roles.get(request.auth.uid, '') == 'admin';
+    }
+
+    function isGroupMember(groupId) {
+      return isSignedIn()
+        && exists(groupPath(groupId))
+        && isGroupMemberData(get(groupPath(groupId)).data);
+    }
+
+    function isGroupMemberAfter(groupId) {
+      return isSignedIn()
+        && existsAfter(groupPath(groupId))
+        && isGroupMemberData(getAfter(groupPath(groupId)).data);
+    }
+
+    function isGroupAdmin(groupId) {
+      return isSignedIn()
+        && exists(groupPath(groupId))
+        && isGroupAdminData(get(groupPath(groupId)).data);
+    }
+
+    function isValidGroupName(name) {
+      return name is string && name.size() > 0 && name.size() <= 50;
+    }
+
+    function isValidGroupDescription(description) {
+      return description is string && description.size() <= 150;
+    }
+
+    function isValidAvatarColor(color) {
+      return color is string && color.size() >= 4 && color.size() <= 9;
+    }
+
+    function isValidLastMessage(lastMsg) {
+      return lastMsg == null || (
+        lastMsg is map
+        && lastMsg.keys().hasAll(['text', 'senderId', 'senderName', 'sentAt'])
+        && lastMsg.keys().hasOnly(['text', 'senderId', 'senderName', 'sentAt'])
+        && lastMsg.text is string
+        && lastMsg.text.size() > 0
+        && lastMsg.text.size() <= 4000
+        && lastMsg.senderId is string
+        && lastMsg.senderId.size() > 0
+        && lastMsg.senderId.size() <= 128
+        && lastMsg.senderName is string
+        && lastMsg.senderName.size() <= 100
+        && (lastMsg.sentAt == null || lastMsg.sentAt is timestamp)
+      );
+    }
+
+    // Validator called on both create and update for groups/{groupId}.
+    function isValidGroupData(data) {
+      return data.keys().hasAll([
+          'name',
+          'description',
+          'avatarColor',
+          'createdBy',
+          'memberIds',
+          'roles'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'description',
+          'avatarColor',
+          'createdBy',
+          'createdAt',
+          'updatedAt',
+          'memberIds',
+          'roles',
+          'lastMessage'
+        ])
+        && isValidGroupName(data.name)
+        && isValidGroupDescription(data.description)
+        && isValidAvatarColor(data.avatarColor)
+        && data.createdBy is string
+        && data.createdBy.size() > 0
+        && data.createdBy.size() <= 128
+        && data.memberIds is list
+        && data.memberIds.size() >= 1
+        && data.memberIds.size() <= 500
+        && data.roles is map
+        && data.roles.size() >= 1
+        && data.roles.size() <= 500
+        && (!('createdAt' in data) || data.createdAt == null || data.createdAt is timestamp)
+        && (!('updatedAt' in data) || data.updatedAt == null || data.updatedAt is timestamp)
+        && (!('lastMessage' in data) || isValidLastMessage(data.lastMessage));
+    }
+
+    function isValidGroupMessage(data) {
+      return data.keys().hasAll([
+          'senderId',
+          'senderName',
+          'text',
+          'type',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'senderId',
+          'senderName',
+          'text',
+          'type',
+          'createdAt'
+        ])
+        && data.senderId is string
+        && data.senderId.size() > 0
+        && data.senderId.size() <= 128
+        && data.senderName is string
+        && data.senderName.size() <= 100
+        && data.text is string
+        && data.text.size() > 0
+        && data.text.size() <= 4000
+        && data.type in ['text', 'system']
+        && (data.createdAt == null || data.createdAt is timestamp);
+    }
+
+    // -------------------------------------------------------------------------
+    // Groups & Group Messages
+    // -------------------------------------------------------------------------
+
+    match /groups/{groupId} {
+      // Only authenticated group members can read a group document.
+      // Works with query: .where('memberIds', arrayContains: request.auth.uid)
+      allow read: if isGroupMemberData(resource.data);
+
+      // Authenticated users can create a group if they are the creator,
+      // included in memberIds, assigned 'admin' role, and provide a valid name.
+      allow create: if isSignedIn()
+        && isValidGroupData(request.resource.data)
+        && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.roles.get(request.auth.uid, '') == 'admin'
+        && request.resource.data.createdBy == request.auth.uid;
+
+      // Admins can update metadata (name, description, avatarColor) and manage
+      // memberIds/roles (plus lastMessage/updatedAt).
+      // Any existing member can update ONLY lastMessage and updatedAt when
+      // sending a message.
+      allow update: if isSignedIn()
+        && isValidGroupData(request.resource.data)
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.get('createdAt', null) == resource.data.get('createdAt', null)
+        && (
+          (
+            isGroupAdminData(resource.data)
+            && changedKeys().hasOnly([
+              'name',
+              'description',
+              'avatarColor',
+              'memberIds',
+              'roles',
+              'lastMessage',
+              'updatedAt'
+            ])
+          )
+          || (
+            isGroupMemberData(resource.data)
+            && changedKeys().hasOnly(['lastMessage', 'updatedAt'])
+            && request.resource.data.lastMessage is map
+            && request.resource.data.lastMessage.senderId == request.auth.uid
+          )
+        );
+
+      // Only group admins can delete a group.
+      allow delete: if isGroupAdminData(resource.data);
+
+      match /messages/{messageId} {
+        // Only existing members of the parent group can read messages.
+        allow read: if isSignedIn()
+          && exists(groupPath(groupId))
+          && request.auth.uid in get(groupPath(groupId)).data.memberIds;
+
+        // Only authenticated group members can create messages.
+        // Uses getAfter() strictly when the group is being created in the same
+        // atomic batch as the initial system message (GroupService.createGroup).
+        allow create: if isSignedIn()
+          && (
+            isGroupMember(groupId)
+            || (!exists(groupPath(groupId)) && isGroupMemberAfter(groupId))
+          )
+          && isValidGroupMessage(request.resource.data)
+          && request.resource.data.senderId == request.auth.uid;
+
+        // Messages are immutable; only group admins may delete for moderation.
+        allow update: if false;
+        allow delete: if isGroupAdmin(groupId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Existing App Collections (kept accessible to authenticated users)
+    // -------------------------------------------------------------------------
+
+    match /users/{userId} {
+      // Authenticated users can discover/read profiles for chat, search, and
+      // group member selection.
+      allow read: if isSignedIn();
+      allow create, delete: if isOwner(userId);
+      // Owners can update their own profile; other authenticated users can
+      // merge contact/interaction fields (e.g. ChatScreen adds mutual contacts).
+      allow update: if isOwner(userId)
+        || (
+          isSignedIn()
+          && changedKeys().hasOnly([
+            'contacts',
+            'friends',
+            'unreadCount',
+            'lastMessage',
+            'lastMessageTime',
+            'updatedAt'
+          ])
+        );
+
+      // Owner-only private subcollections.
+      match /devices/{deviceId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /sessions/{sessionId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /blocked/{blockedId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      match /blocked_users/{blockedId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Cross-user interaction subcollections used by chat, calls, and
+      // friend requests.
+      match /contacts/{contactId} {
+        allow read, write: if isSignedIn();
+      }
+
+      match /friend_requests/{requestId} {
+        allow read, write: if isSignedIn();
+      }
+
+      match /notifications/{notificationId} {
+        allow read, write: if isSignedIn();
+      }
+
+      match /call_history/{callId} {
+        allow read, write: if isSignedIn();
+      }
+    }
+
+    match /chats/{chatId} {
+      allow read, write: if isSignedIn();
+
+      match /messages/{messageId} {
+        allow read, write: if isSignedIn();
+      }
+    }
+
+    match /statuses/{statusId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /userNotifications/{notificationId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /support_reports/{reportId} {
+      allow create: if isSignedIn();
+      allow read, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Default Deny
+    // -------------------------------------------------------------------------
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

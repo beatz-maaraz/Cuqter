@@ -333,38 +333,16 @@ class _EmptyChatListStateState extends State<EmptyChatListState>
                               borderRadius: BorderRadius.circular(24),
                             ),
                           ),
-                          child: Row(
+                          child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.group_add_rounded, size: 18),
-                              const SizedBox(width: 8),
-                              const Text(
+                              Icon(Icons.group_add_rounded, size: 18),
+                              SizedBox(width: 8),
+                              Text(
                                 'Create Group',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.textMain(
-                                    isDark,
-                                  ).withValues(alpha: isDark ? 0.14 : 0.08),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  'Soon',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.textMuted(isDark),
-                                    letterSpacing: 0.2,
-                                  ),
                                 ),
                               ),
                             ],

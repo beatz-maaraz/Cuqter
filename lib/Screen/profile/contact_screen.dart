@@ -6,10 +6,10 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:provider/provider.dart';
 import 'package:cuqter/providers/theme_provider.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
+import 'package:cuqter/Screen/groups/create_group_screen.dart';
 import 'package:cuqter/Screen/home/search_screen.dart';
 import 'package:cuqter/Screen/profile/qr_scanner_page.dart';
 import 'package:cuqter/utils/colors.dart';
-import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 
 class ContactScreen extends StatefulWidget {
@@ -53,7 +53,9 @@ class _ContactScreenState extends State<ContactScreen> {
     final idx = sortedKeys.indexOf(letter);
     if (idx < 0) return;
     final maxExtent = _scrollController.position.maxScrollExtent;
-    final fraction = sortedKeys.length <= 1 ? 0.0 : idx / (sortedKeys.length - 1);
+    final fraction = sortedKeys.length <= 1
+        ? 0.0
+        : idx / (sortedKeys.length - 1);
     _scrollController.animateTo(
       (maxExtent * fraction).clamp(0.0, maxExtent),
       duration: const Duration(milliseconds: 220),
@@ -178,11 +180,11 @@ class _ContactScreenState extends State<ContactScreen> {
                   );
                 },
                 onNewGroup: () {
-                  showCustomSnackBar(
+                  Navigator.push(
                     context,
-                    'Group chats are coming soon!',
-                    type: SnackBarType.info,
-                    duration: const Duration(seconds: 2),
+                    MaterialPageRoute(
+                      builder: (context) => const CreateGroupScreen(),
+                    ),
                   );
                 },
               ),
@@ -302,9 +304,7 @@ class _ContactScreenState extends State<ContactScreen> {
                                 padding: EdgeInsets.fromLTRB(
                                   context.dp(12),
                                   context.dp(4),
-                                  showAlphabet
-                                      ? context.dp(4)
-                                      : context.dp(12),
+                                  showAlphabet ? context.dp(4) : context.dp(12),
                                   context.dp(16),
                                 ),
                                 itemCount: sortedKeys.length,
@@ -411,10 +411,9 @@ class _ContactScreenState extends State<ContactScreen> {
                                                               ),
                                                       backgroundImage:
                                                           profilePic.isNotEmpty
-                                                          ? (profilePic
-                                                                        .startsWith(
-                                                                          'http',
-                                                                        )
+                                                          ? (profilePic.startsWith(
+                                                                      'http',
+                                                                    )
                                                                     ? ResizeImage(
                                                                         CachedNetworkImageProvider(
                                                                           profilePic,
@@ -481,8 +480,10 @@ class _ContactScreenState extends State<ContactScreen> {
                                                                   TextOverflow
                                                                       .ellipsis,
                                                               style: TextStyle(
-                                                                fontSize: context
-                                                                    .sp(12),
+                                                                fontSize:
+                                                                    context.sp(
+                                                                      12,
+                                                                    ),
                                                                 color: colorScheme
                                                                     .onSurface
                                                                     .withValues(
@@ -525,58 +526,60 @@ class _ContactScreenState extends State<ContactScreen> {
                             // Alphabet Scrollbar
                             if (showAlphabet)
                               Padding(
-                              padding: EdgeInsets.only(
-                                right: context.dp(6),
-                                left: context.dp(2),
-                                top: context.dp(4),
-                                bottom: context.dp(8),
-                              ),
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: _alphabet.map((letter) {
-                                      final isActive = sortedKeys.contains(
-                                        letter,
-                                      );
-                                      return GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: isActive
-                                            ? () => _scrollToSection(
-                                                letter,
-                                                sortedKeys,
-                                              )
-                                            : null,
-                                        child: Padding(
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: context.dp(4),
-                                            vertical: context.dp(1.5),
-                                          ),
-                                          child: Text(
-                                            letter,
-                                            textScaler: context
-                                                .clampedTextScaler(
-                                                  maxScale: 1.05,
-                                                ),
-                                            style: TextStyle(
-                                              fontSize: context.sp(9.5),
-                                              fontWeight: isActive
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                              color: isActive
-                                                  ? colorScheme.primary
-                                                  : colorScheme.onSurface
-                                                        .withValues(alpha: 0.3),
+                                padding: EdgeInsets.only(
+                                  right: context.dp(6),
+                                  left: context.dp(2),
+                                  top: context.dp(4),
+                                  bottom: context.dp(8),
+                                ),
+                                child: Center(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: _alphabet.map((letter) {
+                                        final isActive = sortedKeys.contains(
+                                          letter,
+                                        );
+                                        return GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: isActive
+                                              ? () => _scrollToSection(
+                                                  letter,
+                                                  sortedKeys,
+                                                )
+                                              : null,
+                                          child: Padding(
+                                            padding: EdgeInsets.symmetric(
+                                              horizontal: context.dp(4),
+                                              vertical: context.dp(1.5),
+                                            ),
+                                            child: Text(
+                                              letter,
+                                              textScaler: context
+                                                  .clampedTextScaler(
+                                                    maxScale: 1.05,
+                                                  ),
+                                              style: TextStyle(
+                                                fontSize: context.sp(9.5),
+                                                fontWeight: isActive
+                                                    ? FontWeight.bold
+                                                    : FontWeight.normal,
+                                                color: isActive
+                                                    ? colorScheme.primary
+                                                    : colorScheme.onSurface
+                                                          .withValues(
+                                                            alpha: 0.3,
+                                                          ),
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                      );
-                                    }).toList(),
+                                        );
+                                      }).toList(),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
                           ],
                         );
                       },
@@ -636,8 +639,8 @@ class FriendsQuickActions extends StatelessWidget {
             subtitle: 'Create group chats with friends',
             colorScheme: colorScheme,
             isDark: isDark,
-            isComingSoon: true,
-            semanticLabel: 'New group, coming soon',
+            isComingSoon: false,
+            semanticLabel: 'New group',
             onTap: onNewGroup,
           ),
         ],

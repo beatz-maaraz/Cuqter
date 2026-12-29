@@ -1863,7 +1863,7 @@ class _ChatScreenState extends State<ChatScreen>
 
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: !widget.isDesktop,
+        automaticallyImplyLeading: false,
         title: _isSearching
             ? ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 40),
@@ -2182,21 +2182,41 @@ class _ChatScreenState extends State<ChatScreen>
                   );
                 },
               ),
-        backgroundColor: isDark
-            ? AppColors.darkChatListSurface
-            : AppColors.lightBackground,
+        backgroundColor: AppColors.surfaceCard(isDark),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        titleSpacing: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.dividerColor(isDark)),
+        ),
         iconTheme: IconThemeData(color: AppColors.textMain(isDark)),
         leading: _isSearching
             ? IconButton(
                 tooltip: 'Exit search',
-                icon: Icon(Icons.arrow_back, color: AppColors.textMain(isDark)),
+                icon: huge.HugeIcon(
+                  icon: huge.HugeIcons.strokeRoundedArrowLeft01,
+                  color: AppColors.textMain(isDark),
+                  size: context.dp(22),
+                  strokeWidth: 1.9,
+                ),
                 onPressed: () => setState(() {
                   _isSearching = false;
                   _searchQuery = '';
                   _searchController.clear();
                 }),
               )
-            : null,
+            : (widget.isDesktop
+                ? null
+                : IconButton(
+                    icon: huge.HugeIcon(
+                      icon: huge.HugeIcons.strokeRoundedArrowLeft01,
+                      color: AppColors.textMain(isDark),
+                      size: context.dp(22),
+                      strokeWidth: 1.9,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                  )),
         actions: [
           if (_isSearching) ...[
             IconButton(
@@ -2532,77 +2552,65 @@ class _ChatScreenState extends State<ChatScreen>
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: RepaintBoundary(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: _customWallpaperUrl == null
-                                ? (() {
-                                    int index = _wallpaperIndex;
-                                    if (index < 0 ||
-                                        index >=
-                                            ChatWallpaper
-                                                .defaultWallpapers
-                                                .length) {
-                                      index = 0;
-                                    }
-                                    final wp =
-                                        ChatWallpaper.defaultWallpapers[index];
-                                    if (wp.type == WallpaperType.color &&
-                                        wp.color != null) {
-                                      return wp.color!;
-                                    }
-                                    return const Color(0xFF000000);
-                                  })()
-                                : const Color(0xFF000000),
-                            image: _customWallpaperUrl != null
-                                ? DecorationImage(
-                                    image: kIsWeb
-                                        ? CachedNetworkImageProvider(
-                                            _customWallpaperUrl!,
-                                          )
-                                        : FileImage(File(_customWallpaperUrl!))
-                                              as ImageProvider,
-                                    fit: BoxFit.cover,
-                                    onError: (exception, stackTrace) {},
-                                  )
-                                : (() {
-                                    int index = _wallpaperIndex;
-                                    if (index < 0 ||
-                                        index >=
-                                            ChatWallpaper
-                                                .defaultWallpapers
-                                                .length) {
-                                      index = 0;
-                                    }
-                                    final wp =
-                                        ChatWallpaper.defaultWallpapers[index];
-                                    if (wp.type == WallpaperType.theme) {
-                                      return DecorationImage(
-                                        image: AssetImage(
-                                          Theme.of(context).brightness ==
-                                                  Brightness.dark
-                                              ? 'assets/Wallpaper/dark.png'
-                                              : 'assets/Wallpaper/light.png',
-                                        ),
-                                        fit: BoxFit.cover,
-                                        onError: (exception, stackTrace) {},
-                                      );
-                                    }
-                                    return (wp.type == WallpaperType.asset &&
-                                            wp.path != null)
-                                        ? DecorationImage(
-                                            image: AssetImage(wp.path!),
-                                            fit: wp.fit,
-                                            onError: (exception, stackTrace) {},
-                                          )
-                                        : null;
-                                  })(),
-                          ),
-                        ),
-                      ),
+                      child: _customWallpaperUrl != null
+                          ? (kIsWeb
+                              ? Image.network(
+                                  _customWallpaperUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      ColoredBox(color: AppColors.primaryBg(isDark)),
+                                )
+                              : Image.file(
+                                  File(_customWallpaperUrl!),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      ColoredBox(color: AppColors.primaryBg(isDark)),
+                                ))
+                          : (() {
+                              int index = _wallpaperIndex;
+                              if (index < 0 ||
+                                  index >= ChatWallpaper.defaultWallpapers.length) {
+                                index = 0;
+                              }
+                              final wp = ChatWallpaper.defaultWallpapers[index];
+                              if (wp.type == WallpaperType.theme) {
+                                return Image.asset(
+                                  isDark
+                                      ? 'assets/Wallpaper/dark.png'
+                                      : 'assets/Wallpaper/light.png',
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) =>
+                                      ColoredBox(color: AppColors.primaryBg(isDark)),
+                                );
+                              }
+                              if (wp.type == WallpaperType.asset &&
+                                  wp.path != null) {
+                                return Image.asset(
+                                  wp.path!,
+                                  fit: wp.fit,
+                                  errorBuilder: (_, __, ___) =>
+                                      ColoredBox(color: AppColors.primaryBg(isDark)),
+                                );
+                              }
+                              return ColoredBox(
+                                color: wp.type == WallpaperType.color &&
+                                        wp.color != null
+                                    ? wp.color!
+                                    : AppColors.primaryBg(isDark),
+                              );
+                            })(),
                     ),
                     Column(
                       children: [
+                        if (_isUploading)
+                          LinearProgressIndicator(
+                            value: _uploadProgress > 0 ? _uploadProgress : null,
+                            minHeight: 2.5,
+                            backgroundColor: AppColors.elevatedSurface(isDark),
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              AppColors.textMain(isDark),
+                            ),
+                          ),
                         Expanded(
                           child: Stack(
                             children: [
