@@ -28,7 +28,7 @@ Widget _wrapWithApp({
 void main() {
   group('ChatFilterChips Widget Tests', () {
     testWidgets(
-      'renders All, Unread, Favorites, and Groups chips with All selected by default',
+      'renders All, Unread, and Favorites chips with All selected by default',
       (WidgetTester tester) async {
         var selected = ChatFilter.all;
 
@@ -48,7 +48,7 @@ void main() {
         expect(find.text('All'), findsOneWidget);
         expect(find.text('Unread'), findsOneWidget);
         expect(find.text('Favorites'), findsOneWidget);
-        expect(find.text('Groups'), findsOneWidget);
+        expect(find.text('Groups'), findsNothing);
         expect(find.text('Calls'), findsNothing);
 
         // Active chip has accentHighlight background in dark mode.
@@ -75,13 +75,10 @@ void main() {
         final unreadDecoration = unreadContainer.decoration as BoxDecoration;
         expect(unreadDecoration.color, equals(AppColors.accentHighlight));
 
-        // Tap Favorites and Groups.
+        // Tap Favorites.
         await tester.tap(find.text('Favorites'));
         await tester.pumpAndSettle();
         expect(selected, equals(ChatFilter.favorites));
-        await tester.tap(find.text('Groups'));
-        await tester.pumpAndSettle();
-        expect(selected, equals(ChatFilter.groups));
       },
     );
 
@@ -159,17 +156,17 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byType(SingleChildScrollView), findsOneWidget);
 
-        // Scroll horizontally to bring Groups into view and tap it.
+        // Scroll horizontally to bring Favorites into view and tap it.
         await tester.drag(
           find.byType(SingleChildScrollView),
           const Offset(-400, 0),
         );
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Groups'));
+        await tester.ensureVisible(find.text('Favorites'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Groups'));
+        await tester.tap(find.text('Favorites'));
         await tester.pump();
-        expect(tapped, equals(ChatFilter.groups));
+        expect(tapped, equals(ChatFilter.favorites));
       },
     );
 

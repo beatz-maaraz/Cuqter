@@ -335,6 +335,31 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
+    // Username Lookup Index (pre-auth username-to-email resolution)
+    // -------------------------------------------------------------------------
+
+    match /usernames/{username} {
+      function isValidUsernameDoc(data) {
+        return data.keys().hasAll(['email', 'uid'])
+          && data.keys().hasOnly(['email', 'uid'])
+          && data.uid == request.auth.uid
+          && data.email is string
+          && data.email.size() > 0
+          && data.email.size() <= 254;
+      }
+
+      // Single-document lookup by exact lowercase username only.
+      allow get: if true;
+      // Prevent enumerating all usernames.
+      allow list: if false;
+      allow create: if isSignedIn() && isValidUsernameDoc(request.resource.data);
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && isValidUsernameDoc(request.resource.data);
+      allow delete: if isSignedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
     // Default Deny
     // -------------------------------------------------------------------------
 

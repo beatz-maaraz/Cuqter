@@ -2016,11 +2016,15 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                               size: context.dp(18),
                             ),
                             SizedBox(width: context.dp(10)),
-                            Text(
-                              'Group Info',
-                              style: TextStyle(
-                                color: fg,
-                                fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: Text(
+                                'Group Info',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: fg,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -2036,11 +2040,15 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                               size: context.dp(18),
                             ),
                             SizedBox(width: context.dp(10)),
-                            Text(
-                              'Search messages',
-                              style: TextStyle(
-                                color: fg,
-                                fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: Text(
+                                'Search messages',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: fg,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -2056,11 +2064,15 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                               size: context.dp(18),
                             ),
                             SizedBox(width: context.dp(10)),
-                            Text(
-                              'Share media & files',
-                              style: TextStyle(
-                                color: fg,
-                                fontWeight: FontWeight.w600,
+                            Flexible(
+                              child: Text(
+                                'Share media & files',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: fg,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],

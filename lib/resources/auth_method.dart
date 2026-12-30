@@ -4,6 +4,7 @@ import 'package:cuqter/modules/user.dart' as model;
 import 'package:cuqter/services/session_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -63,6 +64,11 @@ class AuthMethod {
         }
 
         await _firestore.collection('users').doc(cred.user!.uid).set(userData);
+        await _saveUsernameLookup(
+          username: user.username,
+          email: user.email,
+          uid: cred.user!.uid,
+        );
         res = "success";
       } else {
         res = "Please enter all the fields";
@@ -89,40 +95,101 @@ class AuthMethod {
     return res;
   }
 
+  Future<void> _saveUsernameLookup({
+    required String username,
+    required String email,
+    required String uid,
+  }) async {
+    final normalized = username.trim().toLowerCase();
+    final normalizedEmail = email.trim().toLowerCase();
+    if (normalized.isEmpty || normalizedEmail.isEmpty) return;
+    try {
+      await _firestore.collection('usernames').doc(normalized).set({
+        'email': normalizedEmail,
+        'uid': uid,
+      }, SetOptions(merge: true));
+    } catch (_) {
+      // Best-effort index write; never block auth if rules aren't deployed yet.
+    }
+  }
+
   Future<String> loginuser({
     required String emailOrUsername,
     required String password,
   }) async {
     String res = "Some error occurred";
     try {
-      if (emailOrUsername.isNotEmpty && password.isNotEmpty) {
-        String email = emailOrUsername.trim();
+      final String input = emailOrUsername.trim();
+      final String cleanPassword = password.trim();
+      if (input.isNotEmpty && cleanPassword.isNotEmpty) {
+        String email = input;
 
-        // If it's a username (no '@'), retrieve associated email from Firestore
-        if (!email.contains('@')) {
-          final QuerySnapshot result = await _firestore
-              .collection('users')
-              .where('username', isEqualTo: email.toLowerCase())
-              .limit(1)
-              .get()
-              .timeout(const Duration(seconds: 10));
-          if (result.docs.isEmpty) {
-            return "Username not found.";
+        // Treat inputs with leading '@' (e.g. '@alice') or no '@' as usernames.
+        final bool isUsername = !input.contains('@') || input.startsWith('@');
+        if (isUsername) {
+          final String normalizedUsername = input
+              .replaceFirst(RegExp(r'^@+'), '')
+              .trim()
+              .toLowerCase();
+          if (normalizedUsername.isEmpty) {
+            return "Please enter a valid email or username.";
           }
-          email =
-              ((result.docs.first.data() as Map<String, dynamic>)['email'] ??
-                      '')
-                  .toString()
-                  .trim();
-          if (email.isEmpty) {
+
+          String resolvedEmail = '';
+          bool permissionDenied = false;
+
+          // 1) Try public username lookup document first (works pre-auth).
+          try {
+            final DocumentSnapshot lookupDoc = await _firestore
+                .collection('usernames')
+                .doc(normalizedUsername)
+                .get()
+                .timeout(const Duration(seconds: 8));
+            if (lookupDoc.exists) {
+              final data = lookupDoc.data() as Map<String, dynamic>?;
+              resolvedEmail = (data?['email'] ?? '').toString().trim();
+            }
+          } on FirebaseException catch (err) {
+            if (err.code == 'permission-denied') {
+              permissionDenied = true;
+            }
+          }
+
+          // 2) Fallback to querying the users collection by username.
+          if (resolvedEmail.isEmpty) {
+            try {
+              final QuerySnapshot result = await _firestore
+                  .collection('users')
+                  .where('username', isEqualTo: normalizedUsername)
+                  .limit(1)
+                  .get()
+                  .timeout(const Duration(seconds: 10));
+              if (result.docs.isEmpty) {
+                return "Username not found.";
+              }
+              resolvedEmail =
+                  ((result.docs.first.data() as Map<String, dynamic>)['email'] ??
+                          '')
+                      .toString()
+                      .trim();
+            } on FirebaseException catch (err) {
+              if (err.code == 'permission-denied' || permissionDenied) {
+                return "Username sign-in is unavailable right now. Please sign in with your email address.";
+              }
+              return err.message ?? "Unable to look up username.";
+            }
+          }
+
+          if (resolvedEmail.isEmpty) {
             return "No email linked to this username.";
           }
+          email = resolvedEmail;
         }
 
         await _auth
             .signInWithEmailAndPassword(
-              email: email.trim(),
-              password: password.trim(),
+              email: email.trim().toLowerCase(),
+              password: cleanPassword,
             )
             .timeout(const Duration(seconds: 15));
         res = "success";
@@ -220,6 +287,9 @@ class AuthMethod {
 
         final GoogleSignInAuthentication googleAuth =
             await googleUser.authentication;
+        if (googleAuth.accessToken == null && googleAuth.idToken == null) {
+          return "Could not retrieve Google authentication tokens. Please try again.";
+        }
         final AuthCredential credential = GoogleAuthProvider.credential(
           accessToken: googleAuth.accessToken,
           idToken: googleAuth.idToken,
@@ -237,24 +307,29 @@ class AuthMethod {
             .get();
 
         String name = user.displayName ?? "User";
-        String email = user.email ?? "";
+        String email = (user.email ?? "").trim().toLowerCase();
         String profilePic = user.photoURL ?? "";
 
         if (!userDoc.exists) {
-          // Generate unique username from email prefix or name
-          String baseUsername = email.contains('@')
-              ? email.split('@')[0].replaceAll(RegExp(r'[^a-zA-Z0-9._]'), '')
-              : name.replaceAll(' ', '').toLowerCase();
+          // Generate unique lowercase username from email prefix or name
+          final String uidSuffix = user.uid.length >= 5
+              ? user.uid.substring(0, 5)
+              : user.uid;
+          String baseUsername = (email.contains('@')
+                  ? email.split('@')[0].replaceAll(RegExp(r'[^a-zA-Z0-9._]'), '')
+                  : name.replaceAll(RegExp(r'[^a-zA-Z0-9._]'), ''))
+              .toLowerCase();
           if (baseUsername.isEmpty) {
-            baseUsername = "user_${user.uid.substring(0, 5)}";
+            baseUsername = "user_$uidSuffix";
           }
 
-          String username = baseUsername.toLowerCase();
+          String username = baseUsername;
           int count = 1;
           while (true) {
             final QuerySnapshot usernameCheck = await _firestore
                 .collection('users')
                 .where('username', isEqualTo: username)
+                .limit(1)
                 .get();
             if (usernameCheck.docs.isEmpty) break;
             username = "${baseUsername}_$count";
@@ -263,7 +338,7 @@ class AuthMethod {
 
           model.AppUser newUser = model.AppUser(
             name: name,
-            email: email.toLowerCase(),
+            email: email,
             password: "",
             uid: user.uid,
             username: username,
@@ -274,6 +349,11 @@ class AuthMethod {
               .collection('users')
               .doc(user.uid)
               .set(newUser.toJson());
+          await _saveUsernameLookup(
+            username: username,
+            email: email,
+            uid: user.uid,
+          );
 
           try {
             final prefs = await SharedPreferences.getInstance();
@@ -287,6 +367,14 @@ class AuthMethod {
         } else {
           Map<String, dynamic>? data = userDoc.data() as Map<String, dynamic>?;
           if (data != null) {
+            final existingUsername = (data['username'] ?? '').toString();
+            if (existingUsername.isNotEmpty) {
+              await _saveUsernameLookup(
+                username: existingUsername,
+                email: (data['email'] ?? email).toString(),
+                uid: user.uid,
+              );
+            }
             try {
               final prefs = await SharedPreferences.getInstance();
               await prefs.setString(
@@ -295,7 +383,7 @@ class AuthMethod {
               );
               await prefs.setString(
                 'cached_profile_username',
-                data['username'] ?? '',
+                existingUsername,
               );
               await prefs.setString('cached_profile_bio', data['bio'] ?? '');
               await prefs.setString(
@@ -310,10 +398,32 @@ class AuthMethod {
         res = "success";
       }
     } on FirebaseAuthException catch (err) {
-      if (err.code == 'popup-closed-by-user') {
+      if (err.code == 'popup-closed-by-user' ||
+          err.code == 'canceled' ||
+          err.code == 'cancelled') {
         return "cancelled";
       }
-      res = err.message ?? "An error occurred";
+      if (err.code == 'network-request-failed') {
+        return "Network error. Please check your internet connection.";
+      }
+      res = err.message ?? "Google sign-in failed (${err.code}).";
+      if (kDebugMode) {
+        print(err.toString());
+      }
+    } on PlatformException catch (err) {
+      if (err.code == 'sign_in_canceled' || err.code == 'canceled') {
+        return "cancelled";
+      }
+      if (err.code == 'network_error') {
+        return "Network error. Please check your internet connection.";
+      }
+      final msg = (err.message ?? '').toLowerCase();
+      if (msg.contains('10') || msg.contains('developer_error')) {
+        return "Google sign-in configuration error (SHA-1 mismatch). Please contact support.";
+      }
+      res = err.message?.isNotEmpty == true
+          ? "Google sign-in failed: ${err.message}"
+          : "Google sign-in failed (${err.code}).";
       if (kDebugMode) {
         print(err.toString());
       }

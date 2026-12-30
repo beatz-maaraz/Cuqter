@@ -219,8 +219,10 @@ void main() {
       expect(fakeService.sentTexts, ['See you Saturday!']);
       expect(find.text('See you Saturday!'), findsOneWidget);
 
-      // Tapping Group Info opens GroupProfileScreen with members and metadata.
-      await tester.tap(find.byTooltip('Group Info'));
+      // Tapping Group Info inside the More options menu opens GroupProfileScreen.
+      await tester.tap(find.byTooltip('More options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Group Info'));
       await tester.pumpAndSettle();
 
       expect(find.byType(GroupProfileScreen), findsOneWidget);
