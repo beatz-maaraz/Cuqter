@@ -2289,7 +2289,11 @@ class _ChatScreenState extends State<ChatScreen>
         titleSpacing: 0,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Divider(height: 1, thickness: 1, color: AppColors.dividerColor(isDark)),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: AppColors.dividerColor(isDark),
+          ),
         ),
         iconTheme: IconThemeData(color: AppColors.textMain(isDark)),
         leading: _isSearching
@@ -2308,16 +2312,16 @@ class _ChatScreenState extends State<ChatScreen>
                 }),
               )
             : (widget.isDesktop
-                ? null
-                : IconButton(
-                    icon: huge.HugeIcon(
-                      icon: huge.HugeIcons.strokeRoundedArrowLeft01,
-                      color: AppColors.textMain(isDark),
-                      size: context.dp(22),
-                      strokeWidth: 1.9,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                  )),
+                  ? null
+                  : IconButton(
+                      icon: huge.HugeIcon(
+                        icon: huge.HugeIcons.strokeRoundedArrowLeft01,
+                        color: AppColors.textMain(isDark),
+                        size: context.dp(22),
+                        strokeWidth: 1.9,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                    )),
         actions: [
           if (_isSearching) ...[
             IconButton(
@@ -2655,22 +2659,25 @@ class _ChatScreenState extends State<ChatScreen>
                     Positioned.fill(
                       child: _customWallpaperUrl != null
                           ? (kIsWeb
-                              ? Image.network(
-                                  _customWallpaperUrl!,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      ColoredBox(color: AppColors.primaryBg(isDark)),
-                                )
-                              : Image.file(
-                                  File(_customWallpaperUrl!),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      ColoredBox(color: AppColors.primaryBg(isDark)),
-                                ))
+                                ? Image.network(
+                                    _customWallpaperUrl!,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => ColoredBox(
+                                      color: AppColors.primaryBg(isDark),
+                                    ),
+                                  )
+                                : Image.file(
+                                    File(_customWallpaperUrl!),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => ColoredBox(
+                                      color: AppColors.primaryBg(isDark),
+                                    ),
+                                  ))
                           : (() {
                               int index = _wallpaperIndex;
                               if (index < 0 ||
-                                  index >= ChatWallpaper.defaultWallpapers.length) {
+                                  index >=
+                                      ChatWallpaper.defaultWallpapers.length) {
                                 index = 0;
                               }
                               final wp = ChatWallpaper.defaultWallpapers[index];
@@ -2680,8 +2687,9 @@ class _ChatScreenState extends State<ChatScreen>
                                       ? 'assets/Wallpaper/cuqter_dark.jpg'
                                       : 'assets/Wallpaper/cuqter_light.jpg',
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      ColoredBox(color: AppColors.primaryBg(isDark)),
+                                  errorBuilder: (_, _, _) => ColoredBox(
+                                    color: AppColors.primaryBg(isDark),
+                                  ),
                                 );
                               }
                               if (wp.type == WallpaperType.asset &&
@@ -2689,12 +2697,14 @@ class _ChatScreenState extends State<ChatScreen>
                                 return Image.asset(
                                   wp.path!,
                                   fit: wp.fit,
-                                  errorBuilder: (_, _, _) =>
-                                      ColoredBox(color: AppColors.primaryBg(isDark)),
+                                  errorBuilder: (_, _, _) => ColoredBox(
+                                    color: AppColors.primaryBg(isDark),
+                                  ),
                                 );
                               }
                               return ColoredBox(
-                                color: wp.type == WallpaperType.color &&
+                                color:
+                                    wp.type == WallpaperType.color &&
                                         wp.color != null
                                     ? wp.color!
                                     : AppColors.primaryBg(isDark),
@@ -2771,613 +2781,505 @@ class _ChatScreenState extends State<ChatScreen>
                                           );
                                         }
 
-                                  var allMessages = snapshot.data!.docs;
-                                  // Apply search filter (skip raw media URLs so searches match actual message content)
-                                  var messages = _searchQuery.isEmpty
-                                      ? allMessages
-                                      : allMessages.where((doc) {
-                                          final data =
-                                              doc.data()
-                                                  as Map<String, dynamic>;
-                                          final type = (data['type'] ?? 'text')
-                                              .toString();
-                                          final rawText = (data['text'] ?? '')
-                                              .toString();
-                                          if (type == 'text') {
-                                            return rawText
-                                                .toLowerCase()
-                                                .contains(_searchQuery);
-                                          }
-                                          if (type == 'document') {
-                                            final parts = rawText.split('|');
-                                            final nonUrlParts = parts
-                                                .where(
-                                                  (p) => !p.trim().startsWith(
-                                                    'http',
-                                                  ),
-                                                )
-                                                .join(' ')
-                                                .toLowerCase();
-                                            return nonUrlParts.contains(
-                                              _searchQuery,
-                                            );
-                                          }
-                                          return false;
-                                        }).toList();
-
-                                  // Mark received messages as read only when a new unread message arrives
-                                  String? newestUnreadId;
-                                  for (var messageDoc in allMessages) {
-                                    var message =
-                                        messageDoc.data()
-                                            as Map<String, dynamic>;
-                                    bool isReceived =
-                                        message['senderId'] !=
-                                        _auth.currentUser!.uid;
-                                    bool isRead = message['isRead'] ?? false;
-
-                                    if (isReceived && !isRead) {
-                                      newestUnreadId = messageDoc.id;
-                                      break;
-                                    }
-                                  }
-                                  if (newestUnreadId != null &&
-                                      newestUnreadId != _lastUnreadMarkedId) {
-                                    _lastUnreadMarkedId = newestUnreadId;
-                                    WidgetsBinding.instance
-                                        .addPostFrameCallback((_) {
-                                          if (mounted) {
-                                            _messageService
-                                                .markAllMessagesAsRead(
-                                                  chatId,
-                                                  _auth.currentUser!.uid,
-                                                );
-                                          }
-                                        });
-                                  }
-
-                                  if (_searchQuery.isNotEmpty &&
-                                      messages.isEmpty) {
-                                    return Center(
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(24),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.search_off_rounded,
-                                              size: 40,
-                                              color: colorScheme
-                                                  .onSurfaceVariant
-                                                  .withValues(alpha: 0.6),
-                                            ),
-                                            const SizedBox(height: 12),
-                                            Text(
-                                              'No messages match "$_searchQuery"',
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w600,
-                                                color: colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 10),
-                                            TextButton(
-                                              onPressed: () {
-                                                _searchController.clear();
-                                                setState(
-                                                  () => _searchQuery = '',
-                                                );
-                                              },
-                                              child: const Text('Clear search'),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  }
-
-                                  return LayoutBuilder(
-                                    builder: (context, constraints) {
-                                      return RawScrollbar(
-                                        controller: _scrollController,
-                                        thumbColor: colorScheme.onSurfaceVariant
-                                            .withValues(alpha: 0.3),
-                                        thickness: 3.0,
-                                        radius: const Radius.circular(4),
-                                        child: ListView.builder(
-                                          controller: _scrollController,
-                                          scrollCacheExtent:
-                                              const ScrollCacheExtent.pixels(
-                                                600,
-                                              ),
-                                          padding: EdgeInsets.only(
-                                            top: 12,
-                                            bottom:
-                                                (_replyMessage != null
-                                                    ? 136
-                                                    : 82) +
-                                                (_showEmojiPicker
-                                                    ? 0
-                                                    : MediaQuery.paddingOf(
-                                                        context,
-                                                      ).bottom),
-                                          ),
-                                          physics: kIsWeb || widget.isDesktop
-                                              ? const ClampingScrollPhysics(
-                                                  parent:
-                                                      RangeMaintainingScrollPhysics(),
-                                                )
-                                              : const BouncingScrollPhysics(
-                                                  parent:
-                                                      AlwaysScrollableScrollPhysics(),
-                                                ),
-                                          reverse: true,
-                                          itemCount: _isUploading
-                                              ? messages.length + 1
-                                              : messages.length,
-                                          itemBuilder: (context, index) {
-                                            if (_isUploading && index == 0) {
-                                              return Align(
-                                                alignment:
-                                                    Alignment.centerRight,
-                                                child: Container(
-                                                  margin:
-                                                      const EdgeInsets.symmetric(
-                                                        vertical: 4,
-                                                        horizontal: 12,
-                                                      ),
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        vertical: 8,
-                                                        horizontal: 16,
-                                                      ),
-                                                  decoration: BoxDecoration(
-                                                    color: colorScheme
-                                                        .primaryContainer
-                                                        .withValues(
-                                                          alpha: 0.85,
-                                                        ),
-                                                    borderRadius:
-                                                        const BorderRadius.only(
-                                                          topLeft:
-                                                              Radius.circular(
-                                                                20,
-                                                              ),
-                                                          topRight:
-                                                              Radius.circular(
-                                                                20,
-                                                              ),
-                                                          bottomLeft:
-                                                              Radius.circular(
-                                                                20,
-                                                              ),
-                                                          bottomRight:
-                                                              Radius.circular(
-                                                                4,
-                                                              ),
-                                                        ),
-                                                  ),
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      Row(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                          Icon(
-                                                            _getUploadIcon(
-                                                              _uploadingFileType,
-                                                            ),
-                                                            size: 20,
-                                                            color: colorScheme
-                                                                .onPrimaryContainer,
-                                                          ),
-                                                          const SizedBox(
-                                                            width: 8,
-                                                          ),
-                                                          Container(
-                                                            constraints:
-                                                                const BoxConstraints(
-                                                                  maxWidth: 180,
-                                                                ),
-                                                            child: Text(
-                                                              _uploadingFileName ??
-                                                                  'Uploading...',
-                                                              maxLines: 1,
-                                                              overflow:
-                                                                  TextOverflow
-                                                                      .ellipsis,
-                                                              style: TextStyle(
-                                                                fontSize: 13,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .bold,
-                                                                color: colorScheme
-                                                                    .onPrimaryContainer,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                      const SizedBox(height: 6),
-                                                      Row(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                          Text(
-                                                            _uploadingFileSize !=
-                                                                        null &&
-                                                                    _uploadingFileSize!
-                                                                        .isNotEmpty
-                                                                ? '$_uploadingFileSize • ${(_uploadProgress * 100).toInt()}%'
-                                                                : '${(_uploadProgress * 100).toInt()}%',
-                                                            style: TextStyle(
-                                                              fontSize: 11,
-                                                              color: colorScheme
-                                                                  .onPrimaryContainer
-                                                                  .withValues(
-                                                                    alpha: 0.7,
-                                                                  ),
-                                                            ),
-                                                          ),
-                                                          const SizedBox(
-                                                            width: 12,
-                                                          ),
-                                                          SizedBox(
-                                                            width: 18,
-                                                            height: 18,
-                                                            child: CircularProgressIndicator(
-                                                              value:
-                                                                  _uploadProgress,
-                                                              strokeWidth: 2.0,
-                                                              valueColor:
-                                                                  AlwaysStoppedAnimation<
-                                                                    Color
-                                                                  >(
-                                                                    colorScheme
-                                                                        .onPrimaryContainer,
-                                                                  ),
-                                                              backgroundColor:
-                                                                  colorScheme
-                                                                      .onPrimaryContainer
-                                                                      .withValues(
-                                                                        alpha:
-                                                                            0.2,
-                                                                      ),
-                                                            ),
-                                                          ),
-                                                          const SizedBox(
-                                                            width: 12,
-                                                          ),
-                                                          GestureDetector(
-                                                            onTap: () {
-                                                              setState(() {
-                                                                _uploadCancelled =
-                                                                    true;
-                                                                _isUploading =
-                                                                    false;
-                                                              });
-                                                              showCustomSnackBar(
-                                                                context,
-                                                                'Upload cancelled',
-                                                                type:
-                                                                    SnackBarType
-                                                                        .info,
-                                                                duration:
-                                                                    const Duration(
-                                                                      seconds:
-                                                                          2,
-                                                                    ),
-                                                              );
-                                                            },
-                                                            child: Container(
-                                                              padding:
-                                                                  const EdgeInsets.all(
-                                                                    4,
-                                                                  ),
-                                                              decoration: BoxDecoration(
-                                                                color: colorScheme
-                                                                    .onPrimaryContainer
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          0.15,
-                                                                    ),
-                                                                shape: BoxShape
-                                                                    .circle,
-                                                              ),
-                                                              child: Icon(
-                                                                Icons
-                                                                    .close_rounded,
-                                                                size: 12,
-                                                                color: colorScheme
-                                                                    .onPrimaryContainer,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              );
-                                            }
-
-                                            final int msgIndex = _isUploading
-                                                ? index - 1
-                                                : index;
-                                            var message =
-                                                messages[msgIndex].data()
-                                                    as Map<String, dynamic>;
-                                            String docId =
-                                                messages[msgIndex].id;
-                                            bool isMe =
-                                                message['senderId'] ==
-                                                _auth.currentUser!.uid;
-                                            bool isRead =
-                                                message['isRead'] ?? false;
-                                            String timeText = _formatTime(
-                                              message['timestamp']
-                                                  as Timestamp?,
-                                            );
-
-                                            bool showDivider = false;
-                                            DateTime? currentDt =
-                                                (message['timestamp']
-                                                        as Timestamp?)
-                                                    ?.toDate();
-
-                                            if (msgIndex ==
-                                                messages.length - 1) {
-                                              showDivider = true;
-                                            } else {
-                                              var olderMsg =
-                                                  messages[msgIndex + 1].data()
-                                                      as Map<String, dynamic>;
-                                              DateTime? olderDt =
-                                                  (olderMsg['timestamp']
-                                                          as Timestamp?)
-                                                      ?.toDate();
-                                              if (currentDt != null &&
-                                                  olderDt != null) {
-                                                if (currentDt.year !=
-                                                        olderDt.year ||
-                                                    currentDt.month !=
-                                                        olderDt.month ||
-                                                    currentDt.day !=
-                                                        olderDt.day) {
-                                                  showDivider = true;
+                                        var allMessages = snapshot.data!.docs;
+                                        // Apply search filter (skip raw media URLs so searches match actual message content)
+                                        var messages = _searchQuery.isEmpty
+                                            ? allMessages
+                                            : allMessages.where((doc) {
+                                                final data =
+                                                    doc.data()
+                                                        as Map<String, dynamic>;
+                                                final type =
+                                                    (data['type'] ?? 'text')
+                                                        .toString();
+                                                final rawText =
+                                                    (data['text'] ?? '')
+                                                        .toString();
+                                                if (type == 'text') {
+                                                  return rawText
+                                                      .toLowerCase()
+                                                      .contains(_searchQuery);
                                                 }
-                                              } else if (currentDt != null &&
-                                                  olderDt == null) {
-                                                showDivider = true;
-                                              }
-                                            }
+                                                if (type == 'document') {
+                                                  final parts = rawText.split(
+                                                    '|',
+                                                  );
+                                                  final nonUrlParts = parts
+                                                      .where(
+                                                        (p) => !p
+                                                            .trim()
+                                                            .startsWith('http'),
+                                                      )
+                                                      .join(' ')
+                                                      .toLowerCase();
+                                                  return nonUrlParts.contains(
+                                                    _searchQuery,
+                                                  );
+                                                }
+                                                return false;
+                                              }).toList();
 
-                                            Widget messageWidget = SwipeToReply(
-                                              onReply: () {
-                                                if (_isSelecting) return;
-                                                setState(() {
-                                                  _replyMessage = {
-                                                    'id': docId,
-                                                    ...message,
-                                                  };
-                                                });
-                                                _focusNode.requestFocus();
-                                              },
-                                              child: Align(
-                                                alignment: isMe
-                                                    ? Alignment.centerRight
-                                                    : Alignment.centerLeft,
-                                                child: GestureDetector(
-                                                  behavior:
-                                                      HitTestBehavior.opaque,
-                                                  onLongPressStart: (details) =>
-                                                      _lastMessageTapPosition =
-                                                          details
-                                                              .globalPosition,
-                                                  onLongPress: () =>
-                                                      _showMessageContextMenu(
-                                                        context,
-                                                        message,
-                                                        docId,
-                                                        isMe,
-                                                        tapPosition:
-                                                            _lastMessageTapPosition,
-                                                      ),
-                                                  onSecondaryTapDown: (details) =>
-                                                      _lastMessageTapPosition =
-                                                          details
-                                                              .globalPosition,
-                                                  onSecondaryTap: () =>
-                                                      _showMessageContextMenu(
-                                                        context,
-                                                        message,
-                                                        docId,
-                                                        isMe,
-                                                        tapPosition:
-                                                            _lastMessageTapPosition,
-                                                      ),
-                                                  onTap: _isSelecting
-                                                      ? () => setState(() {
-                                                          if (_selectedMessageIds
-                                                              .contains(
-                                                                docId,
-                                                              )) {
-                                                            _selectedMessageIds
-                                                                .remove(docId);
-                                                            if (_selectedMessageIds
-                                                                .isEmpty) {
-                                                              _isSelecting =
-                                                                  false;
-                                                            }
-                                                          } else {
-                                                            _selectedMessageIds
-                                                                .add(docId);
-                                                          }
-                                                        })
-                                                      : null,
+                                        // Mark received messages as read only when a new unread message arrives
+                                        String? newestUnreadId;
+                                        for (var messageDoc in allMessages) {
+                                          var message =
+                                              messageDoc.data()
+                                                  as Map<String, dynamic>;
+                                          bool isReceived =
+                                              message['senderId'] !=
+                                              _auth.currentUser!.uid;
+                                          bool isRead =
+                                              message['isRead'] ?? false;
 
-                                                  child: ConstrainedBox(
-                                                    constraints: BoxConstraints(
-                                                      maxWidth:
-                                                          Responsive.bubbleMaxWidth(
-                                                            context,
-                                                            constraints
-                                                                .maxWidth,
-                                                          ),
+                                          if (isReceived && !isRead) {
+                                            newestUnreadId = messageDoc.id;
+                                            break;
+                                          }
+                                        }
+                                        if (newestUnreadId != null &&
+                                            newestUnreadId !=
+                                                _lastUnreadMarkedId) {
+                                          _lastUnreadMarkedId = newestUnreadId;
+                                          WidgetsBinding.instance
+                                              .addPostFrameCallback((_) {
+                                                if (mounted) {
+                                                  _messageService
+                                                      .markAllMessagesAsRead(
+                                                        chatId,
+                                                        _auth.currentUser!.uid,
+                                                      );
+                                                }
+                                              });
+                                        }
+
+                                        if (_searchQuery.isNotEmpty &&
+                                            messages.isEmpty) {
+                                          return Center(
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(24),
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.search_off_rounded,
+                                                    size: 40,
+                                                    color: colorScheme
+                                                        .onSurfaceVariant
+                                                        .withValues(alpha: 0.6),
+                                                  ),
+                                                  const SizedBox(height: 12),
+                                                  Text(
+                                                    'No messages match "$_searchQuery"',
+                                                    textAlign: TextAlign.center,
+                                                    style: TextStyle(
+                                                      fontSize: 15,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: colorScheme
+                                                          .onSurfaceVariant,
                                                     ),
-                                                    child: Column(
-                                                      crossAxisAlignment: isMe
-                                                          ? CrossAxisAlignment
-                                                                .end
-                                                          : CrossAxisAlignment
-                                                                .start,
-                                                      children: [
-                                                        if (message['replyToId'] !=
-                                                            null)
-                                                          _buildExternalReplyWidget(
-                                                            message: message,
-                                                            isMe: isMe,
-                                                            colorScheme:
-                                                                colorScheme,
-                                                          ),
-                                                        Container(
-                                                          margin:
-                                                              EdgeInsets.symmetric(
-                                                                vertical: 1.5,
-                                                                horizontal:
-                                                                    context.dp(
-                                                                      8,
-                                                                    ),
-                                                              ),
-                                                          padding:
-                                                              (message['type'] ==
-                                                                      'image' ||
-                                                                  message['type'] ==
-                                                                      'video')
-                                                              ? const EdgeInsets.all(
-                                                                  4,
-                                                                )
-                                                              : EdgeInsets.symmetric(
-                                                                  vertical:
-                                                                      context
-                                                                          .dp(
-                                                                            5.5,
-                                                                          ),
-                                                                  horizontal:
-                                                                      context
-                                                                          .dp(
-                                                                            11,
-                                                                          ),
-                                                                ),
-                                                          decoration: BoxDecoration(
-                                                            color:
-                                                                _selectedMessageIds
-                                                                    .contains(
-                                                                      docId,
-                                                                    )
-                                                                ? colorScheme
-                                                                      .primary
-                                                                      .withValues(
-                                                                        alpha:
-                                                                            0.15,
-                                                                      )
-                                                                : (isMe
-                                                                      ? (isDark
-                                                                            ? (_customWallpaperUrl !=
-                                                                                      null
-                                                                                  ? AppColors.outgoingMessage.withValues(
-                                                                                      alpha: 0.92,
-                                                                                    )
-                                                                                  : AppColors.outgoingMessage)
-                                                                            : colorScheme.primaryContainer)
-                                                                      : (isDark
-                                                                            ? (_customWallpaperUrl !=
-                                                                                      null
-                                                                                  ? AppColors.incomingMessage.withValues(
-                                                                                      alpha: 0.92,
-                                                                                    )
-                                                                                  : AppColors.incomingMessage)
-                                                                            : colorScheme.surfaceContainerHighest)),
-                                                            borderRadius: BorderRadius.only(
-                                                              topLeft:
-                                                                  const Radius.circular(
-                                                                    20,
-                                                                  ),
-                                                              topRight:
-                                                                  const Radius.circular(
-                                                                    20,
-                                                                  ),
-                                                              bottomLeft: isMe
-                                                                  ? const Radius.circular(
-                                                                      20,
-                                                                    )
-                                                                  : const Radius.circular(
-                                                                      4,
-                                                                    ),
-                                                              bottomRight: isMe
-                                                                  ? const Radius.circular(
-                                                                      4,
-                                                                    )
-                                                                  : const Radius.circular(
-                                                                      20,
-                                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 10),
+                                                  TextButton(
+                                                    onPressed: () {
+                                                      _searchController.clear();
+                                                      setState(
+                                                        () => _searchQuery = '',
+                                                      );
+                                                    },
+                                                    child: const Text(
+                                                      'Clear search',
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                        }
+
+                                        return LayoutBuilder(
+                                          builder: (context, constraints) {
+                                            return RawScrollbar(
+                                              controller: _scrollController,
+                                              thumbColor: colorScheme
+                                                  .onSurfaceVariant
+                                                  .withValues(alpha: 0.3),
+                                              thickness: 3.0,
+                                              radius: const Radius.circular(4),
+                                              child: ListView.builder(
+                                                controller: _scrollController,
+                                                scrollCacheExtent:
+                                                    const ScrollCacheExtent.pixels(
+                                                      600,
+                                                    ),
+                                                padding: EdgeInsets.only(
+                                                  top: 12,
+                                                  bottom:
+                                                      (_replyMessage != null
+                                                          ? 136
+                                                          : 82) +
+                                                      (_showEmojiPicker
+                                                          ? 0
+                                                          : MediaQuery.paddingOf(
+                                                              context,
+                                                            ).bottom),
+                                                ),
+                                                physics:
+                                                    kIsWeb || widget.isDesktop
+                                                    ? const ClampingScrollPhysics(
+                                                        parent:
+                                                            RangeMaintainingScrollPhysics(),
+                                                      )
+                                                    : const BouncingScrollPhysics(
+                                                        parent:
+                                                            AlwaysScrollableScrollPhysics(),
+                                                      ),
+                                                reverse: true,
+                                                itemCount: _isUploading
+                                                    ? messages.length + 1
+                                                    : messages.length,
+                                                itemBuilder: (context, index) {
+                                                  if (_isUploading &&
+                                                      index == 0) {
+                                                    return Align(
+                                                      alignment:
+                                                          Alignment.centerRight,
+                                                      child: Container(
+                                                        margin:
+                                                            const EdgeInsets.symmetric(
+                                                              vertical: 4,
+                                                              horizontal: 12,
                                                             ),
-                                                            border:
-                                                                _selectedMessageIds
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              vertical: 8,
+                                                              horizontal: 16,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: colorScheme
+                                                              .primaryContainer
+                                                              .withValues(
+                                                                alpha: 0.85,
+                                                              ),
+                                                          borderRadius: const BorderRadius.only(
+                                                            topLeft:
+                                                                Radius.circular(
+                                                                  20,
+                                                                ),
+                                                            topRight:
+                                                                Radius.circular(
+                                                                  20,
+                                                                ),
+                                                            bottomLeft:
+                                                                Radius.circular(
+                                                                  20,
+                                                                ),
+                                                            bottomRight:
+                                                                Radius.circular(
+                                                                  4,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                        child: Column(
+                                                          crossAxisAlignment:
+                                                              CrossAxisAlignment
+                                                                  .start,
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            Row(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                Icon(
+                                                                  _getUploadIcon(
+                                                                    _uploadingFileType,
+                                                                  ),
+                                                                  size: 20,
+                                                                  color: colorScheme
+                                                                      .onPrimaryContainer,
+                                                                ),
+                                                                const SizedBox(
+                                                                  width: 8,
+                                                                ),
+                                                                Container(
+                                                                  constraints:
+                                                                      const BoxConstraints(
+                                                                        maxWidth:
+                                                                            180,
+                                                                      ),
+                                                                  child: Text(
+                                                                    _uploadingFileName ??
+                                                                        'Uploading...',
+                                                                    maxLines: 1,
+                                                                    overflow:
+                                                                        TextOverflow
+                                                                            .ellipsis,
+                                                                    style: TextStyle(
+                                                                      fontSize:
+                                                                          13,
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold,
+                                                                      color: colorScheme
+                                                                          .onPrimaryContainer,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                            const SizedBox(
+                                                              height: 6,
+                                                            ),
+                                                            Row(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                Text(
+                                                                  _uploadingFileSize !=
+                                                                              null &&
+                                                                          _uploadingFileSize!
+                                                                              .isNotEmpty
+                                                                      ? '$_uploadingFileSize • ${(_uploadProgress * 100).toInt()}%'
+                                                                      : '${(_uploadProgress * 100).toInt()}%',
+                                                                  style: TextStyle(
+                                                                    fontSize:
+                                                                        11,
+                                                                    color: colorScheme
+                                                                        .onPrimaryContainer
+                                                                        .withValues(
+                                                                          alpha:
+                                                                              0.7,
+                                                                        ),
+                                                                  ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  width: 12,
+                                                                ),
+                                                                SizedBox(
+                                                                  width: 18,
+                                                                  height: 18,
+                                                                  child: CircularProgressIndicator(
+                                                                    value:
+                                                                        _uploadProgress,
+                                                                    strokeWidth:
+                                                                        2.0,
+                                                                    valueColor:
+                                                                        AlwaysStoppedAnimation<
+                                                                          Color
+                                                                        >(
+                                                                          colorScheme
+                                                                              .onPrimaryContainer,
+                                                                        ),
+                                                                    backgroundColor: colorScheme
+                                                                        .onPrimaryContainer
+                                                                        .withValues(
+                                                                          alpha:
+                                                                              0.2,
+                                                                        ),
+                                                                  ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  width: 12,
+                                                                ),
+                                                                GestureDetector(
+                                                                  onTap: () {
+                                                                    setState(() {
+                                                                      _uploadCancelled =
+                                                                          true;
+                                                                      _isUploading =
+                                                                          false;
+                                                                    });
+                                                                    showCustomSnackBar(
+                                                                      context,
+                                                                      'Upload cancelled',
+                                                                      type: SnackBarType
+                                                                          .info,
+                                                                      duration: const Duration(
+                                                                        seconds:
+                                                                            2,
+                                                                      ),
+                                                                    );
+                                                                  },
+                                                                  child: Container(
+                                                                    padding:
+                                                                        const EdgeInsets.all(
+                                                                          4,
+                                                                        ),
+                                                                    decoration: BoxDecoration(
+                                                                      color: colorScheme
+                                                                          .onPrimaryContainer
+                                                                          .withValues(
+                                                                            alpha:
+                                                                                0.15,
+                                                                          ),
+                                                                      shape: BoxShape
+                                                                          .circle,
+                                                                    ),
+                                                                    child: Icon(
+                                                                      Icons
+                                                                          .close_rounded,
+                                                                      size: 12,
+                                                                      color: colorScheme
+                                                                          .onPrimaryContainer,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    );
+                                                  }
+
+                                                  final int msgIndex =
+                                                      _isUploading
+                                                      ? index - 1
+                                                      : index;
+                                                  var message =
+                                                      messages[msgIndex].data()
+                                                          as Map<
+                                                            String,
+                                                            dynamic
+                                                          >;
+                                                  String docId =
+                                                      messages[msgIndex].id;
+                                                  bool isMe =
+                                                      message['senderId'] ==
+                                                      _auth.currentUser!.uid;
+                                                  bool isRead =
+                                                      message['isRead'] ??
+                                                      false;
+                                                  String timeText = _formatTime(
+                                                    message['timestamp']
+                                                        as Timestamp?,
+                                                  );
+
+                                                  bool showDivider = false;
+                                                  DateTime? currentDt =
+                                                      (message['timestamp']
+                                                              as Timestamp?)
+                                                          ?.toDate();
+
+                                                  if (msgIndex ==
+                                                      messages.length - 1) {
+                                                    showDivider = true;
+                                                  } else {
+                                                    var olderMsg =
+                                                        messages[msgIndex + 1]
+                                                                .data()
+                                                            as Map<
+                                                              String,
+                                                              dynamic
+                                                            >;
+                                                    DateTime? olderDt =
+                                                        (olderMsg['timestamp']
+                                                                as Timestamp?)
+                                                            ?.toDate();
+                                                    if (currentDt != null &&
+                                                        olderDt != null) {
+                                                      if (currentDt.year !=
+                                                              olderDt.year ||
+                                                          currentDt.month !=
+                                                              olderDt.month ||
+                                                          currentDt.day !=
+                                                              olderDt.day) {
+                                                        showDivider = true;
+                                                      }
+                                                    } else if (currentDt !=
+                                                            null &&
+                                                        olderDt == null) {
+                                                      showDivider = true;
+                                                    }
+                                                  }
+
+                                                  Widget
+                                                  messageWidget = SwipeToReply(
+                                                    onReply: () {
+                                                      if (_isSelecting) return;
+                                                      setState(() {
+                                                        _replyMessage = {
+                                                          'id': docId,
+                                                          ...message,
+                                                        };
+                                                      });
+                                                      _focusNode.requestFocus();
+                                                    },
+                                                    child: Align(
+                                                      alignment: isMe
+                                                          ? Alignment
+                                                                .centerRight
+                                                          : Alignment
+                                                                .centerLeft,
+                                                      child: GestureDetector(
+                                                        behavior:
+                                                            HitTestBehavior
+                                                                .opaque,
+                                                        onLongPressStart:
+                                                            (
+                                                              details,
+                                                            ) => _lastMessageTapPosition =
+                                                                details
+                                                                    .globalPosition,
+                                                        onLongPress: () =>
+                                                            _showMessageContextMenu(
+                                                              context,
+                                                              message,
+                                                              docId,
+                                                              isMe,
+                                                              tapPosition:
+                                                                  _lastMessageTapPosition,
+                                                            ),
+                                                        onSecondaryTapDown:
+                                                            (
+                                                              details,
+                                                            ) => _lastMessageTapPosition =
+                                                                details
+                                                                    .globalPosition,
+                                                        onSecondaryTap: () =>
+                                                            _showMessageContextMenu(
+                                                              context,
+                                                              message,
+                                                              docId,
+                                                              isMe,
+                                                              tapPosition:
+                                                                  _lastMessageTapPosition,
+                                                            ),
+                                                        onTap: _isSelecting
+                                                            ? () => setState(() {
+                                                                if (_selectedMessageIds
                                                                     .contains(
                                                                       docId,
-                                                                    )
-                                                                ? Border.all(
-                                                                    color: colorScheme
-                                                                        .primary,
-                                                                    width: 2,
-                                                                  )
-                                                                : Border.all(
-                                                                    color: isMe
-                                                                        ? colorScheme.primary.withValues(
-                                                                            alpha:
-                                                                                Theme.of(
-                                                                                      context,
-                                                                                    ).brightness ==
-                                                                                    Brightness.dark
-                                                                                ? 0.3
-                                                                                : 0.25,
-                                                                          )
-                                                                        : (Theme.of(context).brightness ==
-                                                                                  Brightness.dark
-                                                                              ? colorScheme.outlineVariant.withValues(
-                                                                                  alpha: 0.2,
-                                                                                )
-                                                                              : colorScheme.outlineVariant.withValues(alpha: 0.6)),
-                                                                    width: 1.0,
-                                                                  ),
-                                                            boxShadow: [
-                                                              BoxShadow(
-                                                                color: Colors.black.withValues(
-                                                                  alpha:
-                                                                      Theme.of(
-                                                                            context,
-                                                                          ).brightness ==
-                                                                          Brightness
-                                                                              .dark
-                                                                      ? 0.2
-                                                                      : 0.04,
+                                                                    )) {
+                                                                  _selectedMessageIds
+                                                                      .remove(
+                                                                        docId,
+                                                                      );
+                                                                  if (_selectedMessageIds
+                                                                      .isEmpty) {
+                                                                    _isSelecting =
+                                                                        false;
+                                                                  }
+                                                                } else {
+                                                                  _selectedMessageIds
+                                                                      .add(
+                                                                        docId,
+                                                                      );
+                                                                }
+                                                              })
+                                                            : null,
+
+                                                        child: ConstrainedBox(
+                                                          constraints: BoxConstraints(
+                                                            maxWidth:
+                                                                Responsive.bubbleMaxWidth(
+                                                                  context,
+                                                                  constraints
+                                                                      .maxWidth,
                                                                 ),
-                                                                blurRadius: 4,
-                                                                offset:
-                                                                    const Offset(
-                                                                      0,
-                                                                      1,
-                                                                    ),
-                                                              ),
-                                                            ],
                                                           ),
                                                           child: Column(
                                                             crossAxisAlignment:
@@ -3386,104 +3288,266 @@ class _ChatScreenState extends State<ChatScreen>
                                                                       .end
                                                                 : CrossAxisAlignment
                                                                       .start,
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .min,
                                                             children: [
-                                                              _buildRawMessageBubbleBody(
-                                                                message:
-                                                                    message,
-                                                                isMe: isMe,
-                                                                colorScheme:
-                                                                    colorScheme,
-                                                                timeText:
-                                                                    timeText,
-                                                                isRead: isRead,
-                                                              ),
-                                                              if ((message['reactions']
-                                                                          as Map?)
-                                                                      ?.isNotEmpty ==
-                                                                  true)
-                                                                _buildReactionsRow(
-                                                                  message['reactions']
-                                                                      as Map,
-                                                                  isMe,
-                                                                  colorScheme,
+                                                              if (message['replyToId'] !=
+                                                                  null)
+                                                                _buildExternalReplyWidget(
+                                                                  message:
+                                                                      message,
+                                                                  isMe: isMe,
+                                                                  colorScheme:
+                                                                      colorScheme,
                                                                 ),
-                                                            ],
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            );
-
-                                            if (showDivider &&
-                                                currentDt != null) {
-                                              String dateText =
-                                                  _formatDateDivider(currentDt);
-                                              return RepaintBoundary(
-                                                child: Column(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Padding(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            vertical: 16.0,
-                                                          ),
-                                                      child: Container(
-                                                        padding:
-                                                            const EdgeInsets.symmetric(
-                                                              horizontal: 16,
-                                                              vertical: 6,
-                                                            ),
-                                                        decoration: BoxDecoration(
-                                                          color: isDark
-                                                              ? AppColors
-                                                                    .interactiveContainer
-                                                              : colorScheme
-                                                                    .surfaceContainerHighest
-                                                                    .withValues(
-                                                                      alpha:
-                                                                          0.8,
+                                                              Container(
+                                                                margin: EdgeInsets.symmetric(
+                                                                  vertical: 1.5,
+                                                                  horizontal:
+                                                                      context
+                                                                          .dp(
+                                                                            8,
+                                                                          ),
+                                                                ),
+                                                                padding:
+                                                                    (message['type'] ==
+                                                                            'image' ||
+                                                                        message['type'] ==
+                                                                            'video')
+                                                                    ? const EdgeInsets.all(
+                                                                        4,
+                                                                      )
+                                                                    : EdgeInsets.symmetric(
+                                                                        vertical:
+                                                                            context.dp(
+                                                                              5.5,
+                                                                            ),
+                                                                        horizontal:
+                                                                            context.dp(
+                                                                              11,
+                                                                            ),
+                                                                      ),
+                                                                decoration: BoxDecoration(
+                                                                  color:
+                                                                      _selectedMessageIds
+                                                                          .contains(
+                                                                            docId,
+                                                                          )
+                                                                      ? colorScheme
+                                                                            .primary
+                                                                            .withValues(
+                                                                              alpha: 0.15,
+                                                                            )
+                                                                      : (isMe
+                                                                            ? (isDark
+                                                                                  ? (_customWallpaperUrl !=
+                                                                                            null
+                                                                                        ? AppColors.outgoingMessage.withValues(
+                                                                                            alpha: 0.92,
+                                                                                          )
+                                                                                        : AppColors.outgoingMessage)
+                                                                                  : colorScheme.primaryContainer)
+                                                                            : (isDark
+                                                                                  ? (_customWallpaperUrl !=
+                                                                                            null
+                                                                                        ? AppColors.incomingMessage.withValues(
+                                                                                            alpha: 0.92,
+                                                                                          )
+                                                                                        : AppColors.incomingMessage)
+                                                                                  : colorScheme.surfaceContainerHighest)),
+                                                                  borderRadius: BorderRadius.only(
+                                                                    topLeft:
+                                                                        const Radius.circular(
+                                                                          20,
+                                                                        ),
+                                                                    topRight:
+                                                                        const Radius.circular(
+                                                                          20,
+                                                                        ),
+                                                                    bottomLeft:
+                                                                        isMe
+                                                                        ? const Radius.circular(
+                                                                            20,
+                                                                          )
+                                                                        : const Radius.circular(
+                                                                            4,
+                                                                          ),
+                                                                    bottomRight:
+                                                                        isMe
+                                                                        ? const Radius.circular(
+                                                                            4,
+                                                                          )
+                                                                        : const Radius.circular(
+                                                                            20,
+                                                                          ),
+                                                                  ),
+                                                                  border:
+                                                                      _selectedMessageIds
+                                                                          .contains(
+                                                                            docId,
+                                                                          )
+                                                                      ? Border.all(
+                                                                          color:
+                                                                              colorScheme.primary,
+                                                                          width:
+                                                                              2,
+                                                                        )
+                                                                      : Border.all(
+                                                                          color:
+                                                                              isMe
+                                                                              ? colorScheme.primary.withValues(
+                                                                                  alpha:
+                                                                                      Theme.of(
+                                                                                            context,
+                                                                                          ).brightness ==
+                                                                                          Brightness.dark
+                                                                                      ? 0.3
+                                                                                      : 0.25,
+                                                                                )
+                                                                              : (Theme.of(
+                                                                                              context,
+                                                                                            ).brightness ==
+                                                                                        Brightness.dark
+                                                                                    ? colorScheme.outlineVariant.withValues(
+                                                                                        alpha: 0.2,
+                                                                                      )
+                                                                                    : colorScheme.outlineVariant.withValues(
+                                                                                        alpha: 0.6,
+                                                                                      )),
+                                                                          width:
+                                                                              1.0,
+                                                                        ),
+                                                                  boxShadow: [
+                                                                    BoxShadow(
+                                                                      color: Colors.black.withValues(
+                                                                        alpha:
+                                                                            Theme.of(
+                                                                                  context,
+                                                                                ).brightness ==
+                                                                                Brightness.dark
+                                                                            ? 0.2
+                                                                            : 0.04,
+                                                                      ),
+                                                                      blurRadius:
+                                                                          4,
+                                                                      offset:
+                                                                          const Offset(
+                                                                            0,
+                                                                            1,
+                                                                          ),
                                                                     ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                16,
+                                                                  ],
+                                                                ),
+                                                                child: Column(
+                                                                  crossAxisAlignment:
+                                                                      isMe
+                                                                      ? CrossAxisAlignment
+                                                                            .end
+                                                                      : CrossAxisAlignment
+                                                                            .start,
+                                                                  mainAxisSize:
+                                                                      MainAxisSize
+                                                                          .min,
+                                                                  children: [
+                                                                    _buildRawMessageBubbleBody(
+                                                                      message:
+                                                                          message,
+                                                                      isMe:
+                                                                          isMe,
+                                                                      colorScheme:
+                                                                          colorScheme,
+                                                                      timeText:
+                                                                          timeText,
+                                                                      isRead:
+                                                                          isRead,
+                                                                    ),
+                                                                    if ((message['reactions']
+                                                                                as Map?)
+                                                                            ?.isNotEmpty ==
+                                                                        true)
+                                                                      _buildReactionsRow(
+                                                                        message['reactions']
+                                                                            as Map,
+                                                                        isMe,
+                                                                        colorScheme,
+                                                                      ),
+                                                                  ],
+                                                                ),
                                                               ),
-                                                        ),
-                                                        child: Text(
-                                                          dateText,
-                                                          style: TextStyle(
-                                                            fontSize: 12,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            color: isDark
-                                                                ? AppColors
-                                                                      .textPrimary
-                                                                : colorScheme
-                                                                      .onSurfaceVariant,
+                                                            ],
                                                           ),
                                                         ),
                                                       ),
                                                     ),
-                                                    messageWidget,
-                                                  ],
-                                                ),
-                                              );
-                                            }
+                                                  );
 
-                                            return RepaintBoundary(
-                                              child: messageWidget,
+                                                  if (showDivider &&
+                                                      currentDt != null) {
+                                                    String dateText =
+                                                        _formatDateDivider(
+                                                          currentDt,
+                                                        );
+                                                    return RepaintBoundary(
+                                                      child: Column(
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          Padding(
+                                                            padding:
+                                                                const EdgeInsets.symmetric(
+                                                                  vertical:
+                                                                      16.0,
+                                                                ),
+                                                            child: Container(
+                                                              padding:
+                                                                  const EdgeInsets.symmetric(
+                                                                    horizontal:
+                                                                        16,
+                                                                    vertical: 6,
+                                                                  ),
+                                                              decoration: BoxDecoration(
+                                                                color: isDark
+                                                                    ? AppColors
+                                                                          .interactiveContainer
+                                                                    : colorScheme
+                                                                          .surfaceContainerHighest
+                                                                          .withValues(
+                                                                            alpha:
+                                                                                0.8,
+                                                                          ),
+                                                                borderRadius:
+                                                                    BorderRadius.circular(
+                                                                      16,
+                                                                    ),
+                                                              ),
+                                                              child: Text(
+                                                                dateText,
+                                                                style: TextStyle(
+                                                                  fontSize: 12,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                  color: isDark
+                                                                      ? AppColors
+                                                                            .textPrimary
+                                                                      : colorScheme
+                                                                            .onSurfaceVariant,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          messageWidget,
+                                                        ],
+                                                      ),
+                                                    );
+                                                  }
+
+                                                  return RepaintBoundary(
+                                                    child: messageWidget,
+                                                  );
+                                                },
+                                              ),
                                             );
                                           },
-                                        ),
-                                      );
-                                    },
-                                  );
+                                        );
                                       },
                                     ),
                                   );
@@ -3702,11 +3766,8 @@ class _ChatScreenState extends State<ChatScreen>
                                         );
                                       },
                                 ),
-                                bottomActionBarConfig: BottomActionBarConfig(
-                                  backgroundColor: barBg,
-                                  buttonColor: barBg,
-                                  buttonIconColor: fg,
-                                ),
+                                bottomActionBarConfig:
+                                    const BottomActionBarConfig(enabled: false),
                                 searchViewConfig: SearchViewConfig(
                                   backgroundColor: barBg,
                                   buttonIconColor: fg,
@@ -3768,6 +3829,28 @@ class _ChatScreenState extends State<ChatScreen>
                                             color: barBg,
                                             child: _emojiPickerMounted
                                                 ? EmojiStickerDrawer(
+                                                    onBackspacePressed: () {
+                                                      final value =
+                                                          _messageController
+                                                              .value;
+                                                      if (value.text.isEmpty) {
+                                                        return;
+                                                      }
+                                                      final shortened = value
+                                                          .text
+                                                          .characters
+                                                          .skipLast(1)
+                                                          .toString();
+                                                      _messageController
+                                                          .value = TextEditingValue(
+                                                        text: shortened,
+                                                        selection:
+                                                            TextSelection.collapsed(
+                                                              offset: shortened
+                                                                  .length,
+                                                            ),
+                                                      );
+                                                    },
                                                     emojiView: EmojiPicker(
                                                       textEditingController:
                                                           _messageController,
@@ -3775,16 +3858,17 @@ class _ChatScreenState extends State<ChatScreen>
                                                           _cachedEmojiConfig!,
                                                     ),
                                                     onStickerSelected: (glyph) {
-                                                      _messageController.text =
+                                                      final nextText =
                                                           '${_messageController.text}$glyph';
                                                       _messageController
-                                                              .selection =
-                                                          TextSelection.collapsed(
-                                                            offset:
-                                                                _messageController
-                                                                    .text
-                                                                    .length,
-                                                          );
+                                                          .value = TextEditingValue(
+                                                        text: nextText,
+                                                        selection:
+                                                            TextSelection.collapsed(
+                                                              offset: nextText
+                                                                  .length,
+                                                            ),
+                                                      );
                                                     },
                                                   )
                                                 : const SizedBox.shrink(),
@@ -5778,10 +5862,7 @@ class _ChatScreenState extends State<ChatScreen>
       barrierColor: AppColors.modalScrim(isDark),
       builder: (_) => ShareContactBottomSheet(
         onSend: (contact) {
-          _sendSharedPayload(
-            type: 'contact',
-            text: contact.toJsonString(),
-          );
+          _sendSharedPayload(type: 'contact', text: contact.toJsonString());
         },
       ),
     );
@@ -5800,10 +5881,7 @@ class _ChatScreenState extends State<ChatScreen>
       builder: (_) => ShareUserBottomSheet(
         currentUserId: currentUser.uid,
         onUserSelected: (user) {
-          _sendSharedPayload(
-            type: 'user',
-            text: user.toJsonString(),
-          );
+          _sendSharedPayload(type: 'user', text: user.toJsonString());
         },
       ),
     );

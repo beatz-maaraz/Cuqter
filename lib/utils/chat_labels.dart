@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 /// Built-in label presets available for every user profile and chat filter.
 const List<String> kDefaultChatLabels = <String>[
   'Favorites',
+  'Groups',
   'Friends',
   'Family',
   'Work',

@@ -697,46 +697,18 @@ class _HomepageState extends State<Homepage>
           );
         }
 
-        return Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                context.dp(14),
-                context.dp(6),
-                context.dp(14),
-                context.dp(4),
-              ),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: _openCreateGroup,
-                  icon: Icon(Icons.group_add_rounded, size: context.dp(17)),
-                  label: Text(
-                    'New Group',
-                    style: TextStyle(
-                      fontSize: context.sp(13),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                itemCount: groups.length,
-                separatorBuilder: (_, _) =>
-                    Divider(height: 1, indent: context.dp(72), color: divider),
-                itemBuilder: (context, index) {
-                  return _buildGroupChatTile(
-                    context,
-                    groups[index],
-                    currentUid,
-                    isDark,
-                  );
-                },
-              ),
-            ),
-          ],
+        return ListView.separated(
+          itemCount: groups.length,
+          separatorBuilder: (_, _) =>
+              Divider(height: 1, indent: context.dp(72), color: divider),
+          itemBuilder: (context, index) {
+            return _buildGroupChatTile(
+              context,
+              groups[index],
+              currentUid,
+              isDark,
+            );
+          },
         );
       },
     );
@@ -1294,7 +1266,8 @@ class _HomepageState extends State<Homepage>
                             }
 
                             if ((_selectedFilter == ChatFilter.groups ||
-                                    activeLabel?.toLowerCase() == 'groups') &&
+                                    activeLabel?.toLowerCase() == 'groups' ||
+                                    activeLabel?.toLowerCase() == 'group') &&
                                 currentUid != null) {
                               return _buildGroupsTabView(
                                 context: context,
@@ -1372,19 +1345,21 @@ class _HomepageState extends State<Homepage>
                                   ? inlineGroups
                                   : inlineGroups
                                         .where(
-                                          (g) => g.name
-                                              .toLowerCase()
-                                              .contains(searchQuery),
+                                          (g) => g.name.toLowerCase().contains(
+                                            searchQuery,
+                                          ),
                                         )
                                         .toList();
 
                               if (users.isEmpty && visibleGroups.isEmpty) {
-                                final MascotMood mood = switch (_selectedFilter) {
-                                  ChatFilter.unread => MascotMood.curious,
-                                  ChatFilter.favorites => MascotMood.curious,
-                                  ChatFilter.groups => MascotMood.lively,
-                                  ChatFilter.all => MascotMood.waving,
-                                };
+                                final MascotMood mood =
+                                    switch (_selectedFilter) {
+                                      ChatFilter.unread => MascotMood.curious,
+                                      ChatFilter.favorites =>
+                                        MascotMood.curious,
+                                      ChatFilter.groups => MascotMood.lively,
+                                      ChatFilter.all => MascotMood.waving,
+                                    };
                                 return AnimatedSwitcher(
                                   duration: const Duration(milliseconds: 180),
                                   switchInCurve: Curves.easeOutCubic,
@@ -1463,564 +1438,571 @@ class _HomepageState extends State<Homepage>
                                     var userData =
                                         users[index].data()
                                             as Map<String, dynamic>;
-                                  String userName =
-                                      userData['name'] ?? 'Unknown User';
-                                  String userBio =
-                                      userData['bio'] ?? 'Stay cozy today!';
-                                  String userId = users[index].id;
-                                  bool isOnline = userData['isOnline'] ?? false;
-                                  String chatId = getChatId(
-                                    _auth.currentUser!.uid,
-                                    userId,
-                                  );
+                                    String userName =
+                                        userData['name'] ?? 'Unknown User';
+                                    String userBio =
+                                        userData['bio'] ?? 'Stay cozy today!';
+                                    String userId = users[index].id;
+                                    bool isOnline =
+                                        userData['isOnline'] ?? false;
+                                    String chatId = getChatId(
+                                      _auth.currentUser!.uid,
+                                      userId,
+                                    );
 
-                                  final lastMsg = _lastMessages[chatId];
-                                  final isLastMsgFromMe =
-                                      lastMsg != null &&
-                                      lastMsg.senderId ==
-                                          _auth.currentUser!.uid;
-                                  final subtitle = lastMsg != null
-                                      ? _getLastMessageDisplay(lastMsg)
-                                      : (userData['username'] != null &&
-                                                userData['username']
-                                                    .toString()
-                                                    .isNotEmpty
-                                            ? '@${userData['username']}'
-                                            : userBio);
-                                  final timeText = lastMsg != null
-                                      ? _formatDateTime(lastMsg.timestamp)
-                                      : '';
+                                    final lastMsg = _lastMessages[chatId];
+                                    final isLastMsgFromMe =
+                                        lastMsg != null &&
+                                        lastMsg.senderId ==
+                                            _auth.currentUser!.uid;
+                                    final subtitle = lastMsg != null
+                                        ? _getLastMessageDisplay(lastMsg)
+                                        : (userData['username'] != null &&
+                                                  userData['username']
+                                                      .toString()
+                                                      .isNotEmpty
+                                              ? '@${userData['username']}'
+                                              : userBio);
+                                    final timeText = lastMsg != null
+                                        ? _formatDateTime(lastMsg.timestamp)
+                                        : '';
 
-                                  final isSelected = _selectedUserIds.contains(
-                                    userId,
-                                  );
-                                  return InkWell(
-                                    onTap: () {
-                                      if (_isSelectionMode) {
-                                        setState(() {
-                                          if (isSelected) {
-                                            _selectedUserIds.remove(userId);
-                                            if (_selectedUserIds.isEmpty) {
-                                              _isSelectionMode = false;
+                                    final isSelected = _selectedUserIds
+                                        .contains(userId);
+                                    return InkWell(
+                                      onTap: () {
+                                        if (_isSelectionMode) {
+                                          setState(() {
+                                            if (isSelected) {
+                                              _selectedUserIds.remove(userId);
+                                              if (_selectedUserIds.isEmpty) {
+                                                _isSelectionMode = false;
+                                              }
+                                            } else {
+                                              _selectedUserIds.add(userId);
                                             }
-                                          } else {
-                                            _selectedUserIds.add(userId);
-                                          }
-                                        });
-                                      } else {
-                                        if (widget.isDesktop &&
-                                            widget.onChatSelected != null) {
-                                          widget.onChatSelected!(
-                                            userId,
-                                            userName,
-                                            userData['profilepic']?.toString(),
-                                            isOnline,
-                                          );
+                                          });
                                         } else {
-                                          Navigator.push(
-                                            context,
-                                            PageRouteBuilder(
-                                              pageBuilder:
-                                                  (
-                                                    context,
-                                                    animation,
-                                                    secondaryAnimation,
-                                                  ) {
-                                                    final currentShared =
-                                                        List<
-                                                          SharedMediaFile
-                                                        >.from(_sharedFiles);
-                                                    if (currentShared
-                                                        .isNotEmpty) {
-                                                      Future.microtask(() {
-                                                        if (mounted) {
-                                                          setState(() {
-                                                            _sharedFiles
-                                                                .clear();
-                                                          });
-                                                        }
-                                                      });
-                                                    }
-                                                    return ChatScreen(
-                                                      receiverId: userId,
-                                                      receiverName: userName,
-                                                      receiverProfilePic:
-                                                          userData['profilepic']
-                                                              ?.toString(),
-                                                      receiverIsOnline:
-                                                          isOnline,
-                                                      sharedMedia:
-                                                          currentShared
-                                                              .isNotEmpty
-                                                          ? currentShared
-                                                          : null,
-                                                    );
-                                                  },
-                                              transitionsBuilder:
-                                                  (
-                                                    context,
-                                                    animation,
-                                                    secondaryAnimation,
-                                                    child,
-                                                  ) {
-                                                    return SlideTransition(
-                                                      position:
-                                                          Tween<Offset>(
-                                                            begin: const Offset(
-                                                              1.0,
-                                                              0.0,
-                                                            ),
-                                                            end: Offset.zero,
-                                                          ).animate(
-                                                            CurvedAnimation(
-                                                              parent: animation,
-                                                              curve: Curves
-                                                                  .easeOutCubic,
-                                                            ),
-                                                          ),
-                                                      child: FadeTransition(
-                                                        opacity: animation,
-                                                        child: child,
-                                                      ),
-                                                    );
-                                                  },
-                                              transitionDuration:
-                                                  const Duration(
-                                                    milliseconds: 250,
-                                                  ),
-                                            ),
-                                          );
-                                        }
-                                      }
-                                    },
-                                    onLongPress: () {
-                                      setState(() {
-                                        _isSelectionMode = true;
-                                        _selectedUserIds.add(userId);
-                                      });
-                                    },
-                                    onSecondaryTapDown: (details) {
-                                      _showChatContextMenu(
-                                        context,
-                                        details.globalPosition,
-                                        userId,
-                                        userData,
-                                        pinnedChats,
-                                      );
-                                    },
-                                    child: RepaintBoundary(
-                                      child: Container(
-                                        margin: EdgeInsets.symmetric(
-                                          horizontal: context.dp(6),
-                                          vertical: context.dp(1),
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color:
-                                              (widget.selectedUserId ==
-                                                      userId ||
-                                                  isSelected)
-                                              ? (isDark
-                                                    ? AppColors
-                                                          .interactiveContainer
-                                                    : colorScheme.primary
-                                                          .withValues(
-                                                            alpha: 0.1,
-                                                          ))
-                                              : Colors.transparent,
-                                          border:
-                                              (widget.selectedUserId ==
-                                                      userId ||
-                                                  isSelected)
-                                              ? Border.all(
-                                                  color: isDark
-                                                      ? AppColors
-                                                            .interactiveFocus
-                                                      : colorScheme.primary,
-                                                  width: 1.5,
-                                                )
-                                              : Border.all(
-                                                  color: Colors.transparent,
-                                                  width: 1.5,
-                                                ),
-                                          borderRadius: BorderRadius.circular(
-                                            context.dp(14),
-                                          ),
-                                        ),
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: context.dp(10),
-                                          vertical: context.dp(7),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            // Avatar with status
-                                            Stack(
-                                              children: [
-                                                GestureDetector(
-                                                  onTap: () {
-                                                    final pic =
-                                                        userData['profilepic']
-                                                            ?.toString() ??
-                                                        '';
-                                                    if (pic.isNotEmpty) {
-                                                      if (widget.isDesktop) {
-                                                        showDialog(
-                                                          context: context,
-                                                          barrierColor:
-                                                              AppColors.modalScrim(
-                                                                isDark,
+                                          if (widget.isDesktop &&
+                                              widget.onChatSelected != null) {
+                                            widget.onChatSelected!(
+                                              userId,
+                                              userName,
+                                              userData['profilepic']
+                                                  ?.toString(),
+                                              isOnline,
+                                            );
+                                          } else {
+                                            Navigator.push(
+                                              context,
+                                              PageRouteBuilder(
+                                                pageBuilder:
+                                                    (
+                                                      context,
+                                                      animation,
+                                                      secondaryAnimation,
+                                                    ) {
+                                                      final currentShared =
+                                                          List<
+                                                            SharedMediaFile
+                                                          >.from(_sharedFiles);
+                                                      if (currentShared
+                                                          .isNotEmpty) {
+                                                        Future.microtask(() {
+                                                          if (mounted) {
+                                                            setState(() {
+                                                              _sharedFiles
+                                                                  .clear();
+                                                            });
+                                                          }
+                                                        });
+                                                      }
+                                                      return ChatScreen(
+                                                        receiverId: userId,
+                                                        receiverName: userName,
+                                                        receiverProfilePic:
+                                                            userData['profilepic']
+                                                                ?.toString(),
+                                                        receiverIsOnline:
+                                                            isOnline,
+                                                        sharedMedia:
+                                                            currentShared
+                                                                .isNotEmpty
+                                                            ? currentShared
+                                                            : null,
+                                                      );
+                                                    },
+                                                transitionsBuilder:
+                                                    (
+                                                      context,
+                                                      animation,
+                                                      secondaryAnimation,
+                                                      child,
+                                                    ) {
+                                                      return SlideTransition(
+                                                        position:
+                                                            Tween<Offset>(
+                                                              begin:
+                                                                  const Offset(
+                                                                    1.0,
+                                                                    0.0,
+                                                                  ),
+                                                              end: Offset.zero,
+                                                            ).animate(
+                                                              CurvedAnimation(
+                                                                parent:
+                                                                    animation,
+                                                                curve: Curves
+                                                                    .easeOutCubic,
                                                               ),
-                                                          builder: (context) => Dialog(
-                                                            backgroundColor:
-                                                                AppColors.modalSurface(
+                                                            ),
+                                                        child: FadeTransition(
+                                                          opacity: animation,
+                                                          child: child,
+                                                        ),
+                                                      );
+                                                    },
+                                                transitionDuration:
+                                                    const Duration(
+                                                      milliseconds: 250,
+                                                    ),
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
+                                      onLongPress: () {
+                                        setState(() {
+                                          _isSelectionMode = true;
+                                          _selectedUserIds.add(userId);
+                                        });
+                                      },
+                                      onSecondaryTapDown: (details) {
+                                        _showChatContextMenu(
+                                          context,
+                                          details.globalPosition,
+                                          userId,
+                                          userData,
+                                          pinnedChats,
+                                        );
+                                      },
+                                      child: RepaintBoundary(
+                                        child: Container(
+                                          margin: EdgeInsets.symmetric(
+                                            horizontal: context.dp(6),
+                                            vertical: context.dp(1),
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color:
+                                                (widget.selectedUserId ==
+                                                        userId ||
+                                                    isSelected)
+                                                ? (isDark
+                                                      ? AppColors
+                                                            .interactiveContainer
+                                                      : colorScheme.primary
+                                                            .withValues(
+                                                              alpha: 0.1,
+                                                            ))
+                                                : Colors.transparent,
+                                            border:
+                                                (widget.selectedUserId ==
+                                                        userId ||
+                                                    isSelected)
+                                                ? Border.all(
+                                                    color: isDark
+                                                        ? AppColors
+                                                              .interactiveFocus
+                                                        : colorScheme.primary,
+                                                    width: 1.5,
+                                                  )
+                                                : Border.all(
+                                                    color: Colors.transparent,
+                                                    width: 1.5,
+                                                  ),
+                                            borderRadius: BorderRadius.circular(
+                                              context.dp(14),
+                                            ),
+                                          ),
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: context.dp(10),
+                                            vertical: context.dp(7),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              // Avatar with status
+                                              Stack(
+                                                children: [
+                                                  GestureDetector(
+                                                    onTap: () {
+                                                      final pic =
+                                                          userData['profilepic']
+                                                              ?.toString() ??
+                                                          '';
+                                                      if (pic.isNotEmpty) {
+                                                        if (widget.isDesktop) {
+                                                          showDialog(
+                                                            context: context,
+                                                            barrierColor:
+                                                                AppColors.modalScrim(
                                                                   isDark,
                                                                 ),
-                                                            clipBehavior:
-                                                                Clip.antiAlias,
-                                                            shape: RoundedRectangleBorder(
-                                                              borderRadius:
-                                                                  BorderRadius.circular(
-                                                                    context.dp(
-                                                                      20,
-                                                                    ),
+                                                            builder: (context) => Dialog(
+                                                              backgroundColor:
+                                                                  AppColors.modalSurface(
+                                                                    isDark,
                                                                   ),
-                                                              side: BorderSide(
-                                                                color:
-                                                                    AppColors.modalBorder(
-                                                                      isDark,
+                                                              clipBehavior: Clip
+                                                                  .antiAlias,
+                                                              shape: RoundedRectangleBorder(
+                                                                borderRadius:
+                                                                    BorderRadius.circular(
+                                                                      context
+                                                                          .dp(
+                                                                            20,
+                                                                          ),
                                                                     ),
-                                                                width: 1.25,
+                                                                side: BorderSide(
+                                                                  color:
+                                                                      AppColors.modalBorder(
+                                                                        isDark,
+                                                                      ),
+                                                                  width: 1.25,
+                                                                ),
                                                               ),
-                                                            ),
-                                                            child: ConstrainedBox(
-                                                              constraints:
-                                                                  Responsive.dialogConstraints(
-                                                                    context,
-                                                                    maxWidth:
-                                                                        420,
-                                                                    maxHeightFraction:
-                                                                        0.82,
-                                                                  ),
-                                                              child: FullScreenProfilePicPage(
-                                                                imageUrl: pic,
-                                                                heroTag:
-                                                                    'profile_pic_hero_$userId',
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        );
-                                                      } else {
-                                                        Navigator.push(
-                                                          context,
-                                                          MaterialPageRoute(
-                                                            builder: (context) =>
-                                                                FullScreenProfilePicPage(
+                                                              child: ConstrainedBox(
+                                                                constraints:
+                                                                    Responsive.dialogConstraints(
+                                                                      context,
+                                                                      maxWidth:
+                                                                          420,
+                                                                      maxHeightFraction:
+                                                                          0.82,
+                                                                    ),
+                                                                child: FullScreenProfilePicPage(
                                                                   imageUrl: pic,
                                                                   heroTag:
                                                                       'profile_pic_hero_$userId',
                                                                 ),
-                                                          ),
-                                                        );
+                                                              ),
+                                                            ),
+                                                          );
+                                                        } else {
+                                                          Navigator.push(
+                                                            context,
+                                                            MaterialPageRoute(
+                                                              builder: (context) =>
+                                                                  FullScreenProfilePicPage(
+                                                                    imageUrl:
+                                                                        pic,
+                                                                    heroTag:
+                                                                        'profile_pic_hero_$userId',
+                                                                  ),
+                                                            ),
+                                                          );
+                                                        }
                                                       }
-                                                    }
-                                                  },
-                                                  child: Hero(
-                                                    tag:
-                                                        'profile_pic_hero_$userId',
-                                                    child: CircleAvatar(
-                                                      radius: context.dp(23),
-                                                      backgroundColor:
-                                                          colorScheme
-                                                              .primaryContainer,
-                                                      backgroundImage:
-                                                          userData['profilepic'] !=
-                                                                  null &&
-                                                              userData['profilepic']
-                                                                  .toString()
-                                                                  .isNotEmpty
-                                                          ? (userData['profilepic']
+                                                    },
+                                                    child: Hero(
+                                                      tag:
+                                                          'profile_pic_hero_$userId',
+                                                      child: CircleAvatar(
+                                                        radius: context.dp(23),
+                                                        backgroundColor:
+                                                            colorScheme
+                                                                .primaryContainer,
+                                                        backgroundImage:
+                                                            userData['profilepic'] !=
+                                                                    null &&
+                                                                userData['profilepic']
                                                                     .toString()
-                                                                    .startsWith(
-                                                                      'http',
-                                                                    )
-                                                                ? ResizeImage(
-                                                                    CachedNetworkImageProvider(
-                                                                      userData['profilepic']
-                                                                          .toString(),
-                                                                    ),
-                                                                    width: 160,
-                                                                    height: 160,
-                                                                  )
-                                                                : AssetImage(
+                                                                    .isNotEmpty
+                                                            ? (userData['profilepic']
+                                                                      .toString()
+                                                                      .startsWith(
+                                                                        'http',
+                                                                      )
+                                                                  ? ResizeImage(
+                                                                      CachedNetworkImageProvider(
                                                                         userData['profilepic']
                                                                             .toString(),
-                                                                      )
-                                                                      as ImageProvider)
-                                                          : null,
-                                                      child:
-                                                          !(userData['profilepic'] !=
-                                                                  null &&
-                                                              userData['profilepic']
-                                                                  .toString()
-                                                                  .isNotEmpty)
-                                                          ? Icon(
-                                                              Icons.person,
-                                                              color:
-                                                                  Colors.grey,
-                                                              size: context.dp(
-                                                                22,
-                                                              ),
-                                                            )
-                                                          : null,
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (isOnline)
-                                                  Positioned(
-                                                    bottom: 0,
-                                                    right: 0,
-                                                    child: Container(
-                                                      width: context.dp(11.5),
-                                                      height: context.dp(11.5),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.green,
-                                                        shape: BoxShape.circle,
-                                                        border: Border.all(
-                                                          color: colorScheme
-                                                              .surface,
-                                                          width: 2,
-                                                        ),
+                                                                      ),
+                                                                      width:
+                                                                          160,
+                                                                      height:
+                                                                          160,
+                                                                    )
+                                                                  : AssetImage(
+                                                                          userData['profilepic']
+                                                                              .toString(),
+                                                                        )
+                                                                        as ImageProvider)
+                                                            : null,
+                                                        child:
+                                                            !(userData['profilepic'] !=
+                                                                    null &&
+                                                                userData['profilepic']
+                                                                    .toString()
+                                                                    .isNotEmpty)
+                                                            ? Icon(
+                                                                Icons.person,
+                                                                color:
+                                                                    Colors.grey,
+                                                                size: context
+                                                                    .dp(22),
+                                                              )
+                                                            : null,
                                                       ),
                                                     ),
                                                   ),
-                                              ],
-                                            ),
-                                            SizedBox(width: context.dp(12)),
-                                            // Content
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Row(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .spaceBetween,
-                                                    children: [
-                                                      Expanded(
-                                                        child: Text(
-                                                          userName,
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: TextStyle(
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            fontSize: context
-                                                                .sp(15.5),
-                                                            color:
-                                                                AppColors.textMain(
-                                                                  isDark,
-                                                                ),
+                                                  if (isOnline)
+                                                    Positioned(
+                                                      bottom: 0,
+                                                      right: 0,
+                                                      child: Container(
+                                                        width: context.dp(11.5),
+                                                        height: context.dp(
+                                                          11.5,
+                                                        ),
+                                                        decoration: BoxDecoration(
+                                                          color: Colors.green,
+                                                          shape:
+                                                              BoxShape.circle,
+                                                          border: Border.all(
+                                                            color: colorScheme
+                                                                .surface,
+                                                            width: 2,
                                                           ),
                                                         ),
                                                       ),
-                                                      SizedBox(
-                                                        width: context.dp(6),
-                                                      ),
-                                                      Row(
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        children: [
-                                                          if (pinnedChats
-                                                              .contains(
-                                                                userId,
-                                                              )) ...[
-                                                            huge.HugeIcon(
-                                                              icon: huge
-                                                                  .HugeIcons
-                                                                  .strokeRoundedPin02,
+                                                    ),
+                                                ],
+                                              ),
+                                              SizedBox(width: context.dp(12)),
+                                              // Content
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Row(
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .spaceBetween,
+                                                      children: [
+                                                        Expanded(
+                                                          child: Text(
+                                                            userName,
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                            style: TextStyle(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              fontSize: context
+                                                                  .sp(15.5),
                                                               color:
                                                                   AppColors.textMain(
                                                                     isDark,
                                                                   ),
-                                                              size: context.dp(
-                                                                13,
-                                                              ),
-                                                            ),
-                                                            SizedBox(
-                                                              width: context.dp(
-                                                                4,
-                                                              ),
-                                                            ),
-                                                          ],
-                                                          Text(
-                                                            timeText,
-                                                            style: TextStyle(
-                                                              fontSize: context
-                                                                  .sp(11.5),
-                                                              color:
-                                                                  AppColors.textMuted(
-                                                                    isDark,
-                                                                  ),
                                                             ),
                                                           ),
-                                                        ],
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  SizedBox(
-                                                    height: context.dp(2),
-                                                  ),
-                                                  Row(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment
-                                                            .spaceBetween,
-                                                    children: [
-                                                      Expanded(
-                                                        child: Row(
+                                                        ),
+                                                        SizedBox(
+                                                          width: context.dp(6),
+                                                        ),
+                                                        Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
                                                           children: [
-                                                            if (isLastMsgFromMe) ...[
-                                                              Icon(
-                                                                lastMsg.isRead
-                                                                    ? Icons
-                                                                          .done_all
-                                                                    : Icons
-                                                                          .done,
-                                                                size: context
-                                                                    .dp(15),
+                                                            if (pinnedChats
+                                                                .contains(
+                                                                  userId,
+                                                                )) ...[
+                                                              huge.HugeIcon(
+                                                                icon: huge
+                                                                    .HugeIcons
+                                                                    .strokeRoundedPin02,
                                                                 color:
-                                                                    lastMsg
-                                                                        .isRead
-                                                                    ? AppColors.textMain(
-                                                                        isDark,
-                                                                      )
-                                                                    : AppColors.textMuted(
-                                                                        isDark,
-                                                                      ),
+                                                                    AppColors.textMain(
+                                                                      isDark,
+                                                                    ),
+                                                                size: context
+                                                                    .dp(13),
                                                               ),
                                                               SizedBox(
                                                                 width: context
                                                                     .dp(4),
                                                               ),
                                                             ],
-                                                            Expanded(
-                                                              child: Text(
-                                                                subtitle,
-                                                                maxLines: 1,
-                                                                overflow:
-                                                                    TextOverflow
-                                                                        .ellipsis,
-                                                                style: TextStyle(
-                                                                  color:
-                                                                      AppColors.textMuted(
-                                                                        isDark,
-                                                                      ),
-                                                                  fontSize:
-                                                                      context.sp(
-                                                                        13.5,
-                                                                      ),
-                                                                ),
+                                                            Text(
+                                                              timeText,
+                                                              style: TextStyle(
+                                                                fontSize:
+                                                                    context.sp(
+                                                                      11.5,
+                                                                    ),
+                                                                color:
+                                                                    AppColors.textMuted(
+                                                                      isDark,
+                                                                    ),
                                                               ),
                                                             ),
                                                           ],
                                                         ),
-                                                      ),
-                                                      Builder(
-                                                        builder: (context) {
-                                                          int count =
-                                                              _unreadCounts[chatId] ??
-                                                              0;
-                                                          if (count > 0 ||
-                                                              userName ==
-                                                                  "Luv 🌺💕") {
-                                                            // Demo match for screenshot
-                                                            return Container(
-                                                              margin:
-                                                                  EdgeInsets.only(
-                                                                    left:
-                                                                        context
-                                                                            .dp(
-                                                                              6,
-                                                                            ),
-                                                                  ),
-                                                              padding:
-                                                                  EdgeInsets.symmetric(
-                                                                    horizontal:
-                                                                        context
-                                                                            .dp(
-                                                                              6,
-                                                                            ),
-                                                                    vertical:
-                                                                        context
-                                                                            .dp(
-                                                                              1.5,
-                                                                            ),
-                                                                  ),
-                                                              constraints:
-                                                                  BoxConstraints(
-                                                                    minWidth:
-                                                                        context
-                                                                            .dp(
-                                                                              18,
-                                                                            ),
-                                                                    minHeight:
-                                                                        context
-                                                                            .dp(
-                                                                              18,
-                                                                            ),
-                                                                  ),
-                                                              decoration: BoxDecoration(
-                                                                color:
-                                                                    colorScheme
-                                                                        .primary,
-                                                                borderRadius:
-                                                                    BorderRadius.circular(
-                                                                      context
-                                                                          .dp(
-                                                                            10,
-                                                                          ),
-                                                                    ),
-                                                              ),
-                                                              child: Center(
+                                                      ],
+                                                    ),
+                                                    SizedBox(
+                                                      height: context.dp(2),
+                                                    ),
+                                                    Row(
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .spaceBetween,
+                                                      children: [
+                                                        Expanded(
+                                                          child: Row(
+                                                            children: [
+                                                              if (isLastMsgFromMe) ...[
+                                                                Icon(
+                                                                  lastMsg.isRead
+                                                                      ? Icons
+                                                                            .done_all
+                                                                      : Icons
+                                                                            .done,
+                                                                  size: context
+                                                                      .dp(15),
+                                                                  color:
+                                                                      lastMsg
+                                                                          .isRead
+                                                                      ? AppColors.textMain(
+                                                                          isDark,
+                                                                        )
+                                                                      : AppColors.textMuted(
+                                                                          isDark,
+                                                                        ),
+                                                                ),
+                                                                SizedBox(
+                                                                  width: context
+                                                                      .dp(4),
+                                                                ),
+                                                              ],
+                                                              Expanded(
                                                                 child: Text(
-                                                                  count > 0
-                                                                      ? '$count'
-                                                                      : '1',
-                                                                  textScaler: context
-                                                                      .clampedTextScaler(
-                                                                        maxScale:
-                                                                            1.15,
-                                                                      ),
+                                                                  subtitle,
+                                                                  maxLines: 1,
+                                                                  overflow:
+                                                                      TextOverflow
+                                                                          .ellipsis,
                                                                   style: TextStyle(
-                                                                    color: colorScheme
-                                                                        .onPrimary,
+                                                                    color:
+                                                                        AppColors.textMuted(
+                                                                          isDark,
+                                                                        ),
                                                                     fontSize:
                                                                         context.sp(
-                                                                          10.5,
+                                                                          13.5,
                                                                         ),
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .bold,
                                                                   ),
                                                                 ),
                                                               ),
-                                                            );
-                                                          }
-                                                          return const SizedBox.shrink();
-                                                        },
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ],
+                                                            ],
+                                                          ),
+                                                        ),
+                                                        Builder(
+                                                          builder: (context) {
+                                                            int count =
+                                                                _unreadCounts[chatId] ??
+                                                                0;
+                                                            if (count > 0 ||
+                                                                userName ==
+                                                                    "Luv 🌺💕") {
+                                                              // Demo match for screenshot
+                                                              return Container(
+                                                                margin:
+                                                                    EdgeInsets.only(
+                                                                      left: context
+                                                                          .dp(
+                                                                            6,
+                                                                          ),
+                                                                    ),
+                                                                padding: EdgeInsets.symmetric(
+                                                                  horizontal:
+                                                                      context
+                                                                          .dp(
+                                                                            6,
+                                                                          ),
+                                                                  vertical:
+                                                                      context
+                                                                          .dp(
+                                                                            1.5,
+                                                                          ),
+                                                                ),
+                                                                constraints: BoxConstraints(
+                                                                  minWidth:
+                                                                      context
+                                                                          .dp(
+                                                                            18,
+                                                                          ),
+                                                                  minHeight:
+                                                                      context
+                                                                          .dp(
+                                                                            18,
+                                                                          ),
+                                                                ),
+                                                                decoration: BoxDecoration(
+                                                                  color: colorScheme
+                                                                      .primary,
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                        context
+                                                                            .dp(
+                                                                              10,
+                                                                            ),
+                                                                      ),
+                                                                ),
+                                                                child: Center(
+                                                                  child: Text(
+                                                                    count > 0
+                                                                        ? '$count'
+                                                                        : '1',
+                                                                    textScaler: context
+                                                                        .clampedTextScaler(
+                                                                          maxScale:
+                                                                              1.15,
+                                                                        ),
+                                                                    style: TextStyle(
+                                                                      color: colorScheme
+                                                                          .onPrimary,
+                                                                      fontSize:
+                                                                          context.sp(
+                                                                            10.5,
+                                                                          ),
+                                                                      fontWeight:
+                                                                          FontWeight
+                                                                              .bold,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              );
+                                                            }
+                                                            return const SizedBox.shrink();
+                                                          },
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ); // return InkWell
-                                }, // itemBuilder
-                              ), // ListView.builder
+                                    ); // return InkWell
+                                  }, // itemBuilder
+                                ), // ListView.builder
                               ); // Scrollbar
                             }
 
