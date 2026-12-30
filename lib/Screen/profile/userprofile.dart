@@ -757,8 +757,8 @@ class _UserProfilePageState extends State<UserProfilePage> {
                           value: 'labels',
                           child: Row(
                             children: [
-                              Icon(
-                                Icons.label_outline_rounded,
+                              huge.HugeIcon(
+                                icon: huge.HugeIcons.strokeRoundedTag01,
                                 size: 19,
                                 color: colorScheme.onSurface,
                               ),
@@ -1647,8 +1647,8 @@ class _UserProfilePageState extends State<UserProfilePage> {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.label_outline_rounded,
+              huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedTag01,
                 size: context.dp(17),
                 color: AppColors.textMuted(isDark),
               ),

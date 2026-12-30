@@ -597,8 +597,8 @@ class _ManageUserLabelsSheetState extends State<_ManageUserLabelsSheet> {
                   const SizedBox(height: 16),
                   Row(
                     children: [
-                      Icon(
-                        Icons.label_outline_rounded,
+                      huge.HugeIcon(
+                        icon: huge.HugeIcons.strokeRoundedTag01,
                         size: 20,
                         color: colorScheme.onSurface,
                       ),

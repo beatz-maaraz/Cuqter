@@ -627,8 +627,8 @@ class _AppearanceSettingsPageState extends State<AppearanceSettingsPage> {
                       ),
                     ),
                     child: Center(
-                      child: Icon(
-                        Icons.label_outline_rounded,
+                      child: huge.HugeIcon(
+                        icon: huge.HugeIcons.strokeRoundedTag01,
                         color: AppColors.textMain(isDark),
                         size: context.dp(19),
                       ),

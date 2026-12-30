@@ -570,8 +570,8 @@ class _HomepageState extends State<Homepage>
           },
           child: Row(
             children: [
-              Icon(
-                Icons.label_outline_rounded,
+              huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedTag01,
                 size: 18,
                 color: colorScheme.onSurface,
               ),

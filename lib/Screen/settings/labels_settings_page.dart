@@ -68,7 +68,7 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final created = await showDialog<String>(
+    final created = await showDialog<({String name, String iconKey})>(
       context: context,
       builder: (_) => _CreateLabelDialog(isDark: isDark),
     );
@@ -78,7 +78,8 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
     try {
       final resolved = await _repository.createCustomLabel(
         currentUserId: uid,
-        rawLabel: created,
+        rawLabel: created.name,
+        iconKey: created.iconKey,
       );
       if (!mounted) return;
       setState(() => _localOrder = null);
@@ -169,7 +170,12 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.edit_rounded, size: 19, color: fg),
+                      huge.HugeIcon(
+                        icon: huge.HugeIcons.strokeRoundedPencilEdit01,
+                        size: 19,
+                        color: fg,
+                        strokeWidth: 1.9,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -346,10 +352,15 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                       ),
                                     ),
                                     child: checked
-                                        ? Icon(
-                                            Icons.check_rounded,
-                                            size: 14,
-                                            color: inverseFg,
+                                        ? Center(
+                                            child: huge.HugeIcon(
+                                              icon: huge
+                                                  .HugeIcons
+                                                  .strokeRoundedTick02,
+                                              size: 13,
+                                              color: inverseFg,
+                                              strokeWidth: 2.4,
+                                            ),
                                           )
                                         : null,
                                   ),
@@ -583,7 +594,12 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
         onPressed: _showCreateLabelDialog,
         backgroundColor: colorScheme.primary,
         foregroundColor: colorScheme.onPrimary,
-        icon: const Icon(Icons.add_rounded),
+        icon: huge.HugeIcon(
+          icon: huge.HugeIcons.strokeRoundedAdd01,
+          size: 20,
+          color: colorScheme.onPrimary,
+          strokeWidth: 2,
+        ),
         label: const Text(
           'New label',
           style: TextStyle(fontWeight: FontWeight.w700),
@@ -709,16 +725,18 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                             ),
                                           ),
                                         ),
-                                        child: Icon(
-                                          iconForChatLabel(
-                                            label,
-                                            selected: true,
-                                            customIcons: parseLabelIcons(
-                                              userData,
+                                        child: Center(
+                                          child: huge.HugeIcon(
+                                            icon: hugeIconForChatLabel(
+                                              label,
+                                              customIcons: parseLabelIcons(
+                                                userData,
+                                              ),
                                             ),
+                                            size: context.dp(18),
+                                            color: colorScheme.primary,
+                                            strokeWidth: 1.9,
                                           ),
-                                          size: context.dp(18),
-                                          color: colorScheme.primary,
                                         ),
                                       ),
                                       title: Text(
@@ -829,8 +847,6 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
   String _selectedIconKey = 'label';
   String? _errorText;
 
-  IconData get _selectedIcon => iconDataForLabelKey(_selectedIconKey);
-
   @override
   void dispose() {
     _controller.dispose();
@@ -840,7 +856,6 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
   Future<void> _openIconPicker() async {
     final isDark = widget.isDark;
     final fg = AppColors.textMain(isDark);
-    final muted = AppColors.textMuted(isDark);
     final divider = AppColors.dividerColor(isDark);
 
     final picked = await showModalBottomSheet<String>(
@@ -848,7 +863,7 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
       backgroundColor: AppColors.modalSurface(isDark),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(context.dp(20)),
+          top: Radius.circular(context.dp(24)),
         ),
         side: BorderSide(color: AppColors.modalBorder(isDark)),
       ),
@@ -856,10 +871,10 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
         top: false,
         child: Padding(
           padding: EdgeInsets.fromLTRB(
-            context.dp(16),
-            context.dp(12),
-            context.dp(16),
             context.dp(18),
+            context.dp(12),
+            context.dp(18),
+            context.dp(22),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -872,68 +887,66 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              SizedBox(height: context.dp(12)),
+              SizedBox(height: context.dp(14)),
               Text(
-                'Choose label icon',
+                'Choose icon',
                 style: TextStyle(
                   fontSize: context.sp(15),
                   fontWeight: FontWeight.w700,
                   color: fg,
                 ),
               ),
-              SizedBox(height: context.dp(12)),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 240),
-                child: GridView.builder(
-                  shrinkWrap: true,
-                  physics: const ClampingScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 5,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    childAspectRatio: 0.92,
-                  ),
-                  itemCount: kChatLabelIconOptions.length,
-                  itemBuilder: (_, index) {
-                    final option = kChatLabelIconOptions[index];
-                    final isSelected = option.key == _selectedIconKey;
-                    return Material(
-                      color: isSelected
-                          ? (isDark ? Colors.white : Colors.black)
-                          : AppColors.elevatedSurface(isDark),
-                      borderRadius: BorderRadius.circular(context.dp(12)),
+              SizedBox(height: context.dp(16)),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const ClampingScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 5,
+                  mainAxisSpacing: context.dp(10),
+                  crossAxisSpacing: context.dp(10),
+                  childAspectRatio: 1,
+                ),
+                itemCount: kChatLabelIconOptions.length,
+                itemBuilder: (_, index) {
+                  final option = kChatLabelIconOptions[index];
+                  final isSelected = option.key == _selectedIconKey;
+                  final tileRadius = BorderRadius.circular(context.dp(16));
+                  final bgColor = isSelected
+                      ? (isDark ? Colors.white : Colors.black)
+                      : AppColors.elevatedSurface(isDark);
+                  final borderColor = isSelected
+                      ? (isDark ? Colors.white : Colors.black)
+                      : divider.withValues(alpha: isDark ? 0.75 : 0.9);
+                  final iconColor = isSelected
+                      ? (isDark ? Colors.black : Colors.white)
+                      : fg;
+
+                  return Tooltip(
+                    message: option.label,
+                    child: Material(
+                      color: bgColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: tileRadius,
+                        side: BorderSide(color: borderColor, width: 1),
+                      ),
+                      clipBehavior: Clip.antiAlias,
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(context.dp(12)),
+                        customBorder: RoundedRectangleBorder(
+                          borderRadius: tileRadius,
+                        ),
                         onTap: () => Navigator.of(sheetCtx).pop(option.key),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              option.icon,
-                              size: context.dp(20),
-                              color: isSelected
-                                  ? (isDark ? Colors.black : Colors.white)
-                                  : fg,
-                            ),
-                            SizedBox(height: context.dp(3)),
-                            Text(
-                              option.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: context.sp(9.5),
-                                fontWeight: FontWeight.w600,
-                                color: isSelected
-                                    ? (isDark ? Colors.black : Colors.white)
-                                    : muted,
-                              ),
-                            ),
-                          ],
+                        child: Center(
+                          child: huge.HugeIcon(
+                            icon: hugeIconForLabelKey(option.key),
+                            size: context.dp(22),
+                            color: iconColor,
+                            strokeWidth: isSelected ? 2.1 : 1.8,
+                          ),
                         ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -972,10 +985,7 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
       ),
       title: Text(
         'Create label',
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          color: fg,
-        ),
+        style: TextStyle(fontWeight: FontWeight.bold, color: fg),
       ),
       content: SingleChildScrollView(
         child: Column(
@@ -1004,10 +1014,13 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
                           : Colors.black.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(context.dp(12)),
                     ),
-                    child: Icon(
-                      _selectedIcon,
-                      color: fg,
-                      size: context.dp(22),
+                    child: Center(
+                      child: huge.HugeIcon(
+                        icon: hugeIconForLabelKey(_selectedIconKey),
+                        color: fg,
+                        size: context.dp(22),
+                        strokeWidth: 1.9,
+                      ),
                     ),
                   ),
                   SizedBox(width: context.dp(12)),
@@ -1020,8 +1033,9 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
                           valueListenable: _controller,
                           builder: (context, value, _) {
                             final previewText = normalizeChatLabel(value.text);
-                            final label =
-                                previewText.isEmpty ? 'VIP' : previewText;
+                            final label = previewText.isEmpty
+                                ? 'VIP'
+                                : previewText;
                             return Container(
                               padding: EdgeInsets.symmetric(
                                 horizontal: context.dp(10),
@@ -1040,14 +1054,15 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
-                                    _selectedIcon,
+                                  huge.HugeIcon(
+                                    icon: hugeIconForLabelKey(_selectedIconKey),
                                     size: context.dp(12),
                                     color: previewText.isEmpty
                                         ? muted
                                         : (isDark
                                               ? Colors.black
                                               : Colors.white),
+                                    strokeWidth: 2,
                                   ),
                                   SizedBox(width: context.dp(4)),
                                   Flexible(
@@ -1111,7 +1126,14 @@ class _CreateLabelDialogState extends State<_CreateLabelDialog> {
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: divider),
                         ),
-                        child: Icon(_selectedIcon, color: fg, size: 22),
+                        child: Center(
+                          child: huge.HugeIcon(
+                            icon: hugeIconForLabelKey(_selectedIconKey),
+                            color: fg,
+                            size: 22,
+                            strokeWidth: 1.9,
+                          ),
+                        ),
                       ),
                     ),
                   ),

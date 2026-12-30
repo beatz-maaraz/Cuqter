@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart' as huge;
 
 /// Built-in label presets available for every user profile and chat filter.
 const List<String> kDefaultChatLabels = <String>[
@@ -189,6 +190,71 @@ Map<String, String> parseLabelIcons(Map<String, dynamic>? userData) {
     }
   });
   return result;
+}
+
+/// Resolves a [HugeIcons] vector icon for a saved [iconKey], falling back to
+/// `strokeRoundedTag01`.
+List<List<dynamic>> hugeIconForLabelKey(String? iconKey) {
+  switch ((iconKey ?? '').trim().toLowerCase()) {
+    case 'favorite':
+      return huge.HugeIcons.strokeRoundedFavourite;
+    case 'people':
+      return huge.HugeIcons.strokeRoundedUserMultiple;
+    case 'home':
+      return huge.HugeIcons.strokeRoundedHome01;
+    case 'work':
+      return huge.HugeIcons.strokeRoundedBriefcase01;
+    case 'group':
+      return huge.HugeIcons.strokeRoundedUserGroup;
+    case 'school':
+      return huge.HugeIcons.strokeRoundedMortarboard01;
+    case 'star':
+      return huge.HugeIcons.strokeRoundedStar;
+    case 'bolt':
+      return huge.HugeIcons.strokeRoundedFlash;
+    case 'folder':
+      return huge.HugeIcons.strokeRoundedFolder01;
+    case 'bookmark':
+      return huge.HugeIcons.strokeRoundedBookmark01;
+    case 'music':
+      return huge.HugeIcons.strokeRoundedMusicNote01;
+    case 'gaming':
+      return huge.HugeIcons.strokeRoundedGameController01;
+    case 'shop':
+      return huge.HugeIcons.strokeRoundedShoppingBag01;
+    case 'travel':
+      return huge.HugeIcons.strokeRoundedAirplane01;
+    case 'label':
+    default:
+      return huge.HugeIcons.strokeRoundedTag01;
+  }
+}
+
+/// Returns the best matching [HugeIcons] vector icon for a chat/profile label.
+List<List<dynamic>> hugeIconForChatLabel(
+  String label, {
+  Map<String, String>? customIcons,
+}) {
+  final lower = label.toLowerCase();
+  final customKey = customIcons?[lower];
+  if (customKey != null && customKey.isNotEmpty) {
+    return hugeIconForLabelKey(customKey);
+  }
+  switch (lower) {
+    case 'favorites':
+      return huge.HugeIcons.strokeRoundedFavourite;
+    case 'friends':
+      return huge.HugeIcons.strokeRoundedUserMultiple;
+    case 'family':
+      return huge.HugeIcons.strokeRoundedHome01;
+    case 'work':
+      return huge.HugeIcons.strokeRoundedBriefcase01;
+    case 'groups':
+    case 'group':
+      return huge.HugeIcons.strokeRoundedUserGroup;
+    default:
+      return huge.HugeIcons.strokeRoundedTag01;
+  }
 }
 
 /// Resolves an [IconData] for a saved [iconKey], falling back to a tag icon.

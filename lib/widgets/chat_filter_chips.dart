@@ -1,6 +1,7 @@
 import 'package:cuqter/utils/chat_labels.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart' as huge;
 
 /// Filter options shown beneath the chat list search bar (or below Status).
 enum ChatFilter { all, unread, favorites, groups }
@@ -16,6 +17,19 @@ extension ChatFilterX on ChatFilter {
         return 'Favorites';
       case ChatFilter.groups:
         return 'Groups';
+    }
+  }
+
+  List<List<dynamic>> hugeIcon() {
+    switch (this) {
+      case ChatFilter.all:
+        return huge.HugeIcons.strokeRoundedBubbleChat;
+      case ChatFilter.unread:
+        return huge.HugeIcons.strokeRoundedMessage02;
+      case ChatFilter.favorites:
+        return huge.HugeIcons.strokeRoundedFavourite;
+      case ChatFilter.groups:
+        return huge.HugeIcons.strokeRoundedUserGroup;
     }
   }
 
@@ -103,9 +117,7 @@ class ChatFilterChips extends StatelessWidget {
             if (filter != ChatFilter.all) const SizedBox(width: 8),
             _FilterChipPill(
               label: filter.label,
-              icon: filter.icon(
-                selected: !hasActiveLabel && selectedFilter == filter,
-              ),
+              icon: filter.hugeIcon(),
               isSelected: !hasActiveLabel && selectedFilter == filter,
               isDark: isDark,
               colorScheme: colorScheme,
@@ -116,11 +128,7 @@ class ChatFilterChips extends StatelessWidget {
             const SizedBox(width: 8),
             _FilterChipPill(
               label: label,
-              icon: iconForChatLabel(
-                label,
-                selected: activeLabelLower == label.toLowerCase(),
-                customIcons: labelIcons,
-              ),
+              icon: hugeIconForChatLabel(label, customIcons: labelIcons),
               isSelected: activeLabelLower == label.toLowerCase(),
               isDark: isDark,
               colorScheme: colorScheme,
@@ -193,7 +201,14 @@ class _AddFilterChipButton extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: borderColor, width: 1),
               ),
-              child: Icon(Icons.add_rounded, size: 16, color: foregroundColor),
+              child: Center(
+                child: huge.HugeIcon(
+                  icon: huge.HugeIcons.strokeRoundedAdd01,
+                  size: 16,
+                  color: foregroundColor,
+                  strokeWidth: 2,
+                ),
+              ),
             ),
           ),
         ),
@@ -204,7 +219,7 @@ class _AddFilterChipButton extends StatelessWidget {
 
 class _FilterChipPill extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final List<List<dynamic>> icon;
   final bool isSelected;
   final bool isDark;
   final ColorScheme colorScheme;
@@ -269,7 +284,12 @@ class _FilterChipPill extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 14, color: foregroundColor),
+                huge.HugeIcon(
+                  icon: icon,
+                  size: 14,
+                  color: foregroundColor,
+                  strokeWidth: isSelected ? 2.1 : 1.8,
+                ),
                 const SizedBox(width: 5),
                 Text(
                   label,

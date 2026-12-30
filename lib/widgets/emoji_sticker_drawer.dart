@@ -210,11 +210,27 @@ class _EmojiStickerDrawerState extends State<EmojiStickerDrawer> {
                 ),
                 const Spacer(),
                 if (widget.onBackspacePressed != null)
-                  _TopActionIcon(
-                    tooltip: 'Backspace',
-                    icon: huge.HugeIcons.strokeRoundedDelete02,
-                    color: muted,
-                    onTap: widget.onBackspacePressed!,
+                  Tooltip(
+                    message: 'Backspace',
+                    child: Material(
+                      color: Colors.transparent,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: widget.onBackspacePressed,
+                        child: SizedBox(
+                          width: context.dp(34),
+                          height: context.dp(34),
+                          child: Center(
+                            child: Icon(
+                              Icons.backspace_outlined,
+                              size: context.dp(18),
+                              color: muted,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   )
                 else
                   SizedBox(width: context.dp(34)),
@@ -258,6 +274,20 @@ class _EmojiStickerDrawerState extends State<EmojiStickerDrawer> {
                       color: muted,
                       fontSize: context.sp(13.5),
                     ),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            padding: EdgeInsets.zero,
+                            icon: huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedCancel01,
+                              size: context.dp(15),
+                              color: muted,
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() => _searchResults = const []);
+                            },
+                          )
+                        : null,
                   ),
                 ),
               ),
