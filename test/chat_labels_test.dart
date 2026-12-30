@@ -38,14 +38,31 @@ void main() {
       final all = collectAvailableLabels(data);
       expect(
         all,
-        equals(['Favorites', 'Friends', 'Family', 'Work', 'Clients', 'VIP', 'College']),
+        equals([
+          'Favorites',
+          'Groups',
+          'Friends',
+          'Family',
+          'Work',
+          'Clients',
+          'VIP',
+          'College',
+        ]),
       );
 
       final filterable = collectFilterableCustomLabels(data);
       expect(filterable.contains('Favorites'), isFalse);
       expect(
         filterable,
-        equals(['Friends', 'Family', 'Work', 'Clients', 'VIP', 'College']),
+        equals([
+          'Groups',
+          'Friends',
+          'Family',
+          'Work',
+          'Clients',
+          'VIP',
+          'College',
+        ]),
       );
     });
 
