@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cuqter/utils/chat_labels.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
+import 'package:cuqter/widgets/cuqter_confirm_dialog.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -463,45 +464,26 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
     nameController.dispose();
   }
 
-  Future<void> _deleteLabel(String label) async {
+  Future<void> _deleteLabel(
+    String label, {
+    int chatCount = 0,
+    IconData? labelIcon,
+  }) async {
     final uid = _currentUid;
     if (uid == null) return;
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final confirmed = await showDialog<bool>(
+    final chatLabel = chatCount == 1 ? '1 chat' : '$chatCount chats';
+    final confirmed = await CuqterConfirmDialog.show(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: AppColors.modalSurface(isDark),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: AppColors.modalBorder(isDark)),
-        ),
-        title: Text(
-          'Delete label?',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textMain(isDark),
-          ),
-        ),
-        content: Text(
-          'Remove "$label" from all chats? Your chats and messages will not be deleted.',
-          style: TextStyle(color: AppColors.textMuted(isDark)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              'Cancel',
-              style: TextStyle(color: AppColors.textMuted(isDark)),
-            ),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+      title: 'Delete label?',
+      badgeLabel: '$label • $chatLabel',
+      badgeIcon: labelIcon ?? iconForChatLabel(label, selected: false),
+      message:
+          'Remove "$label" from all chats? This will detach the label from your chats. Your actual chats and messages will not be deleted.',
+      confirmLabel: 'Delete',
+      confirmIcon: Icons.delete_outline_rounded,
+      icon: Icons.delete_outline_rounded,
+      isDestructive: true,
     );
 
     if (confirmed != true || !mounted) return;
@@ -791,8 +773,17 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                                 isDark,
                                               ),
                                             ),
-                                            onPressed: () =>
-                                                _deleteLabel(label),
+                                            onPressed: () => _deleteLabel(
+                                              label,
+                                              chatCount: count,
+                                              labelIcon: iconForChatLabel(
+                                                label,
+                                                selected: false,
+                                                customIcons: parseLabelIcons(
+                                                  userData,
+                                                ),
+                                              ),
+                                            ),
                                           ),
                                           ReorderableDragStartListener(
                                             index: index,

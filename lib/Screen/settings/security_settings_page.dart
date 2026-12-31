@@ -12,7 +12,9 @@ import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/Screen/settings/active_sessions_page.dart';
+import 'package:cuqter/Screen/settings/generate_phone_number_page.dart';
 import 'package:cuqter/widgets/compact_switch.dart';
+import 'package:cuqter/widgets/cuqter_confirm_dialog.dart';
 
 class SecuritySettingsPage extends StatefulWidget {
   const SecuritySettingsPage({super.key});
@@ -648,105 +650,55 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
     }
   }
 
-  void _showDeleteAccountDialog() {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    showDialog(
+  Future<void> _showDeleteAccountDialog() async {
+    final confirmed = await CuqterConfirmDialog.show(
       context: context,
-      barrierColor: AppColors.modalScrim(isDark),
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.modalSurface(isDark),
-        insetPadding: EdgeInsets.symmetric(
-          horizontal: context.dp(20),
-          vertical: context.dp(24),
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(context.dp(20)),
-          side: BorderSide(color: AppColors.modalBorder(isDark)),
-        ),
-        title: Row(
-          children: [
-            Icon(
-              Icons.warning_amber_rounded,
-              color: colorScheme.error,
-              size: context.dp(22),
-            ),
-            SizedBox(width: context.dp(8)),
-            Expanded(
-              child: Text(
-                'Delete Account?',
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: context.sp(17),
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-        content: ConstrainedBox(
-          constraints: Responsive.dialogConstraints(context, maxWidth: 380),
-          child: Text(
-            'This action is permanent and cannot be undone. All your messages, profile data, and media will be permanently deleted.',
-            style: TextStyle(fontSize: context.sp(13)),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: colorScheme.error,
-              foregroundColor: colorScheme.onError,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(context.dp(10)),
-              ),
-            ),
-            onPressed: () async {
-              final scaffoldContext = this.context;
-              Navigator.pop(context);
-              final user = _auth.currentUser;
-              if (user != null) {
-                try {
-                  await _firestore.collection('users').doc(user.uid).delete();
-                  await user.delete();
-                  await SessionService().clearLocalSession();
-                  try {
-                    await _auth.signOut();
-                  } catch (_) {}
-
-                  navigatorKey.currentState?.pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const Loginpage()),
-                    (route) => false,
-                  );
-
-                  final navContext = navigatorKey.currentContext;
-                  if (navContext != null && navContext.mounted) {
-                    showCustomSnackBar(
-                      navContext,
-                      'Account deleted successfully',
-                      type: SnackBarType.info,
-                      duration: const Duration(seconds: 2),
-                    );
-                  }
-                } catch (e) {
-                  if (scaffoldContext.mounted) {
-                    showCustomSnackBar(
-                      scaffoldContext,
-                      'Error deleting account: Re-authentication may be required.',
-                      type: SnackBarType.error,
-                    );
-                  }
-                }
-              }
-            },
-            child: const Text('Delete Permanently'),
-          ),
-        ],
-      ),
+      title: 'Delete Account?',
+      badgeLabel: _auth.currentUser?.email,
+      badgeIcon: Icons.person_outline_rounded,
+      message:
+          'This action is permanent and cannot be undone. All your messages, profile data, and media will be permanently deleted.',
+      confirmLabel: 'Delete',
+      confirmIcon: Icons.delete_outline_rounded,
+      icon: Icons.warning_amber_rounded,
+      isDestructive: true,
     );
+
+    if (confirmed != true || !mounted) return;
+
+    final user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      await _firestore.collection('users').doc(user.uid).delete();
+      await user.delete();
+      await SessionService().clearLocalSession();
+      try {
+        await _auth.signOut();
+      } catch (_) {}
+
+      navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const Loginpage()),
+        (route) => false,
+      );
+
+      final navContext = navigatorKey.currentContext;
+      if (navContext != null && navContext.mounted) {
+        showCustomSnackBar(
+          navContext,
+          'Account deleted successfully',
+          type: SnackBarType.info,
+          duration: const Duration(seconds: 2),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        showCustomSnackBar(
+          context,
+          'Error deleting account: Re-authentication may be required.',
+          type: SnackBarType.error,
+        );
+      }
+    }
   }
 
   String _formatTimeoutLabel(int seconds) {
@@ -982,6 +934,27 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
                         subtitle: 'Show blue checks when messages are read',
                         value: _showReadReceipts,
                         onChanged: _toggleReadReceipts,
+                      ),
+                    ]),
+                    SizedBox(height: context.dp(16)),
+
+                    _buildSectionLabel('VIRTUAL NUMBER'),
+                    SizedBox(height: context.dp(6)),
+                    _buildGroupedSection([
+                      _buildListTile(
+                        icon: huge.HugeIcons.strokeRoundedCall,
+                        title: 'Generate Phone Number',
+                        subtitle:
+                            'Create, display, or remove a private virtual number',
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const GeneratePhoneNumberPage(),
+                            ),
+                          );
+                        },
                       ),
                     ]),
                     SizedBox(height: context.dp(16)),
