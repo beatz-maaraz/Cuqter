@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:cuqter/Screen/calls/call_screen.dart';
+import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/services/message_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
@@ -1400,119 +1401,162 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                     duration: const Duration(milliseconds: 180),
                     curve: Curves.easeOutCubic,
                     child: matched != null
-                        ? Container(
-                            margin: EdgeInsets.only(bottom: context.dp(12)),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: context.dp(12),
-                              vertical: context.dp(8),
-                            ),
-                            decoration: BoxDecoration(
+                        ? Padding(
+                            padding: EdgeInsets.only(bottom: context.dp(12)),
+                            child: Material(
                               color: cardBg,
-                              borderRadius: BorderRadius.circular(
-                                context.dp(16),
-                              ),
-                              border: Border.all(color: divider),
-                            ),
-                            child: Row(
-                              children: [
-                                Builder(
-                                  builder: (_) {
-                                    final mPic =
-                                        (matched!.value['profilepic'] ?? '')
-                                            .toString()
-                                            .trim();
-                                    final mName =
-                                        (matched.value['name'] ??
-                                                matched.value['username'] ??
-                                                'User')
-                                            .toString();
-                                    return CircleAvatar(
-                                      radius: context.dp(18),
-                                      backgroundColor: elevatedBg,
-                                      backgroundImage:
-                                          mPic.isNotEmpty &&
-                                              mPic.startsWith('http')
-                                          ? CachedNetworkImageProvider(mPic)
-                                          : null,
-                                      child: mPic.isEmpty
-                                          ? Text(
-                                              mName.trim().isNotEmpty
-                                                  ? mName
-                                                        .trim()[0]
-                                                        .toUpperCase()
-                                                  : 'U',
-                                              style: TextStyle(
-                                                color: fg,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            )
-                                          : null,
-                                    );
-                                  },
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  context.dp(16),
                                 ),
-                                SizedBox(width: context.dp(10)),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        (matched.value['name'] ??
-                                                matched.value['username'] ??
-                                                'Contact')
-                                            .toString(),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: fg,
-                                          fontSize: context.sp(14),
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                side: BorderSide(color: divider),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () {
+                                  final peerId = matched!.key;
+                                  final peerName =
+                                      (matched.value['name'] ??
+                                              matched.value['username'] ??
+                                              'User')
+                                          .toString();
+                                  final peerPic =
+                                      (matched.value['profilepic'] ?? '')
+                                          .toString()
+                                          .trim();
+                                  HapticFeedback.selectionClick();
+                                  Navigator.of(sheetCtx).pop();
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => ChatScreen(
+                                        receiverId: peerId,
+                                        receiverName: peerName,
+                                        receiverProfilePic: peerPic.isNotEmpty
+                                            ? peerPic
+                                            : null,
                                       ),
+                                    ),
+                                  );
+                                },
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: context.dp(12),
+                                    vertical: context.dp(8),
+                                  ),
+                                  child: Row(
+                                    children: [
                                       Builder(
                                         builder: (_) {
-                                          final vNum =
-                                              (matched!.value['virtualPhoneNumber'] ??
+                                          final mPic =
+                                              (matched!.value['profilepic'] ??
                                                       '')
                                                   .toString()
                                                   .trim();
-                                          final showVNum =
-                                              matched
-                                                  .value['showVirtualNumber'] ==
-                                              true;
-                                          final uname =
-                                              (matched.value['username'] ?? '')
-                                                  .toString()
-                                                  .trim();
-                                          final subtitle =
-                                              (vNum.isNotEmpty && showVNum)
-                                              ? vNum
-                                              : (uname.isNotEmpty
-                                                    ? '@$uname'
-                                                    : '');
-                                          if (subtitle.isEmpty) {
-                                            return const SizedBox.shrink();
-                                          }
-                                          return Text(
-                                            subtitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: muted,
-                                              fontSize: context.sp(11.5),
-                                            ),
+                                          final mName =
+                                              (matched.value['name'] ??
+                                                      matched
+                                                          .value['username'] ??
+                                                      'User')
+                                                  .toString();
+                                          return CircleAvatar(
+                                            radius: context.dp(18),
+                                            backgroundColor: elevatedBg,
+                                            backgroundImage:
+                                                mPic.isNotEmpty &&
+                                                    mPic.startsWith('http')
+                                                ? CachedNetworkImageProvider(
+                                                    mPic,
+                                                  )
+                                                : null,
+                                            child: mPic.isEmpty
+                                                ? Text(
+                                                    mName.trim().isNotEmpty
+                                                        ? mName
+                                                              .trim()[0]
+                                                              .toUpperCase()
+                                                        : 'U',
+                                                    style: TextStyle(
+                                                      color: fg,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  )
+                                                : null,
                                           );
                                         },
+                                      ),
+                                      SizedBox(width: context.dp(10)),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              (matched.value['name'] ??
+                                                      matched
+                                                          .value['username'] ??
+                                                      'Contact')
+                                                  .toString(),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: fg,
+                                                fontSize: context.sp(14),
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            Builder(
+                                              builder: (_) {
+                                                final vNum =
+                                                    (matched!.value['virtualPhoneNumber'] ??
+                                                            '')
+                                                        .toString()
+                                                        .trim();
+                                                final showVNum =
+                                                    matched
+                                                        .value['showVirtualNumber'] ==
+                                                    true;
+                                                final uname =
+                                                    (matched.value['username'] ??
+                                                            '')
+                                                        .toString()
+                                                        .trim();
+                                                final subtitle =
+                                                    (vNum.isNotEmpty &&
+                                                        showVNum)
+                                                    ? vNum
+                                                    : (uname.isNotEmpty
+                                                          ? '@$uname'
+                                                          : '');
+                                                if (subtitle.isEmpty) {
+                                                  return const SizedBox.shrink();
+                                                }
+                                                return Text(
+                                                  subtitle,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: muted,
+                                                    fontSize: context.sp(11.5),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      huge.HugeIcon(
+                                        icon: huge
+                                            .HugeIcons
+                                            .strokeRoundedArrowRight01,
+                                        color: muted,
+                                        size: context.dp(19),
                                       ),
                                     ],
                                   ),
                                 ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  color: muted,
-                                  size: context.dp(18),
-                                ),
-                              ],
+                              ),
                             ),
                           )
                         : const SizedBox.shrink(),

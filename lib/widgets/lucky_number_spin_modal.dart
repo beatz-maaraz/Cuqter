@@ -208,8 +208,8 @@ class _LuckyNumberSpinModalState extends State<LuckyNumberSpinModal>
       _timers.add(lockTimer);
     }
 
-    final totalMs = baseMs + ((_reelCount - 1) * stepMs) + 120;
-    final settleTimer = Timer(Duration(milliseconds: totalMs), () {
+    const totalMs = baseMs + ((_reelCount - 1) * stepMs) + 120;
+    final settleTimer = Timer(const Duration(milliseconds: totalMs), () {
       if (!mounted) return;
       _assignFinalNumber(uid, uniqueNumber);
     });
