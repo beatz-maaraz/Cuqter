@@ -6,8 +6,8 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cuqter/Account/login.dart';
 import 'package:cuqter/main.dart';
 import 'package:cuqter/resources/auth_method.dart';
+import 'package:cuqter/services/account_deletion_service.dart';
 import 'package:cuqter/services/biometric_service.dart';
-import 'package:cuqter/services/session_service.dart';
 import 'package:cuqter/services/virtual_number_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
@@ -686,10 +686,19 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
 
     final user = _auth.currentUser;
     if (user == null) return;
+
+    // Show non-dismissible progress dialog while deleting all user data.
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: Center(child: CircularProgressIndicator()),
+      ),
+    );
+
     try {
-      await _firestore.collection('users').doc(user.uid).delete();
-      await user.delete();
-      await SessionService().clearLocalSession();
+      await AccountDeletionService.deleteAllUserData(user);
       try {
         await _auth.signOut();
       } catch (_) {}
@@ -703,16 +712,28 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
       if (navContext != null && navContext.mounted) {
         showCustomSnackBar(
           navContext,
-          'Account deleted successfully',
+          'Account and all user data permanently deleted',
           type: SnackBarType.info,
           duration: const Duration(seconds: 2),
         );
       }
-    } catch (e) {
+    } on FirebaseAuthException catch (e) {
       if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
         showCustomSnackBar(
           context,
-          'Error deleting account: Re-authentication may be required.',
+          e.code == 'requires-recent-login'
+              ? 'Please sign out and sign in again before deleting your account.'
+              : 'Could not delete account: ${e.message ?? e.code}',
+          type: SnackBarType.error,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        showCustomSnackBar(
+          context,
+          'Error deleting account. Please try again.',
           type: SnackBarType.error,
         );
       }
