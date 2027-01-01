@@ -70,7 +70,7 @@ class _LuckyNumberSpinModalState extends State<LuckyNumberSpinModal>
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
+    );
     _pulseAnim = CurvedAnimation(
       parent: _pulseController,
       curve: Curves.easeInOut,
@@ -168,13 +168,17 @@ class _LuckyNumberSpinModalState extends State<LuckyNumberSpinModal>
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
 
+    for (var i = 0; i < _reelCount; i++) {
+      if (_controllers[i].hasClients) {
+        _controllers[i].jumpToItem(0);
+      }
+      _reelLocked[i] = false;
+    }
     setState(() {
       _phase = _SpinPhase.spinning;
       _statusMessage = null;
-      for (var i = 0; i < _reelCount; i++) {
-        _reelLocked[i] = false;
-      }
     });
+    _pulseController.repeat(reverse: true);
     HapticFeedback.lightImpact();
 
     final uniqueNumber = await VirtualNumberService.generateUniqueNumber();
@@ -183,20 +187,20 @@ class _LuckyNumberSpinModalState extends State<LuckyNumberSpinModal>
     final targetDigits = VirtualNumberService.extractDigits(uniqueNumber);
     _finalNumber = uniqueNumber;
 
-    // Launch staggered slot-machine roll animations across all 7 reels.
-    const baseMs = 1150;
-    const stepMs = 260;
+    // Staggered smooth slot-machine roll animations across reels.
+    const baseMs = 680;
+    const stepMs = 110;
 
     for (var i = 0; i < _reelCount; i++) {
       final durationMs = baseMs + (i * stepMs);
-      final loops = 2 + i; // More rotations on later reels for classic feel.
+      final loops = 2 + (i % 4);
       final targetIndex = (loops * 10) + targetDigits[i];
 
       if (_controllers[i].hasClients) {
         _controllers[i].animateToItem(
           targetIndex,
           duration: Duration(milliseconds: durationMs),
-          curve: Curves.easeOutCubic,
+          curve: Curves.easeOutQuart,
         );
       }
 
@@ -208,7 +212,7 @@ class _LuckyNumberSpinModalState extends State<LuckyNumberSpinModal>
       _timers.add(lockTimer);
     }
 
-    const totalMs = baseMs + ((_reelCount - 1) * stepMs) + 120;
+    const totalMs = baseMs + ((_reelCount - 1) * stepMs) + 60;
     final settleTimer = Timer(const Duration(milliseconds: totalMs), () {
       if (!mounted) return;
       _assignFinalNumber(uid, uniqueNumber);
@@ -225,6 +229,8 @@ class _LuckyNumberSpinModalState extends State<LuckyNumberSpinModal>
         showVirtualNumber: false,
       );
       if (!mounted) return;
+      _pulseController.stop();
+      _pulseController.value = 0;
       HapticFeedback.mediumImpact();
       setState(() {
         _phase = _SpinPhase.settled;
@@ -232,6 +238,8 @@ class _LuckyNumberSpinModalState extends State<LuckyNumberSpinModal>
       });
     } catch (_) {
       if (!mounted) return;
+      _pulseController.stop();
+      _pulseController.value = 0;
       setState(() {
         _phase = _SpinPhase.error;
         _statusMessage = 'Number could not be saved. Please try again.';
@@ -297,50 +305,71 @@ class _LuckyNumberSpinModalState extends State<LuckyNumberSpinModal>
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(context.dp(9)),
-          child: ShaderMask(
-            shaderCallback: (rect) {
-              return LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: isSettled
-                    ? const [Colors.white, Colors.white, Colors.white]
-                    : [
-                        Colors.white.withValues(alpha: 0.15),
-                        Colors.white,
-                        Colors.white,
-                        Colors.white.withValues(alpha: 0.15),
-                      ],
-                stops: isSettled
-                    ? const [0.0, 0.5, 1.0]
-                    : const [0.0, 0.22, 0.78, 1.0],
-              ).createShader(rect);
-            },
-            blendMode: BlendMode.dstIn,
-            child: ListWheelScrollView.useDelegate(
-              controller: _controllers[index],
-              physics: const NeverScrollableScrollPhysics(),
-              itemExtent: context.dp(50),
-              diameterRatio: 2.2,
-              perspective: 0.002,
-              childDelegate: ListWheelChildBuilderDelegate(
-                childCount: 120,
-                builder: (_, itemIndex) {
-                  final digit = itemIndex % 10;
-                  return Center(
-                    child: Text(
-                      '$digit',
-                      style: TextStyle(
-                        fontSize: context.sp(22),
-                        fontWeight: FontWeight.w800,
-                        color: digitColor,
-                        height: 1.0,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ListWheelScrollView.useDelegate(
+                controller: _controllers[index],
+                physics: const NeverScrollableScrollPhysics(),
+                itemExtent: context.dp(50),
+                diameterRatio: 2.4,
+                perspective: 0.0018,
+                childDelegate: ListWheelChildBuilderDelegate(
+                  childCount: 200,
+                  builder: (_, itemIndex) {
+                    final digit = itemIndex % 10;
+                    return Center(
+                      child: Text(
+                        '$digit',
+                        style: TextStyle(
+                          fontSize: context.sp(22),
+                          fontWeight: FontWeight.w800,
+                          color: digitColor,
+                          height: 1.0,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              if (!isSettled) ...[
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: context.dp(12),
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [tileBg, tileBg.withValues(alpha: 0.0)],
+                        ),
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: context.dp(12),
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [tileBg, tileBg.withValues(alpha: 0.0)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ),

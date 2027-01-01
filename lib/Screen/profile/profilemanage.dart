@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cuqter/Screen/settings/blocked_contacts_page.dart';
+import 'package:cuqter/Screen/settings/generate_phone_number_page.dart';
+import 'package:cuqter/services/virtual_number_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
@@ -27,6 +29,7 @@ class _ProfileManageState extends State<ProfileManage> {
   String _aboutPrivacy = 'Everyone';
   String _statusPrivacy = 'My Contacts';
   String _phonePrivacy = 'Everyone';
+  bool _hasVirtualNumber = false;
 
   @override
   void initState() {
@@ -70,6 +73,8 @@ class _ProfileManageState extends State<ProfileManage> {
               (data['privacy_status'] as String?) ?? _statusPrivacy;
           final remotePhone =
               (data['privacy_phone'] as String?) ?? _phonePrivacy;
+          final hasNumber =
+              VirtualNumberService.readAssignedNumber(data) != null;
 
           setState(() {
             _isPrivateProfile = remotePrivate;
@@ -78,6 +83,7 @@ class _ProfileManageState extends State<ProfileManage> {
             _aboutPrivacy = remoteAbout;
             _statusPrivacy = remoteStatus;
             _phonePrivacy = remotePhone;
+            _hasVirtualNumber = hasNumber;
           });
 
           await prefs.setBool('privacy_is_private', remotePrivate);
@@ -374,9 +380,21 @@ class _ProfileManageState extends State<ProfileManage> {
                 Divider(height: 1, indent: context.dp(48)),
                 _buildOptionTile(
                   title: 'Phone Number',
-                  subtitle: _phonePrivacy,
+                  subtitle: _hasVirtualNumber
+                      ? _phonePrivacy
+                      : 'No number yet · Tap to generate',
                   icon: huge.HugeIcons.strokeRoundedCall02,
-                  onTap: () {
+                  onTap: () async {
+                    if (!_hasVirtualNumber) {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const GeneratePhoneNumberPage(),
+                        ),
+                      );
+                      if (mounted) _loadPrivacySettings();
+                      return;
+                    }
                     _showVisibilityPicker(
                       'Phone Number Visibility',
                       'privacy_phone',

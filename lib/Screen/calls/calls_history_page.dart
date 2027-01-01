@@ -1207,7 +1207,16 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                                 backgroundImage:
                                     favPic.isNotEmpty &&
                                         favPic.startsWith('http')
-                                    ? CachedNetworkImageProvider(favPic)
+                                    ? ResizeImage(
+                                        CachedNetworkImageProvider(favPic),
+                                        width: 128,
+                                        height: 128,
+                                      )
+                                    : null,
+                                onBackgroundImageError:
+                                    favPic.isNotEmpty &&
+                                        favPic.startsWith('http')
+                                    ? (_, _) {}
                                     : null,
                                 child: favPic.isEmpty
                                     ? Text(
@@ -1464,9 +1473,18 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                                             backgroundImage:
                                                 mPic.isNotEmpty &&
                                                     mPic.startsWith('http')
-                                                ? CachedNetworkImageProvider(
-                                                    mPic,
+                                                ? ResizeImage(
+                                                    CachedNetworkImageProvider(
+                                                      mPic,
+                                                    ),
+                                                    width: 128,
+                                                    height: 128,
                                                   )
+                                                : null,
+                                            onBackgroundImageError:
+                                                mPic.isNotEmpty &&
+                                                    mPic.startsWith('http')
+                                                ? (_, _) {}
                                                 : null,
                                             child: mPic.isEmpty
                                                 ? Text(

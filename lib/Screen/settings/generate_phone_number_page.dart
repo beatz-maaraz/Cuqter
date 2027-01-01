@@ -1304,69 +1304,73 @@ class _GeneratePhoneNumberPageState extends State<GeneratePhoneNumberPage>
                           ),
                         ),
 
-                        SizedBox(height: context.dp(22)),
+                        if (!widget.continueToHomeOnDone) ...[
+                          SizedBox(height: context.dp(22)),
 
-                        // Section 2: PRIVACY & VISIBILITY
-                        _buildSectionLabel('PRIVACY & VISIBILITY', isDark),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: cardBg,
-                            borderRadius: BorderRadius.circular(context.dp(16)),
-                            border: Border.all(color: divider, width: 1.1),
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
+                          // Section 2: PRIVACY & VISIBILITY
+                          _buildSectionLabel('PRIVACY & VISIBILITY', isDark),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: cardBg,
                               borderRadius: BorderRadius.circular(
                                 context.dp(16),
                               ),
-                              onTap: _virtualNumber == null
-                                  ? null
-                                  : () => _toggleShowNumber(!_showNumber),
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: context.dp(16),
-                                  vertical: context.dp(14),
+                              border: Border.all(color: divider, width: 1.1),
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(
+                                  context.dp(16),
                                 ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Show Number',
-                                            style: TextStyle(
-                                              fontSize: context.sp(15),
-                                              fontWeight: FontWeight.w700,
-                                              color: fg,
+                                onTap: _virtualNumber == null
+                                    ? null
+                                    : () => _toggleShowNumber(!_showNumber),
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: context.dp(16),
+                                    vertical: context.dp(14),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Show Number',
+                                              style: TextStyle(
+                                                fontSize: context.sp(15),
+                                                fontWeight: FontWeight.w700,
+                                                color: fg,
+                                              ),
                                             ),
-                                          ),
-                                          SizedBox(height: context.dp(3)),
-                                          Text(
-                                            'Show this generated number on your profile',
-                                            style: TextStyle(
-                                              fontSize: context.sp(12.5),
-                                              color: muted,
+                                            SizedBox(height: context.dp(3)),
+                                            Text(
+                                              'Show this generated number on your profile',
+                                              style: TextStyle(
+                                                fontSize: context.sp(12.5),
+                                                color: muted,
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                    SizedBox(width: context.dp(10)),
-                                    CompactSwitch(
-                                      value: _showNumber,
-                                      onChanged: _virtualNumber == null
-                                          ? (_) {}
-                                          : _toggleShowNumber,
-                                    ),
-                                  ],
+                                      SizedBox(width: context.dp(10)),
+                                      CompactSwitch(
+                                        value: _showNumber,
+                                        onChanged: _virtualNumber == null
+                                            ? (_) {}
+                                            : _toggleShowNumber,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
+                        ],
 
                         SizedBox(height: context.dp(22)),
 
@@ -1444,7 +1448,8 @@ class _GeneratePhoneNumberPageState extends State<GeneratePhoneNumberPage>
                           ),
                         ),
 
-                        if (_virtualNumber != null) ...[
+                        if (!widget.continueToHomeOnDone &&
+                            _virtualNumber != null) ...[
                           SizedBox(height: context.dp(22)),
 
                           // Section 4: REMOVE NUMBER

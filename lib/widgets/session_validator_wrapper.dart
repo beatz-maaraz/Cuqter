@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cuqter/Account/login.dart';
+import 'package:cuqter/Screen/settings/generate_phone_number_page.dart';
 import 'package:cuqter/main.dart';
 import 'package:cuqter/services/session_service.dart';
+import 'package:cuqter/services/virtual_number_service.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +20,8 @@ class SessionValidatorWrapper extends StatefulWidget {
 }
 
 class _SessionValidatorWrapperState extends State<SessionValidatorWrapper> {
+  static bool _checkedVirtualNumberThisSession = false;
+
   StreamSubscription<DocumentSnapshot>? _sessionSub;
   bool _hasConfirmedExistence = false;
 
@@ -25,6 +29,34 @@ class _SessionValidatorWrapperState extends State<SessionValidatorWrapper> {
   void initState() {
     super.initState();
     _initSessionListener();
+    _checkMissingVirtualNumberOnce();
+  }
+
+  Future<void> _checkMissingVirtualNumberOnce() async {
+    if (_checkedVirtualNumberThisSession) return;
+    _checkedVirtualNumberThisSession = true;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return;
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get();
+      if (!mounted) return;
+      final data = doc.data();
+      if (data == null) return;
+      if (VirtualNumberService.canGenerate(data)) {
+        navigatorKey.currentState?.pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (_) =>
+                const GeneratePhoneNumberPage(continueToHomeOnDone: true),
+          ),
+          (route) => false,
+        );
+      }
+    } catch (e) {
+      debugPrint('Error checking virtual phone number: $e');
+    }
   }
 
   Future<void> _initSessionListener() async {
