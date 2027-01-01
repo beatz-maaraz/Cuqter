@@ -8,6 +8,7 @@ import 'package:cuqter/main.dart';
 import 'package:cuqter/resources/auth_method.dart';
 import 'package:cuqter/services/biometric_service.dart';
 import 'package:cuqter/services/session_service.dart';
+import 'package:cuqter/services/virtual_number_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
@@ -17,7 +18,18 @@ import 'package:cuqter/widgets/compact_switch.dart';
 import 'package:cuqter/widgets/cuqter_confirm_dialog.dart';
 
 class SecuritySettingsPage extends StatefulWidget {
-  const SecuritySettingsPage({super.key});
+  /// `0` = Account, `1` = Security.
+  final int initialTab;
+
+  /// When `true`, hides the top switcher and displays only [initialTab] as a
+  /// dedicated standalone page (`Account` or `Security`).
+  final bool singleSectionOnly;
+
+  const SecuritySettingsPage({
+    super.key,
+    this.initialTab = 1,
+    this.singleSectionOnly = false,
+  });
 
   @override
   State<SecuritySettingsPage> createState() => _SecuritySettingsPageState();
@@ -33,6 +45,8 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
   bool _loginAlertsEnabled = false;
   bool _showLastSeen = true;
   bool _showReadReceipts = true;
+  bool _isVirtualNumberCooldownActive = false;
+  int _activeTab = 0; // 0 = Account, 1 = Security
   bool _isLoading = true;
   bool _isSendingReset = false;
   bool _isSendingVerification = false;
@@ -40,6 +54,7 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
   @override
   void initState() {
     super.initState();
+    _activeTab = widget.initialTab.clamp(0, 1);
     _loadSecurityPreferences();
   }
 
@@ -73,6 +88,9 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
             _showLastSeen = data['showLastSeen'] ?? true;
             _showReadReceipts = data['showReadReceipts'] ?? true;
             _loginAlertsEnabled = data['loginAlertsEnabled'] ?? false;
+            _isVirtualNumberCooldownActive =
+                VirtualNumberService.readAssignedNumber(data) == null &&
+                VirtualNumberService.isOnCooldown(data);
           }
         }
       }
@@ -710,16 +728,348 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
     return 'After ${seconds ~/ 60} mins';
   }
 
+  Widget _buildAccountSecurityTabBar(ColorScheme colorScheme) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final trackBg = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.05);
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.09)
+        : Colors.black.withValues(alpha: 0.08);
+    final activeBg = isDark ? Colors.white : Colors.black;
+    final activeFg = isDark ? Colors.black : Colors.white;
+    final inactiveFg = colorScheme.onSurface.withValues(alpha: 0.65);
+
+    Widget buildTab({
+      required int index,
+      required String label,
+      required List<List<dynamic>> icon,
+    }) {
+      final selected = _activeTab == index;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (_activeTab != index) {
+              setState(() => _activeTab = index);
+            }
+          },
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                huge.HugeIcon(
+                  icon: icon,
+                  size: context.dp(15),
+                  color: selected ? activeFg : inactiveFg,
+                  strokeWidth: selected ? 2.1 : 1.8,
+                ),
+                SizedBox(width: context.dp(6)),
+                AnimatedDefaultTextStyle(
+                  duration: const Duration(milliseconds: 200),
+                  style: TextStyle(
+                    fontSize: context.sp(13.5),
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected ? activeFg : inactiveFg,
+                  ),
+                  child: Text(label),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      height: context.dp(44),
+      padding: EdgeInsets.all(context.dp(4)),
+      decoration: BoxDecoration(
+        color: trackBg,
+        borderRadius: BorderRadius.circular(context.dp(14)),
+        border: Border.all(color: borderColor),
+      ),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: _activeTab == 0
+                ? Alignment.centerLeft
+                : Alignment.centerRight,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1.0,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: activeBg,
+                  borderRadius: BorderRadius.circular(context.dp(10)),
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              buildTab(
+                index: 0,
+                label: 'Account',
+                icon: huge.HugeIcons.strokeRoundedUser,
+              ),
+              buildTab(
+                index: 1,
+                label: 'Security',
+                icon: huge.HugeIcons.strokeRoundedSecurityValidation,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccountTab(ColorScheme colorScheme, User? user) {
+    return Column(
+      key: const ValueKey('tab_account'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSectionLabel('PRIVACY & PRESENCE'),
+        SizedBox(height: context.dp(6)),
+        _buildGroupedSection([
+          _buildSwitchTile(
+            icon: huge.HugeIcons.strokeRoundedEye,
+            title: 'Show Last Seen',
+            subtitle: 'Allow contacts to see when you are active',
+            value: _showLastSeen,
+            onChanged: _toggleLastSeen,
+          ),
+          _buildSwitchTile(
+            icon: huge.HugeIcons.strokeRoundedTickDouble01,
+            title: 'Read Receipts',
+            subtitle: 'Show blue checks when messages are read',
+            value: _showReadReceipts,
+            onChanged: _toggleReadReceipts,
+          ),
+        ]),
+        SizedBox(height: context.dp(16)),
+
+        if (!_isVirtualNumberCooldownActive) ...[
+          _buildSectionLabel('VIRTUAL NUMBER'),
+          SizedBox(height: context.dp(6)),
+          _buildGroupedSection([
+            _buildListTile(
+              icon: huge.HugeIcons.strokeRoundedCall,
+              title: 'Generate Phone Number',
+              subtitle: 'Create, display, or remove a private virtual number',
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const GeneratePhoneNumberPage(),
+                  ),
+                );
+                if (mounted) _loadSecurityPreferences();
+              },
+            ),
+          ]),
+          SizedBox(height: context.dp(16)),
+        ],
+
+        _buildSectionLabel('ACCOUNT & SESSION INFO'),
+        SizedBox(height: context.dp(6)),
+        _buildGroupedSection([
+          _buildInfoTile(
+            icon: huge.HugeIcons.strokeRoundedUser,
+            title: 'Account Email',
+            value: user?.email ?? 'N/A',
+          ),
+          _buildInfoTile(
+            icon: huge.HugeIcons.strokeRoundedSecurityValidation,
+            title: 'Auth Provider',
+            value: (user != null && user.providerData.isNotEmpty)
+                ? user.providerData.map((p) => p.providerId).join(', ')
+                : 'Firebase Auth',
+          ),
+        ]),
+        SizedBox(height: context.dp(18)),
+
+        _buildDangerSection(colorScheme),
+      ],
+    );
+  }
+
+  Widget _buildSecurityTab(ColorScheme colorScheme, User? user) {
+    return Column(
+      key: const ValueKey('tab_security'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSecurityStatusHeader(colorScheme, user),
+        SizedBox(height: context.dp(16)),
+
+        _buildSectionLabel('LOGIN & AUTHENTICATION'),
+        SizedBox(height: context.dp(6)),
+        _buildGroupedSection([
+          _buildListTile(
+            icon: huge.HugeIcons.strokeRoundedLockPassword,
+            title: 'Change Password',
+            subtitle: 'Send password reset link to your email',
+            trailing: _isSendingReset
+                ? SizedBox(
+                    width: context.dp(18),
+                    height: context.dp(18),
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : null,
+            onTap: _sendPasswordReset,
+          ),
+          _buildListTile(
+            icon: huge.HugeIcons.strokeRoundedMail01,
+            title: 'Email Verification',
+            subtitle: user?.emailVerified == true
+                ? 'Email address is verified'
+                : 'Tap to send verification email',
+            trailing: user?.emailVerified == true
+                ? Icon(
+                    Icons.check_circle,
+                    color: colorScheme.primary,
+                    size: context.dp(18),
+                  )
+                : (_isSendingVerification
+                      ? SizedBox(
+                          width: context.dp(18),
+                          height: context.dp(18),
+                          child: const CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : Icon(
+                          Icons.error_outline,
+                          color: colorScheme.error,
+                          size: context.dp(18),
+                        )),
+            onTap: user?.emailVerified == true ? null : _sendEmailVerification,
+          ),
+          _buildListTile(
+            icon: huge.HugeIcons.strokeRoundedSecurityValidation,
+            title: 'Two-Step Verification',
+            subtitle: _twoStepEnabled
+                ? '6-digit Security PIN is active'
+                : 'Add extra layer of protection with a PIN',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _twoStepEnabled ? 'Enabled' : 'Off',
+                  textScaler: context.clampedTextScaler(maxScale: 1.15),
+                  style: TextStyle(
+                    fontSize: context.sp(12),
+                    fontWeight: FontWeight.w600,
+                    color: _twoStepEnabled
+                        ? colorScheme.primary
+                        : colorScheme.onSurface.withValues(alpha: 0.4),
+                  ),
+                ),
+                SizedBox(width: context.dp(4)),
+                huge.HugeIcon(
+                  icon: huge.HugeIcons.strokeRoundedArrowRight01,
+                  size: context.dp(16),
+                  color: colorScheme.onSurface.withValues(alpha: 0.3),
+                ),
+              ],
+            ),
+            onTap: _twoStepEnabled
+                ? _showTwoStepVerificationManage
+                : _showTwoStepVerificationSetup,
+          ),
+        ]),
+        SizedBox(height: context.dp(16)),
+
+        _buildSectionLabel('APP LOCK & TIMEOUT'),
+        SizedBox(height: context.dp(6)),
+        _buildGroupedSection([
+          _buildSwitchTile(
+            icon: huge.HugeIcons.strokeRoundedSecurityValidation,
+            title: 'App Lock',
+            subtitle: 'Require biometric / passcode to open app',
+            value: _appLockEnabled,
+            onChanged: _toggleAppLock,
+          ),
+          if (_appLockEnabled)
+            _buildListTile(
+              icon: huge.HugeIcons.strokeRoundedClock01,
+              title: 'Auto-Lock Timeout',
+              subtitle: 'Lock after app goes to background',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: context.wp(0.32)),
+                    child: Text(
+                      _formatTimeoutLabel(_appLockTimeoutSeconds),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textScaler: context.clampedTextScaler(maxScale: 1.15),
+                      style: TextStyle(
+                        fontSize: context.sp(12),
+                        fontWeight: FontWeight.w600,
+                        color: colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: context.dp(4)),
+                  huge.HugeIcon(
+                    icon: huge.HugeIcons.strokeRoundedArrowRight01,
+                    size: context.dp(16),
+                    color: colorScheme.onSurface.withValues(alpha: 0.3),
+                  ),
+                ],
+              ),
+              onTap: _showAutoLockTimeoutPicker,
+            ),
+        ]),
+        SizedBox(height: context.dp(16)),
+
+        _buildSectionLabel('DEVICES & SESSIONS'),
+        SizedBox(height: context.dp(6)),
+        _buildGroupedSection([
+          _buildListTile(
+            icon: huge.HugeIcons.strokeRoundedSmartPhone01,
+            title: 'Active Devices',
+            subtitle: 'View logged-in devices and remote logouts',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const ActiveSessionsPage(),
+                ),
+              );
+            },
+          ),
+          _buildSwitchTile(
+            icon: huge.HugeIcons.strokeRoundedNotification01,
+            title: 'Login Alerts',
+            subtitle: 'Notify when a new device logs into your account',
+            value: _loginAlertsEnabled,
+            onChanged: _toggleLoginAlerts,
+          ),
+        ]),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final user = _auth.currentUser;
 
+    final pageTitle = widget.singleSectionOnly
+        ? (_activeTab == 0 ? 'Account' : 'Security')
+        : 'Account & Security';
+
     return Scaffold(
       backgroundColor: colorScheme.surface,
       appBar: AppBar(
         title: Text(
-          'Security',
+          pageTitle,
           style: TextStyle(
             fontSize: context.sp(18),
             fontWeight: FontWeight.bold,
@@ -749,237 +1099,18 @@ class _SecuritySettingsPageState extends State<SecuritySettingsPage> {
                     vertical: context.dp(10),
                   ),
                   children: [
-                    _buildSecurityStatusHeader(colorScheme, user),
-                    SizedBox(height: context.dp(16)),
-
-                    _buildSectionLabel('LOGIN & AUTHENTICATION'),
-                    SizedBox(height: context.dp(6)),
-                    _buildGroupedSection([
-                      _buildListTile(
-                        icon: huge.HugeIcons.strokeRoundedLockPassword,
-                        title: 'Change Password',
-                        subtitle: 'Send password reset link to your email',
-                        trailing: _isSendingReset
-                            ? SizedBox(
-                                width: context.dp(18),
-                                height: context.dp(18),
-                                child: const CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : null,
-                        onTap: _sendPasswordReset,
-                      ),
-                      _buildListTile(
-                        icon: huge.HugeIcons.strokeRoundedMail01,
-                        title: 'Email Verification',
-                        subtitle: user?.emailVerified == true
-                            ? 'Email address is verified'
-                            : 'Tap to send verification email',
-                        trailing: user?.emailVerified == true
-                            ? Icon(
-                                Icons.check_circle,
-                                color: colorScheme.primary,
-                                size: context.dp(18),
-                              )
-                            : (_isSendingVerification
-                                  ? SizedBox(
-                                      width: context.dp(18),
-                                      height: context.dp(18),
-                                      child: const CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : Icon(
-                                      Icons.error_outline,
-                                      color: colorScheme.error,
-                                      size: context.dp(18),
-                                    )),
-                        onTap: user?.emailVerified == true
-                            ? null
-                            : _sendEmailVerification,
-                      ),
-                      _buildListTile(
-                        icon: huge.HugeIcons.strokeRoundedSecurityValidation,
-                        title: 'Two-Step Verification',
-                        subtitle: _twoStepEnabled
-                            ? '6-digit Security PIN is active'
-                            : 'Add extra layer of protection with a PIN',
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              _twoStepEnabled ? 'Enabled' : 'Off',
-                              textScaler: context.clampedTextScaler(
-                                maxScale: 1.15,
-                              ),
-                              style: TextStyle(
-                                fontSize: context.sp(12),
-                                fontWeight: FontWeight.w600,
-                                color: _twoStepEnabled
-                                    ? colorScheme.primary
-                                    : colorScheme.onSurface.withValues(
-                                        alpha: 0.4,
-                                      ),
-                              ),
-                            ),
-                            SizedBox(width: context.dp(4)),
-                            huge.HugeIcon(
-                              icon: huge.HugeIcons.strokeRoundedArrowRight01,
-                              size: context.dp(16),
-                              color: colorScheme.onSurface.withValues(
-                                alpha: 0.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                        onTap: _twoStepEnabled
-                            ? _showTwoStepVerificationManage
-                            : _showTwoStepVerificationSetup,
-                      ),
-                    ]),
-                    SizedBox(height: context.dp(16)),
-
-                    _buildSectionLabel('APP LOCK & TIMEOUT'),
-                    SizedBox(height: context.dp(6)),
-                    _buildGroupedSection([
-                      _buildSwitchTile(
-                        icon: huge.HugeIcons.strokeRoundedSecurityValidation,
-                        title: 'App Lock',
-                        subtitle: 'Require biometric / passcode to open app',
-                        value: _appLockEnabled,
-                        onChanged: _toggleAppLock,
-                      ),
-                      if (_appLockEnabled)
-                        _buildListTile(
-                          icon: huge.HugeIcons.strokeRoundedClock01,
-                          title: 'Auto-Lock Timeout',
-                          subtitle: 'Lock after app goes to background',
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: context.wp(0.32),
-                                ),
-                                child: Text(
-                                  _formatTimeoutLabel(_appLockTimeoutSeconds),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textScaler: context.clampedTextScaler(
-                                    maxScale: 1.15,
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: context.sp(12),
-                                    fontWeight: FontWeight.w600,
-                                    color: colorScheme.primary,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: context.dp(4)),
-                              huge.HugeIcon(
-                                icon: huge.HugeIcons.strokeRoundedArrowRight01,
-                                size: context.dp(16),
-                                color: colorScheme.onSurface.withValues(
-                                  alpha: 0.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                          onTap: _showAutoLockTimeoutPicker,
-                        ),
-                    ]),
-                    SizedBox(height: context.dp(16)),
-
-                    _buildSectionLabel('DEVICES & SESSIONS'),
-                    SizedBox(height: context.dp(6)),
-                    _buildGroupedSection([
-                      _buildListTile(
-                        icon: huge.HugeIcons.strokeRoundedSmartPhone01,
-                        title: 'Active Devices',
-                        subtitle: 'View logged-in devices and remote logouts',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const ActiveSessionsPage(),
-                            ),
-                          );
-                        },
-                      ),
-                      _buildSwitchTile(
-                        icon: huge.HugeIcons.strokeRoundedNotification01,
-                        title: 'Login Alerts',
-                        subtitle:
-                            'Notify when a new device logs into your account',
-                        value: _loginAlertsEnabled,
-                        onChanged: _toggleLoginAlerts,
-                      ),
-                    ]),
-                    SizedBox(height: context.dp(16)),
-
-                    _buildSectionLabel('PRIVACY & PRESENCE'),
-                    SizedBox(height: context.dp(6)),
-                    _buildGroupedSection([
-                      _buildSwitchTile(
-                        icon: huge.HugeIcons.strokeRoundedEye,
-                        title: 'Show Last Seen',
-                        subtitle: 'Allow contacts to see when you are active',
-                        value: _showLastSeen,
-                        onChanged: _toggleLastSeen,
-                      ),
-                      _buildSwitchTile(
-                        icon: huge.HugeIcons.strokeRoundedTickDouble01,
-                        title: 'Read Receipts',
-                        subtitle: 'Show blue checks when messages are read',
-                        value: _showReadReceipts,
-                        onChanged: _toggleReadReceipts,
-                      ),
-                    ]),
-                    SizedBox(height: context.dp(16)),
-
-                    _buildSectionLabel('VIRTUAL NUMBER'),
-                    SizedBox(height: context.dp(6)),
-                    _buildGroupedSection([
-                      _buildListTile(
-                        icon: huge.HugeIcons.strokeRoundedCall,
-                        title: 'Generate Phone Number',
-                        subtitle:
-                            'Create, display, or remove a private virtual number',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const GeneratePhoneNumberPage(),
-                            ),
-                          );
-                        },
-                      ),
-                    ]),
-                    SizedBox(height: context.dp(16)),
-
-                    _buildSectionLabel('ACCOUNT & SESSION INFO'),
-                    SizedBox(height: context.dp(6)),
-                    _buildGroupedSection([
-                      _buildInfoTile(
-                        icon: huge.HugeIcons.strokeRoundedUser,
-                        title: 'Account Email',
-                        value: user?.email ?? 'N/A',
-                      ),
-                      _buildInfoTile(
-                        icon: huge.HugeIcons.strokeRoundedSecurityValidation,
-                        title: 'Auth Provider',
-                        value: (user != null && user.providerData.isNotEmpty)
-                            ? user.providerData
-                                  .map((p) => p.providerId)
-                                  .join(', ')
-                            : 'Firebase Auth',
-                      ),
-                    ]),
-                    SizedBox(height: context.dp(18)),
-
-                    _buildDangerSection(colorScheme),
+                    if (!widget.singleSectionOnly) ...[
+                      _buildAccountSecurityTabBar(colorScheme),
+                      SizedBox(height: context.dp(16)),
+                    ],
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: _activeTab == 0
+                          ? _buildAccountTab(colorScheme, user)
+                          : _buildSecurityTab(colorScheme, user),
+                    ),
                     SizedBox(height: context.dp(20)),
                   ],
                 ),

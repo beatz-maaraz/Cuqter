@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, HapticFeedback;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -614,6 +615,18 @@ class _UserProfilePageState extends State<UserProfilePage> {
               isSelf: isSelf,
               isFriend: isFriend,
             );
+            final virtualPhoneNumber = (peerData?['virtualPhoneNumber'] ?? '')
+                .toString()
+                .trim();
+            final showVirtualNumber = peerData?['showVirtualNumber'] == true;
+            final canSeePhone =
+                virtualPhoneNumber.isNotEmpty &&
+                showVirtualNumber &&
+                _canViewField(
+                  peerData?['privacy_phone']?.toString(),
+                  isSelf: isSelf,
+                  isFriend: isFriend,
+                );
             final effectivePic = canSeePhoto ? displayPic : '';
             final effectiveBio = canSeeAbout ? displayBio : '';
             final effectiveOnline = canSeeLastSeen && isOnline;
@@ -1240,6 +1253,43 @@ class _UserProfilePageState extends State<UserProfilePage> {
                                         name: displayName,
                                       ),
                                     ),
+                                    if (canSeePhone) ...[
+                                      Divider(
+                                        height: 1,
+                                        indent: context.dp(62),
+                                        color: divider,
+                                      ),
+                                      _buildRedesignCardRow(
+                                        context: context,
+                                        isDark: isDark,
+                                        icon: huge.HugeIcon(
+                                          icon: huge
+                                              .HugeIcons
+                                              .strokeRoundedCall02,
+                                          color: fg,
+                                          size: context.dp(18),
+                                        ),
+                                        title: virtualPhoneNumber,
+                                        subtitle:
+                                            'Cuqter virtual number · Tap to copy',
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          Clipboard.setData(
+                                            ClipboardData(
+                                              text: virtualPhoneNumber,
+                                            ),
+                                          );
+                                          showCustomSnackBar(
+                                            context,
+                                            'Phone number copied!',
+                                            type: SnackBarType.success,
+                                            duration: const Duration(
+                                              seconds: 2,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
                                     if (displayUsername.isNotEmpty) ...[
                                       Divider(
                                         height: 1,

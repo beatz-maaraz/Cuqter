@@ -176,7 +176,17 @@ class _SettingsPageState extends State<SettingsPage> {
       case 1:
         return const NotificationSettingsPage();
       case 2:
-        return const SecuritySettingsPage();
+        return const SecuritySettingsPage(
+          key: ValueKey('security_only'),
+          initialTab: 1,
+          singleSectionOnly: true,
+        );
+      case 9:
+        return const SecuritySettingsPage(
+          key: ValueKey('account_only'),
+          initialTab: 0,
+          singleSectionOnly: true,
+        );
       case 3:
         return const ChatSettingsPage();
       case 4:
@@ -226,12 +236,30 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: () => _pushSmoothRoute(const NotificationSettingsPage()),
             ),
             _buildSettingsTile(
+              icon: huge.HugeIcons.strokeRoundedUserAccount,
+              title: 'Account',
+              subtitle: 'Privacy, virtual number & session info',
+              settingIndex: 9,
+              isDesktop: isDesktop,
+              onTap: () => _pushSmoothRoute(
+                const SecuritySettingsPage(
+                  initialTab: 0,
+                  singleSectionOnly: true,
+                ),
+              ),
+            ),
+            _buildSettingsTile(
               icon: huge.HugeIcons.strokeRoundedSecurityValidation,
               title: 'Security',
-              subtitle: 'Authentication and privacy',
+              subtitle: 'Password, two-step PIN & app lock',
               settingIndex: 2,
               isDesktop: isDesktop,
-              onTap: () => _pushSmoothRoute(const SecuritySettingsPage()),
+              onTap: () => _pushSmoothRoute(
+                const SecuritySettingsPage(
+                  initialTab: 1,
+                  singleSectionOnly: true,
+                ),
+              ),
             ),
             _buildSettingsTile(
               icon: huge.HugeIcons.strokeRoundedBubbleChat,

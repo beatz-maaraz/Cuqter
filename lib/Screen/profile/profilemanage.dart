@@ -26,6 +26,7 @@ class _ProfileManageState extends State<ProfileManage> {
   String _lastSeenPrivacy = 'Everyone';
   String _aboutPrivacy = 'Everyone';
   String _statusPrivacy = 'My Contacts';
+  String _phonePrivacy = 'Everyone';
 
   @override
   void initState() {
@@ -45,6 +46,7 @@ class _ProfileManageState extends State<ProfileManage> {
           _lastSeenPrivacy = prefs.getString('privacy_last_seen') ?? 'Everyone';
           _aboutPrivacy = prefs.getString('privacy_about') ?? 'Everyone';
           _statusPrivacy = prefs.getString('privacy_status') ?? 'My Contacts';
+          _phonePrivacy = prefs.getString('privacy_phone') ?? 'Everyone';
         });
       }
 
@@ -66,6 +68,8 @@ class _ProfileManageState extends State<ProfileManage> {
               (data['privacy_about'] as String?) ?? _aboutPrivacy;
           final remoteStatus =
               (data['privacy_status'] as String?) ?? _statusPrivacy;
+          final remotePhone =
+              (data['privacy_phone'] as String?) ?? _phonePrivacy;
 
           setState(() {
             _isPrivateProfile = remotePrivate;
@@ -73,6 +77,7 @@ class _ProfileManageState extends State<ProfileManage> {
             _lastSeenPrivacy = remoteLastSeen;
             _aboutPrivacy = remoteAbout;
             _statusPrivacy = remoteStatus;
+            _phonePrivacy = remotePhone;
           });
 
           await prefs.setBool('privacy_is_private', remotePrivate);
@@ -80,6 +85,7 @@ class _ProfileManageState extends State<ProfileManage> {
           await prefs.setString('privacy_last_seen', remoteLastSeen);
           await prefs.setString('privacy_about', remoteAbout);
           await prefs.setString('privacy_status', remoteStatus);
+          await prefs.setString('privacy_phone', remotePhone);
         }
       }
     } catch (e) {
@@ -361,6 +367,30 @@ class _ProfileManageState extends State<ProfileManage> {
                       _statusPrivacy,
                       (val) {
                         setState(() => _statusPrivacy = val);
+                      },
+                    );
+                  },
+                ),
+                Divider(height: 1, indent: context.dp(48)),
+                _buildOptionTile(
+                  title: 'Phone Number',
+                  subtitle: _phonePrivacy,
+                  icon: huge.HugeIcons.strokeRoundedCall02,
+                  onTap: () {
+                    _showVisibilityPicker(
+                      'Phone Number Visibility',
+                      'privacy_phone',
+                      _phonePrivacy,
+                      (val) {
+                        setState(() => _phonePrivacy = val);
+                        final uid = _auth.currentUser?.uid;
+                        if (uid != null) {
+                          _firestore
+                              .collection('users')
+                              .doc(uid)
+                              .update({'showVirtualNumber': val != 'Nobody'})
+                              .catchError((_) {});
+                        }
                       },
                     );
                   },
