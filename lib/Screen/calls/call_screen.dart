@@ -5,6 +5,7 @@ import 'package:cuqter/services/active_call_manager.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
@@ -47,7 +48,9 @@ class _CallScreenState extends State<CallScreen> {
     if (widget.restoreActiveSession && _callManager.hasActiveCall) {
       _sessionStartedByScreen = true;
     } else {
-      _initSession();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _initSession();
+      });
     }
   }
 
@@ -82,10 +85,19 @@ class _CallScreenState extends State<CallScreen> {
     if (!mounted) return;
     if (_sessionStartedByScreen && !_callManager.hasActiveCall && !_hasPopped) {
       _hasPopped = true;
-      Navigator.pop(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.pop(context);
+      });
       return;
     }
     _syncCachedAvatar();
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      return;
+    }
     setState(() {});
   }
 

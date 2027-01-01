@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cuqter/Screen/home/desktop_navigation_screen.dart';
+import 'package:cuqter/Screen/home/navigation_screen.dart';
+import 'package:cuqter/responsive/responsive_layout.dart';
 import 'package:cuqter/services/virtual_number_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/compact_switch.dart';
 import 'package:cuqter/widgets/cuqter_confirm_dialog.dart';
+import 'package:cuqter/widgets/session_validator_wrapper.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,10 +21,18 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 /// profile visibility, and remove it (enforcing a strict 90-day cooldown).
 class GeneratePhoneNumberPage extends StatefulWidget {
   /// When `true`, automatically starts the lucky-spin animation once account
-  /// eligibility finishes loading (used by the Call Screen single-tap trigger).
+  /// eligibility finishes loading.
   final bool autoStartSpin;
 
-  const GeneratePhoneNumberPage({super.key, this.autoStartSpin = false});
+  /// When `true`, this screen acts as a post-login onboarding step and routes
+  /// into the main Cuqter home screen on Skip / Continue.
+  final bool continueToHomeOnDone;
+
+  const GeneratePhoneNumberPage({
+    super.key,
+    this.autoStartSpin = false,
+    this.continueToHomeOnDone = false,
+  });
 
   @override
   State<GeneratePhoneNumberPage> createState() =>
@@ -921,6 +933,28 @@ class _GeneratePhoneNumberPageState extends State<GeneratePhoneNumberPage>
     );
   }
 
+  void _goToHome() {
+    Navigator.of(context).pushAndRemoveUntil(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => const SessionValidatorWrapper(
+          child: ResponsiveLayout(
+            mobileLayout: NavigationScreen(),
+            desktopLayout: DesktopNavigationScreen(),
+          ),
+        ),
+        transitionDuration: const Duration(milliseconds: 300),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          ),
+          child: child,
+        ),
+      ),
+      (route) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -929,7 +963,11 @@ class _GeneratePhoneNumberPageState extends State<GeneratePhoneNumberPage>
     final cardBg = AppColors.surfaceCard(isDark);
     final divider = AppColors.dividerColor(isDark);
     final elevated = AppColors.elevatedSurface(isDark);
-    final lockBack = _isSpinning || _isAssigning || _allReelsSettled;
+    final lockBack =
+        _isSpinning ||
+        _isAssigning ||
+        _allReelsSettled ||
+        widget.continueToHomeOnDone;
 
     return PopScope(
       canPop: !lockBack,
@@ -950,6 +988,24 @@ class _GeneratePhoneNumberPageState extends State<GeneratePhoneNumberPage>
               color: fg,
             ),
           ),
+          actions: [
+            if (widget.continueToHomeOnDone &&
+                !_isSpinning &&
+                !_isAssigning &&
+                !_allReelsSettled &&
+                _virtualNumber == null)
+              TextButton(
+                onPressed: _goToHome,
+                child: Text(
+                  'Skip',
+                  style: TextStyle(
+                    fontSize: context.sp(14),
+                    fontWeight: FontWeight.w600,
+                    color: muted,
+                  ),
+                ),
+              ),
+          ],
         ),
         body: SafeArea(
           top: false,
@@ -1142,6 +1198,36 @@ class _GeneratePhoneNumberPageState extends State<GeneratePhoneNumberPage>
                                             ),
                                           ],
                                         ),
+                                        if (widget.continueToHomeOnDone) ...[
+                                          SizedBox(height: context.dp(16)),
+                                          SizedBox(
+                                            height: context.dp(46),
+                                            child: FilledButton(
+                                              onPressed: _goToHome,
+                                              style: FilledButton.styleFrom(
+                                                backgroundColor: isDark
+                                                    ? Colors.white
+                                                    : Colors.black,
+                                                foregroundColor: isDark
+                                                    ? Colors.black
+                                                    : Colors.white,
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        context.dp(12),
+                                                      ),
+                                                ),
+                                              ),
+                                              child: Text(
+                                                'Continue to Cuqter',
+                                                style: TextStyle(
+                                                  fontSize: context.sp(14.5),
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ],
                                     )
                                   : _isOnCooldown

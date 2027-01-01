@@ -5,10 +5,12 @@ import 'package:cuqter/Account/device_verification_screen.dart';
 import 'package:cuqter/Account/login.dart';
 import 'package:cuqter/Screen/home/desktop_navigation_screen.dart';
 import 'package:cuqter/Screen/home/navigation_screen.dart';
+import 'package:cuqter/Screen/settings/generate_phone_number_page.dart';
 import 'package:cuqter/main.dart';
 import 'package:cuqter/resources/auth_method.dart';
 import 'package:cuqter/responsive/responsive_layout.dart';
 import 'package:cuqter/services/session_service.dart';
+import 'package:cuqter/services/virtual_number_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/session_validator_wrapper.dart';
@@ -46,6 +48,7 @@ class _PostLoginLoadingScreenState extends State<PostLoginLoadingScreen>
   late final AnimationController _pulseController;
   bool _navigated = false;
   bool _hasFatalError = false;
+  bool _needsVirtualNumber = false;
   String _statusMessage = 'Setting up your workspace...';
 
   @override
@@ -116,12 +119,14 @@ class _PostLoginLoadingScreenState extends State<PostLoginLoadingScreen>
     try {
       final Widget nextScreen = requiresVerification
           ? const DeviceVerificationScreen()
-          : const SessionValidatorWrapper(
-              child: ResponsiveLayout(
-                mobileLayout: NavigationScreen(),
-                desktopLayout: DesktopNavigationScreen(),
-              ),
-            );
+          : (_needsVirtualNumber
+                ? const GeneratePhoneNumberPage(continueToHomeOnDone: true)
+                : const SessionValidatorWrapper(
+                    child: ResponsiveLayout(
+                      mobileLayout: NavigationScreen(),
+                      desktopLayout: DesktopNavigationScreen(),
+                    ),
+                  ));
 
       final navState = navigatorKey.currentState ?? Navigator.of(context);
       navState.pushAndRemoveUntil(
@@ -184,6 +189,8 @@ class _PostLoginLoadingScreenState extends State<PostLoginLoadingScreen>
           .timeout(_taskTimeout);
       final data = doc.data();
       if (data == null) return;
+
+      _needsVirtualNumber = VirtualNumberService.canGenerate(data);
 
       final prefs = await SharedPreferences.getInstance();
       final name = (data['name'] ?? '') as String;

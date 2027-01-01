@@ -10,6 +10,7 @@ import 'package:cuqter/utils/responsive.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
@@ -77,9 +78,20 @@ class ActiveCallManager extends ChangeNotifier {
     return '$minutes:$secs';
   }
 
+  void _notifySafely() {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        notifyListeners();
+      });
+      return;
+    }
+    notifyListeners();
+  }
+
   void _bumpRenderers() {
     renderRevision.value = !renderRevision.value;
-    notifyListeners();
+    _notifySafely();
   }
 
   /// Starts or attaches a call session. Returns false if permission was denied
@@ -97,7 +109,7 @@ class ActiveCallManager extends ChangeNotifier {
         (roomId == null || roomId == _roomId) &&
         receiverId == _receiverId) {
       _isMinimized = false;
-      notifyListeners();
+      _notifySafely();
       return true;
     }
 
@@ -133,7 +145,7 @@ class ActiveCallManager extends ChangeNotifier {
     _localRenderer = localRenderer;
     _remoteRenderer = remoteRenderer;
     _hasActiveCall = true;
-    notifyListeners();
+    _notifySafely();
 
     try {
       await localRenderer.initialize();
@@ -187,19 +199,24 @@ class ActiveCallManager extends ChangeNotifier {
           defaultTargetPlatform == TargetPlatform.macOS ||
           defaultTargetPlatform == TargetPlatform.linux) {
         isGranted = true;
-      } else {
+      } else if (isVideoCall) {
         final statuses = await [
           Permission.camera,
           Permission.microphone,
         ].request();
         isGranted =
-            (statuses[Permission.camera]?.isGranted ?? false) ||
+            (statuses[Permission.camera]?.isGranted ?? false) &&
             (statuses[Permission.microphone]?.isGranted ?? false);
+      } else {
+        final micStatus = await Permission.microphone.request();
+        isGranted = micStatus.isGranted;
       }
 
       if (!isGranted) {
         _showGlobalMessage(
-          'Camera and Microphone permissions are required',
+          isVideoCall
+              ? 'Camera and Microphone permissions are required'
+              : 'Microphone permission is required',
           type: SnackBarType.error,
         );
         await endCall(silent: true);
@@ -229,6 +246,9 @@ class ActiveCallManager extends ChangeNotifier {
         await signaling.joinRoom(_roomId!, isVideoCall);
       } else {
         _roomId = await signaling.createRoom(isVideo: isVideoCall);
+        if (!_hasActiveCall || _isHangingUp) {
+          return false;
+        }
         if (onRoomCreated != null && _roomId != null) {
           onRoomCreated(_roomId!);
         }
@@ -253,6 +273,10 @@ class ActiveCallManager extends ChangeNotifier {
               }
             } catch (e) {
               debugPrint('Error fetching caller name: $e');
+            }
+
+            if (!_hasActiveCall || _isHangingUp || _roomId == null) {
+              return false;
             }
 
             final incomingCallRef = FirebaseDatabase.instance.ref(

@@ -130,17 +130,22 @@ class VirtualNumberService {
     });
   }
 
-  /// Removes the assigned virtual number for [uid] and starts the strict
-  /// 90-day cooldown.
+  /// Permanently removes the assigned virtual number and its metadata from
+  /// `users/{uid}`. Only writes `virtualNumberDeletedAt` when [enforceCooldown]
+  /// is enabled.
   static Future<void> deleteVirtualNumber({
     required String uid,
     FirebaseFirestore? firestore,
   }) async {
     final db = firestore ?? FirebaseFirestore.instance;
-    await db.collection('users').doc(uid).update({
+    final payload = <String, Object>{
       'virtualPhoneNumber': FieldValue.delete(),
-      'showVirtualNumber': false,
-      'virtualNumberDeletedAt': FieldValue.serverTimestamp(),
-    });
+      'virtualNumberAssignedAt': FieldValue.delete(),
+      'showVirtualNumber': FieldValue.delete(),
+      'virtualNumberDeletedAt': enforceCooldown
+          ? FieldValue.serverTimestamp()
+          : FieldValue.delete(),
+    };
+    await db.collection('users').doc(uid).set(payload, SetOptions(merge: true));
   }
 }
