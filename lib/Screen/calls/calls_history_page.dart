@@ -1320,20 +1320,35 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
       builder: (sheetCtx) => StatefulBuilder(
         builder: (sheetCtx, setSheetState) {
           MapEntry<String, Map<String, dynamic>>? matched;
+          final currentUid = _auth.currentUser?.uid;
           if (dialed.isNotEmpty) {
-            final query = dialed.toLowerCase();
+            final query = dialed.toLowerCase().trim();
+            final queryDigits = query.replaceAll(RegExp(r'\D'), '');
             for (final entry in userMap.entries) {
+              if (entry.key == currentUid) continue;
               final data = entry.value;
-              final phone = (data['phone'] ?? data['phoneNumber'] ?? '')
-                  .toString()
-                  .replaceAll(RegExp(r'\s+'), '');
+              final rawVirtual = (data['virtualPhoneNumber'] ?? '').toString();
+              final virtualDigits = rawVirtual.replaceAll(RegExp(r'\D'), '');
+              final rawPhone = (data['phone'] ?? data['phoneNumber'] ?? '')
+                  .toString();
+              final phoneDigits = rawPhone.replaceAll(RegExp(r'\D'), '');
               final name = (data['name'] ?? '').toString().toLowerCase();
               final username = (data['username'] ?? '')
                   .toString()
                   .toLowerCase();
-              if (phone.contains(query) ||
-                  name.contains(query) ||
-                  username.contains(query)) {
+
+              final matchesVirtual =
+                  queryDigits.isNotEmpty &&
+                  virtualDigits.isNotEmpty &&
+                  virtualDigits.contains(queryDigits);
+              final matchesPhone =
+                  queryDigits.isNotEmpty &&
+                  phoneDigits.isNotEmpty &&
+                  phoneDigits.contains(queryDigits);
+              final matchesText =
+                  name.contains(query) || username.contains(query);
+
+              if (matchesVirtual || matchesPhone || matchesText) {
                 matched = entry;
                 break;
               }
@@ -1345,8 +1360,8 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
               showCustomSnackBar(
                 context,
                 dialed.isEmpty
-                    ? 'Enter a number to call.'
-                    : 'No matching contact found.',
+                    ? 'Enter a Cuqter number to call.'
+                    : 'No user found for that number.',
                 type: SnackBarType.info,
               );
               return;
@@ -1454,18 +1469,41 @@ class _CallsHistoryPageState extends State<CallsHistoryPage>
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                      if ((matched.value['username'] ?? '')
-                                          .toString()
-                                          .isNotEmpty)
-                                        Text(
-                                          '@${matched.value['username']}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: muted,
-                                            fontSize: context.sp(11.5),
-                                          ),
-                                        ),
+                                      Builder(
+                                        builder: (_) {
+                                          final vNum =
+                                              (matched!.value['virtualPhoneNumber'] ??
+                                                      '')
+                                                  .toString()
+                                                  .trim();
+                                          final showVNum =
+                                              matched
+                                                  .value['showVirtualNumber'] ==
+                                              true;
+                                          final uname =
+                                              (matched.value['username'] ?? '')
+                                                  .toString()
+                                                  .trim();
+                                          final subtitle =
+                                              (vNum.isNotEmpty && showVNum)
+                                              ? vNum
+                                              : (uname.isNotEmpty
+                                                    ? '@$uname'
+                                                    : '');
+                                          if (subtitle.isEmpty) {
+                                            return const SizedBox.shrink();
+                                          }
+                                          return Text(
+                                            subtitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: muted,
+                                              fontSize: context.sp(11.5),
+                                            ),
+                                          );
+                                        },
+                                      ),
                                     ],
                                   ),
                                 ),
