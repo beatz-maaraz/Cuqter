@@ -9,42 +9,85 @@ import 'package:hugeicons/hugeicons.dart' as huge;
 
 export 'package:cuqter/widgets/chat_attachment_menu.dart';
 
-/// Shared smooth fade, vertical drift, and spring-scale transition used for
-/// both inline and overlay `+` attachment popups across chat screens.
-class ChatAttachmentPopupTransition extends StatelessWidget {
+/// Shared smooth GPU-friendly fade, slide, and scale transition used for both
+/// inline and overlay `+` attachment popups across chat screens.
+///
+/// Expects a **linear** `0.0 → 1.0` [animation] (such as an
+/// [AnimationController] or route animation) so curves are applied exactly
+/// once with no double-easing snap.
+class ChatAttachmentPopupTransition extends StatefulWidget {
   final Animation<double> animation;
-  final bool isOpening;
   final bool ignorePointer;
   final Widget child;
 
   const ChatAttachmentPopupTransition({
     super.key,
     required this.animation,
-    required this.isOpening,
     this.ignorePointer = false,
     required this.child,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final raw = animation.value.clamp(0.0, 1.0);
-    final fade = Curves.easeOutCubic.transform(raw);
-    final pop = isOpening
-        ? Curves.easeOutBack.transform(raw)
-        : Curves.easeInCubic.transform(raw);
-    final scale = 0.88 + (0.12 * pop);
-    final dy = 12.0 * (1.0 - fade);
+  State<ChatAttachmentPopupTransition> createState() =>
+      _ChatAttachmentPopupTransitionState();
+}
 
+class _ChatAttachmentPopupTransitionState
+    extends State<ChatAttachmentPopupTransition> {
+  late CurvedAnimation _fadeCurve;
+  late CurvedAnimation _scaleCurve;
+
+  void _initCurves() {
+    _fadeCurve = CurvedAnimation(
+      parent: widget.animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    _scaleCurve = CurvedAnimation(
+      parent: widget.animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _initCurves();
+  }
+
+  @override
+  void didUpdateWidget(covariant ChatAttachmentPopupTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      _fadeCurve.dispose();
+      _scaleCurve.dispose();
+      _initCurves();
+    }
+  }
+
+  @override
+  void dispose() {
+    _fadeCurve.dispose();
+    _scaleCurve.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return IgnorePointer(
-      ignoring: ignorePointer,
-      child: Opacity(
-        opacity: fade,
-        child: Transform.translate(
-          offset: Offset(0, dy),
-          child: Transform.scale(
-            scale: scale,
+      ignoring: widget.ignorePointer,
+      child: FadeTransition(
+        opacity: _fadeCurve,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.06),
+            end: Offset.zero,
+          ).animate(_fadeCurve),
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.92, end: 1.0).animate(_scaleCurve),
             alignment: Alignment.bottomLeft,
-            child: child,
+            child: RepaintBoundary(child: widget.child),
           ),
         ),
       ),
@@ -85,18 +128,12 @@ class ChatAnimatedAttachmentMenu extends StatelessWidget {
       child: AnimatedBuilder(
         animation: animation,
         builder: (context, child) {
-          final raw = animation.value.clamp(0.0, 1.0);
-          if (raw == 0.0 && !isOpen) {
-            return const SizedBox.shrink();
-          }
-          return ChatAttachmentPopupTransition(
-            animation: animation,
-            isOpening: isOpen,
-            ignorePointer: !isOpen,
-            child: child!,
-          );
+          final isHidden = animation.value == 0.0 && !isOpen;
+          return Offstage(offstage: isHidden, child: child);
         },
-        child: RepaintBoundary(
+        child: ChatAttachmentPopupTransition(
+          animation: animation,
+          ignorePointer: !isOpen,
           child: Padding(
             padding: EdgeInsets.only(bottom: context.dp(8)),
             child: ChatAttachmentMenu(
@@ -154,16 +191,14 @@ Future<void> showChatAttachmentPopup(
             ),
             child: Material(
               color: Colors.transparent,
-              child: RepaintBoundary(
-                child: ChatAttachmentMenu(
-                  onGalleryTap: wrap(dialogContext, onGalleryTap),
-                  onAudioTap: wrap(dialogContext, onAudioTap),
-                  onDocumentTap: wrap(dialogContext, onDocumentTap),
-                  onLocationTap: wrap(dialogContext, onLocationTap),
-                  onContactsTap: wrap(dialogContext, onContactsTap),
-                  onUserTap: wrap(dialogContext, onUserTap),
-                  footerText: footerText,
-                ),
+              child: ChatAttachmentMenu(
+                onGalleryTap: wrap(dialogContext, onGalleryTap),
+                onAudioTap: wrap(dialogContext, onAudioTap),
+                onDocumentTap: wrap(dialogContext, onDocumentTap),
+                onLocationTap: wrap(dialogContext, onLocationTap),
+                onContactsTap: wrap(dialogContext, onContactsTap),
+                onUserTap: wrap(dialogContext, onUserTap),
+                footerText: footerText,
               ),
             ),
           ),
@@ -171,14 +206,7 @@ Future<void> showChatAttachmentPopup(
       );
     },
     transitionBuilder: (_, animation, _, child) {
-      return AnimatedBuilder(
-        animation: animation,
-        builder: (_, _) => ChatAttachmentPopupTransition(
-          animation: animation,
-          isOpening: animation.status != AnimationStatus.reverse,
-          child: child,
-        ),
-      );
+      return ChatAttachmentPopupTransition(animation: animation, child: child);
     },
   );
 }

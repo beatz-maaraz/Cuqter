@@ -76,26 +76,25 @@ class ChatAttachmentMenu extends StatelessWidget {
         ),
     ];
 
+    final radius = context.dp(20);
     return Container(
       width: (MediaQuery.sizeOf(context).width * 0.56).clamp(176.0, 228.0),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(context.dp(20)),
+        color: AppColors.modalSurface(isDark),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: AppColors.modalBorder(isDark), width: 1.25),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.34 : 0.12),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.14),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(context.dp(20)),
-        child: Container(
+        borderRadius: BorderRadius.circular(radius),
+        child: Padding(
           padding: EdgeInsets.all(context.dp(6)),
-          decoration: AppColors.modalDecoration(
-            context,
-            borderRadius: context.dp(20),
-          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

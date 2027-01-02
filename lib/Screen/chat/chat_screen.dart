@@ -4423,7 +4423,7 @@ class _ChatScreenState extends State<ChatScreen>
           children: [
             // Anchored '+' Attachment Pop-up Menu (shared reusable transition)
             ChatAnimatedAttachmentMenu(
-              animation: _attachmentPopupAnim,
+              animation: _attachmentPopupController,
               isOpen: _isAttachmentMenuOpen,
               onGalleryTap: _openBottomMediaPicker,
               onAudioTap: _sendAudio,
