@@ -9,7 +9,6 @@ import 'package:cuqter/services/group_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
-import 'package:cuqter/widgets/chat_attachment_menu.dart';
 import 'package:cuqter/widgets/chat_composer_bar.dart';
 import 'package:cuqter/widgets/chat_message_text.dart';
 import 'package:cuqter/widgets/group_widgets.dart';
@@ -680,52 +679,15 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   }
 
   void _showAttachmentSheet() {
-    showDialog<void>(
-      context: context,
-      barrierColor: Colors.transparent,
-      builder: (dialogContext) {
-        return SafeArea(
-          child: Align(
-            alignment: Alignment.bottomLeft,
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: context.dp(12),
-                bottom: context.dp(68),
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: ChatAttachmentMenu(
-                  onGalleryTap: () {
-                    Navigator.of(dialogContext).pop();
-                    _pickGalleryMedia();
-                  },
-                  onAudioTap: () {
-                    Navigator.of(dialogContext).pop();
-                    _pickAudio();
-                  },
-                  onDocumentTap: () {
-                    Navigator.of(dialogContext).pop();
-                    _pickDocument();
-                  },
-                  onLocationTap: () {
-                    Navigator.of(dialogContext).pop();
-                    _sendLocation();
-                  },
-                  onContactsTap: () {
-                    Navigator.of(dialogContext).pop();
-                    _openContactShareSheet();
-                  },
-                  onUserTap: () {
-                    Navigator.of(dialogContext).pop();
-                    _openUserShareSheet();
-                  },
-                  footerText: 'Shared with all members in this group',
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    showChatAttachmentPopup(
+      context,
+      onGalleryTap: _pickGalleryMedia,
+      onAudioTap: _pickAudio,
+      onDocumentTap: _pickDocument,
+      onLocationTap: _sendLocation,
+      onContactsTap: _openContactShareSheet,
+      onUserTap: _openUserShareSheet,
+      footerText: 'Shared with all members in this group',
     );
   }
 

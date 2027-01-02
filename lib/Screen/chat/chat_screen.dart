@@ -39,7 +39,6 @@ import 'package:cuqter/services/web_lifecycle.dart';
 import 'package:cuqter/services/notification_service.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cuqter/Screen/chat/dropped_files_preview_dialog.dart';
-import 'package:cuqter/widgets/chat_attachment_menu.dart';
 import 'package:cuqter/widgets/chat_composer_bar.dart';
 import 'package:cuqter/widgets/robot_boy_empty_chat_state.dart';
 import 'package:cuqter/widgets/shared_entity_cards.dart';
@@ -4422,71 +4421,16 @@ class _ChatScreenState extends State<ChatScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Anchored '+' Attachment Pop-up Menu (smooth 60fps controller-driven reveal)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AnimatedBuilder(
-                animation: _attachmentPopupAnim,
-                builder: (context, child) {
-                  final t = _attachmentPopupAnim.value.clamp(0.0, 1.0);
-                  if (t == 0.0 && !_isAttachmentMenuOpen) {
-                    return const SizedBox.shrink();
-                  }
-                  final scale = 0.86 + (0.14 * t);
-                  final dy = 14.0 * (1.0 - t);
-                  return IgnorePointer(
-                    ignoring: !_isAttachmentMenuOpen,
-                    child: Opacity(
-                      opacity: t,
-                      child: Transform.translate(
-                        offset: Offset(0, dy),
-                        child: Transform.scale(
-                          scale: scale,
-                          alignment: Alignment.bottomLeft,
-                          child: child,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                child: RepaintBoundary(
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: context.dp(8)),
-                    child: Container(
-                      width: (MediaQuery.sizeOf(context).width * 0.56).clamp(
-                        176.0,
-                        228.0,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(context.dp(20)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha: isDark ? 0.34 : 0.12,
-                            ),
-                            blurRadius: 18,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(context.dp(20)),
-                        child: _ConditionalBlur(
-                          sigma: 12,
-                          child: ChatAttachmentMenu(
-                            onGalleryTap: _openBottomMediaPicker,
-                            onAudioTap: _sendAudio,
-                            onDocumentTap: _sendDocument,
-                            onLocationTap: _sendLocation,
-                            onContactsTap: _openContactShareSheet,
-                            onUserTap: _openUserShareSheet,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            // Anchored '+' Attachment Pop-up Menu (shared reusable transition)
+            ChatAnimatedAttachmentMenu(
+              animation: _attachmentPopupAnim,
+              isOpen: _isAttachmentMenuOpen,
+              onGalleryTap: _openBottomMediaPicker,
+              onAudioTap: _sendAudio,
+              onDocumentTap: _sendDocument,
+              onLocationTap: _sendLocation,
+              onContactsTap: _openContactShareSheet,
+              onUserTap: _openUserShareSheet,
             ),
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
@@ -4641,7 +4585,6 @@ class _ChatScreenState extends State<ChatScreen>
       ),
     );
   }
-
 
   String _formatFileSize(int bytes) {
     if (bytes <= 0) return '0 B';

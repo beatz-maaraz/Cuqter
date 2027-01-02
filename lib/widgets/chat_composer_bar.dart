@@ -1,10 +1,187 @@
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:cuqter/widgets/animated_send_button.dart';
+import 'package:cuqter/widgets/chat_attachment_menu.dart';
 import 'package:cuqter/widgets/emoji_sticker_drawer.dart';
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
+
+export 'package:cuqter/widgets/chat_attachment_menu.dart';
+
+/// Shared smooth fade, vertical drift, and spring-scale transition used for
+/// both inline and overlay `+` attachment popups across chat screens.
+class ChatAttachmentPopupTransition extends StatelessWidget {
+  final Animation<double> animation;
+  final bool isOpening;
+  final bool ignorePointer;
+  final Widget child;
+
+  const ChatAttachmentPopupTransition({
+    super.key,
+    required this.animation,
+    required this.isOpening,
+    this.ignorePointer = false,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final raw = animation.value.clamp(0.0, 1.0);
+    final fade = Curves.easeOutCubic.transform(raw);
+    final pop = isOpening
+        ? Curves.easeOutBack.transform(raw)
+        : Curves.easeInCubic.transform(raw);
+    final scale = 0.88 + (0.12 * pop);
+    final dy = 12.0 * (1.0 - fade);
+
+    return IgnorePointer(
+      ignoring: ignorePointer,
+      child: Opacity(
+        opacity: fade,
+        child: Transform.translate(
+          offset: Offset(0, dy),
+          child: Transform.scale(
+            scale: scale,
+            alignment: Alignment.bottomLeft,
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Inline controller-driven animated wrapper around [ChatAttachmentMenu]
+/// anchored above [ChatComposerBar].
+class ChatAnimatedAttachmentMenu extends StatelessWidget {
+  final Animation<double> animation;
+  final bool isOpen;
+  final VoidCallback? onGalleryTap;
+  final VoidCallback? onAudioTap;
+  final VoidCallback? onDocumentTap;
+  final VoidCallback? onLocationTap;
+  final VoidCallback? onContactsTap;
+  final VoidCallback? onUserTap;
+  final String? footerText;
+
+  const ChatAnimatedAttachmentMenu({
+    super.key,
+    required this.animation,
+    required this.isOpen,
+    this.onGalleryTap,
+    this.onAudioTap,
+    this.onDocumentTap,
+    this.onLocationTap,
+    this.onContactsTap,
+    this.onUserTap,
+    this.footerText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, child) {
+          final raw = animation.value.clamp(0.0, 1.0);
+          if (raw == 0.0 && !isOpen) {
+            return const SizedBox.shrink();
+          }
+          return ChatAttachmentPopupTransition(
+            animation: animation,
+            isOpening: isOpen,
+            ignorePointer: !isOpen,
+            child: child!,
+          );
+        },
+        child: RepaintBoundary(
+          child: Padding(
+            padding: EdgeInsets.only(bottom: context.dp(8)),
+            child: ChatAttachmentMenu(
+              onGalleryTap: onGalleryTap,
+              onAudioTap: onAudioTap,
+              onDocumentTap: onDocumentTap,
+              onLocationTap: onLocationTap,
+              onContactsTap: onContactsTap,
+              onUserTap: onUserTap,
+              footerText: footerText,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens [ChatAttachmentMenu] as a barrier-dismissible overlay popup using
+/// the exact same [ChatAttachmentPopupTransition] curve as the inline menu.
+Future<void> showChatAttachmentPopup(
+  BuildContext context, {
+  VoidCallback? onGalleryTap,
+  VoidCallback? onAudioTap,
+  VoidCallback? onDocumentTap,
+  VoidCallback? onLocationTap,
+  VoidCallback? onContactsTap,
+  VoidCallback? onUserTap,
+  String? footerText,
+  double? leftOffset,
+  double? bottomOffset,
+}) {
+  VoidCallback? wrap(BuildContext dialogContext, VoidCallback? callback) {
+    if (callback == null) return null;
+    return () {
+      Navigator.of(dialogContext).pop();
+      callback();
+    };
+  }
+
+  return showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: 'Close attachments',
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (dialogContext, _, _) {
+      return SafeArea(
+        child: Align(
+          alignment: Alignment.bottomLeft,
+          child: Padding(
+            padding: EdgeInsets.only(
+              left: leftOffset ?? context.dp(12),
+              bottom: bottomOffset ?? context.dp(68),
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: RepaintBoundary(
+                child: ChatAttachmentMenu(
+                  onGalleryTap: wrap(dialogContext, onGalleryTap),
+                  onAudioTap: wrap(dialogContext, onAudioTap),
+                  onDocumentTap: wrap(dialogContext, onDocumentTap),
+                  onLocationTap: wrap(dialogContext, onLocationTap),
+                  onContactsTap: wrap(dialogContext, onContactsTap),
+                  onUserTap: wrap(dialogContext, onUserTap),
+                  footerText: footerText,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+    transitionBuilder: (_, animation, _, child) {
+      return AnimatedBuilder(
+        animation: animation,
+        builder: (_, _) => ChatAttachmentPopupTransition(
+          animation: animation,
+          isOpening: animation.status != AnimationStatus.reverse,
+          child: child,
+        ),
+      );
+    },
+  );
+}
 
 /// Inserts [glyph] at the active cursor position (or replaces the current
 /// selection) in one atomic [TextEditingValue] update.
