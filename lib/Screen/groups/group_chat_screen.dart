@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:io' show File;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cuqter/Screen/calls/call_screen.dart';
 import 'package:cuqter/Screen/groups/group_profile_screen.dart';
 import 'package:cuqter/models/group_model.dart';
+import 'package:cuqter/modules/wallpaper.dart';
 import 'package:cuqter/services/cloudinary_service.dart';
 import 'package:cuqter/services/group_service.dart';
+import 'package:cuqter/services/message_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
@@ -24,6 +27,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Group conversation screen supporting real-time messaging, replies,
@@ -56,6 +60,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   ];
 
   late final GroupService _groupService;
+  final MessageService _messageService = MessageService();
   late final Stream<GroupModel?> _groupStream;
   late final Stream<List<GroupMessageModel>> _messagesStream;
 
@@ -86,12 +91,22 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   Timer? _recordTimer;
   String? _recordPath;
   int _previousMessageCount = 0;
+  bool _isMuted = false;
+  int _wallpaperIndex = 0;
+  String? _customWallpaperUrl;
+  bool _isSelecting = false;
+  final Set<String> _selectedMessageIds = <String>{};
 
   GroupMessageModel? _replyingTo;
   String? _highlightedMessageId;
   Timer? _highlightTimer;
 
   String? get _currentUid => _groupService.currentUserId;
+
+  String _getChatId(String uid1, String uid2) {
+    final ids = [uid1, uid2]..sort();
+    return ids.join('_');
+  }
 
   @override
   void initState() {
@@ -103,9 +118,816 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
 
     _messageController.addListener(_onComposerTextChanged);
     _scrollController.addListener(_onScroll);
+    _loadGroupPreferences();
 
     if (_latestGroup != null) {
       _refreshMembersIfNeeded(_latestGroup!);
+    }
+  }
+
+  Future<void> _loadGroupPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final localUrl = prefs.getString('wallpaper_group_${widget.groupId}_url');
+      final localIndex = prefs.getInt(
+        'wallpaper_group_${widget.groupId}_index',
+      );
+      final muted = prefs.getBool('mute_group_${widget.groupId}') ?? false;
+      if (!mounted) return;
+      setState(() {
+        _customWallpaperUrl =
+            localUrl ?? prefs.getString('global_wallpaper_url');
+        _wallpaperIndex =
+            localIndex ?? prefs.getInt('global_wallpaper_index') ?? 0;
+        _isMuted = muted;
+      });
+    } catch (_) {
+      // Fall back to default theme wallpaper and unmuted state.
+    }
+  }
+
+  Future<void> _saveWallpaperPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_customWallpaperUrl != null) {
+        await prefs.setString(
+          'wallpaper_group_${widget.groupId}_url',
+          _customWallpaperUrl!,
+        );
+      } else {
+        await prefs.remove('wallpaper_group_${widget.groupId}_url');
+      }
+      await prefs.setInt(
+        'wallpaper_group_${widget.groupId}_index',
+        _wallpaperIndex,
+      );
+    } catch (_) {
+      // Ignore persistence failures silently.
+    }
+  }
+
+  Future<void> _toggleMute() async {
+    final next = !_isMuted;
+    setState(() => _isMuted = next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('mute_group_${widget.groupId}', next);
+    } catch (_) {
+      // Keep UI responsive.
+    }
+    if (!mounted) return;
+    showCustomSnackBar(
+      context,
+      next ? 'Notifications muted for this group' : 'Notifications unmuted',
+      type: SnackBarType.info,
+      duration: const Duration(seconds: 2),
+    );
+  }
+
+  String _wallpaperLabel(ChatWallpaper wp) {
+    if (wp.type == WallpaperType.theme) return 'Auto';
+    final path = (wp.path ?? '').toLowerCase();
+    if (path.contains('cuqter_dark')) return 'Cuqter Dark';
+    if (path.contains('cuqter_light')) return 'Cuqter Light';
+    if (path.contains('dark.png')) return 'Classic Dark';
+    if (path.contains('light.png')) return 'Classic Light';
+    if (path.contains('1.png')) return 'Minimal';
+    return 'Color';
+  }
+
+  Widget _buildWallpaperBackground(bool isDark) {
+    if (_customWallpaperUrl != null && _customWallpaperUrl!.isNotEmpty) {
+      return CachedNetworkImage(
+        imageUrl: _customWallpaperUrl!,
+        fit: BoxFit.cover,
+        errorWidget: (_, _, _) =>
+            ColoredBox(color: AppColors.primaryBg(isDark)),
+      );
+    }
+    final safeIdx = _wallpaperIndex.clamp(
+      0,
+      ChatWallpaper.defaultWallpapers.length - 1,
+    );
+    final wp = ChatWallpaper.defaultWallpapers[safeIdx];
+    switch (wp.type) {
+      case WallpaperType.theme:
+        return Image.asset(
+          isDark
+              ? 'assets/Wallpaper/cuqter_dark.jpg'
+              : 'assets/Wallpaper/cuqter_light.jpg',
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) =>
+              ColoredBox(color: AppColors.primaryBg(isDark)),
+        );
+      case WallpaperType.asset:
+        return Image.asset(
+          wp.path ??
+              (isDark
+                  ? 'assets/Wallpaper/cuqter_dark.jpg'
+                  : 'assets/Wallpaper/cuqter_light.jpg'),
+          fit: wp.fit,
+          errorBuilder: (_, _, _) =>
+              ColoredBox(color: AppColors.primaryBg(isDark)),
+        );
+      case WallpaperType.color:
+        return ColoredBox(color: wp.color ?? AppColors.primaryBg(isDark));
+      case WallpaperType.network:
+        return wp.path != null
+            ? CachedNetworkImage(
+                imageUrl: wp.path!,
+                fit: wp.fit,
+                errorWidget: (_, _, _) =>
+                    ColoredBox(color: AppColors.primaryBg(isDark)),
+              )
+            : ColoredBox(color: AppColors.primaryBg(isDark));
+    }
+  }
+
+  void _showWallpaperOptions() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+    final elevatedBg = AppColors.elevatedSurface(isDark);
+    final divider = AppColors.dividerColor(isDark);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(
+              context.dp(18),
+              context.dp(12),
+              context.dp(18),
+              context.dp(22),
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.modalSurface(isDark),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(context.dp(26)),
+              ),
+              border: Border.all(
+                color: AppColors.modalBorder(isDark),
+                width: 1.2,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: context.dp(38),
+                    height: context.dp(4),
+                    margin: EdgeInsets.only(bottom: context.dp(16)),
+                    decoration: BoxDecoration(
+                      color: divider,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Text(
+                  'Chat Wallpaper',
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: context.sp(17),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: context.dp(4)),
+                Text(
+                  'Choose a background for this group chat',
+                  style: TextStyle(color: muted, fontSize: context.sp(12.5)),
+                ),
+                SizedBox(height: context.dp(16)),
+                SizedBox(
+                  height: context.dp(132),
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: ChatWallpaper.defaultWallpapers.length,
+                    separatorBuilder: (_, _) => SizedBox(width: context.dp(10)),
+                    itemBuilder: (_, index) {
+                      final wp = ChatWallpaper.defaultWallpapers[index];
+                      final isSelected =
+                          _customWallpaperUrl == null &&
+                          _wallpaperIndex == index;
+                      final assetPath = wp.type == WallpaperType.theme
+                          ? (isDark
+                                ? 'assets/Wallpaper/cuqter_dark.jpg'
+                                : 'assets/Wallpaper/cuqter_light.jpg')
+                          : wp.path;
+                      return GestureDetector(
+                        onTap: () async {
+                          setState(() {
+                            _customWallpaperUrl = null;
+                            _wallpaperIndex = index;
+                          });
+                          await _saveWallpaperPreference();
+                          if (sheetCtx.mounted) Navigator.pop(sheetCtx);
+                        },
+                        child: Column(
+                          children: [
+                            Container(
+                              width: context.dp(74),
+                              height: context.dp(104),
+                              decoration: BoxDecoration(
+                                color: elevatedBg,
+                                borderRadius: BorderRadius.circular(
+                                  context.dp(14),
+                                ),
+                                border: Border.all(
+                                  color: isSelected ? fg : divider,
+                                  width: isSelected ? 2.2 : 1,
+                                ),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (assetPath != null)
+                                    Image.asset(
+                                      assetPath,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) =>
+                                          ColoredBox(color: elevatedBg),
+                                    ),
+                                  if (isSelected)
+                                    Align(
+                                      alignment: Alignment.topRight,
+                                      child: Container(
+                                        margin: EdgeInsets.all(context.dp(5)),
+                                        padding: EdgeInsets.all(context.dp(2)),
+                                        decoration: BoxDecoration(
+                                          color: fg,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Icon(
+                                          Icons.check_rounded,
+                                          size: context.dp(12),
+                                          color: AppColors.primaryBg(isDark),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(height: context.dp(6)),
+                            Text(
+                              _wallpaperLabel(wp),
+                              style: TextStyle(
+                                color: isSelected ? fg : muted,
+                                fontSize: context.sp(11),
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showCallMemberPicker(
+    GroupModel? group, {
+    required bool isVideo,
+  }) async {
+    final targetGroup = group ?? _latestGroup;
+    if (targetGroup != null && _members.isEmpty) {
+      await _refreshMembersIfNeeded(targetGroup);
+    }
+    if (!mounted) return;
+
+    final uid = _currentUid;
+    final callableMembers = _members.where((m) => m.uid != uid).toList();
+    if (callableMembers.isEmpty) {
+      showCustomSnackBar(
+        context,
+        'No other members in this group to call.',
+        type: SnackBarType.info,
+      );
+      return;
+    }
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.65,
+            ),
+            padding: EdgeInsets.fromLTRB(
+              context.dp(16),
+              context.dp(12),
+              context.dp(16),
+              context.dp(16),
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.modalSurface(isDark),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(context.dp(24)),
+              ),
+              border: Border.all(
+                color: AppColors.modalBorder(isDark),
+                width: 1.2,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: context.dp(38),
+                    height: context.dp(4),
+                    margin: EdgeInsets.only(bottom: context.dp(14)),
+                    decoration: BoxDecoration(
+                      color: AppColors.dividerColor(isDark),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Text(
+                  isVideo ? 'Video Call a Member' : 'Voice Call a Member',
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: context.sp(17),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: context.dp(4)),
+                Text(
+                  'Choose who to call from this group',
+                  style: TextStyle(color: muted, fontSize: context.sp(12.5)),
+                ),
+                SizedBox(height: context.dp(10)),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: callableMembers.length,
+                    itemBuilder: (_, index) {
+                      final member = callableMembers[index];
+                      return ListTile(
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: context.dp(4),
+                          vertical: context.dp(2),
+                        ),
+                        leading: GroupAvatar(
+                          name: member.displayName,
+                          avatarColor:
+                              kGroupAvatarColors[member.uid.hashCode.abs() %
+                                  kGroupAvatarColors.length],
+                          size: context.dp(40),
+                        ),
+                        title: Text(
+                          member.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: fg,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: member.username.isNotEmpty
+                            ? Text(
+                                '@${member.username}',
+                                style: TextStyle(
+                                  color: muted,
+                                  fontSize: context.sp(12),
+                                ),
+                              )
+                            : null,
+                        trailing: huge.HugeIcon(
+                          icon: isVideo
+                              ? huge.HugeIcons.strokeRoundedVideo01
+                              : huge.HugeIcons.strokeRoundedCall,
+                          color: fg,
+                          size: context.dp(20),
+                        ),
+                        onTap: () {
+                          Navigator.of(sheetCtx).pop();
+                          _startCallWithMember(member, isVideo: isVideo);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _startCallWithMember(GroupMember member, {required bool isVideo}) {
+    final currentUid = _currentUid;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CallScreen(
+          isVideoCall: isVideo,
+          receiverName: member.displayName,
+          receiverId: member.uid,
+          onRoomCreated: (roomId) async {
+            if (currentUid == null) return;
+            await _messageService.logCall(
+              currentUserId: currentUid,
+              peerId: member.uid,
+              type: isVideo ? 'video' : 'voice',
+              status: 'outgoing',
+              roomId: roomId,
+            );
+            await _messageService.logCall(
+              currentUserId: member.uid,
+              peerId: currentUid,
+              type: isVideo ? 'video' : 'voice',
+              status: 'incoming',
+              roomId: roomId,
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmClearChat() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppColors.modalSurface(isDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        title: Text(
+          'Clear chat?',
+          style: TextStyle(
+            color: AppColors.textMain(isDark),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Text(
+          'This will permanently delete all messages in this group for everyone.',
+          style: TextStyle(color: AppColors.textMuted(isDark)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textMuted(isDark)),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: const Text(
+              'Clear',
+              style: TextStyle(
+                color: Colors.orange,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _groupService.clearAllMessages(widget.groupId);
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Group chat cleared');
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Could not clear group chat.', isError: true);
+    }
+  }
+
+  Future<void> _confirmLeaveOrDeleteGroup(GroupModel? group) async {
+    final uid = _currentUid;
+    final isAdmin = uid != null && group != null && group.isAdmin(uid);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppColors.modalSurface(isDark),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: AppColors.modalBorder(isDark)),
+        ),
+        title: Text(
+          isAdmin ? 'Delete group?' : 'Leave group?',
+          style: TextStyle(
+            color: AppColors.textMain(isDark),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: Text(
+          isAdmin
+              ? 'Deleting this group will permanently remove it and all its messages for everyone.'
+              : 'You will stop receiving messages from this group until added back.',
+          style: TextStyle(color: AppColors.textMuted(isDark)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textMuted(isDark)),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+            child: Text(
+              isAdmin ? 'Delete' : 'Leave',
+              style: const TextStyle(
+                color: AppColors.errorFailed,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      if (isAdmin) {
+        await _groupService.deleteGroup(widget.groupId);
+      } else {
+        await _groupService.leaveGroup(widget.groupId);
+      }
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(
+        context,
+        isAdmin ? 'Could not delete group.' : 'Could not leave group.',
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _showForwardSheet(GroupMessageModel msg) async {
+    final currentUid = _currentUid;
+    if (currentUid == null) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fg = AppColors.textMain(isDark);
+    final muted = AppColors.textMuted(isDark);
+
+    List<GroupMember> users = const [];
+    List<GroupModel> otherGroups = const [];
+    try {
+      users = await _groupService.fetchSelectableUsers();
+      final allGroups = await _groupService.getUserGroups(currentUid).first;
+      otherGroups = allGroups.where((g) => g.id != widget.groupId).toList();
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Could not load contacts.', isError: true);
+      return;
+    }
+    if (!mounted) return;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        return SafeArea(
+          top: false,
+          child: Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.72,
+            ),
+            padding: EdgeInsets.fromLTRB(
+              context.dp(16),
+              context.dp(12),
+              context.dp(16),
+              context.dp(16),
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.modalSurface(isDark),
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(context.dp(24)),
+              ),
+              border: Border.all(
+                color: AppColors.modalBorder(isDark),
+                width: 1.2,
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: context.dp(38),
+                    height: context.dp(4),
+                    margin: EdgeInsets.only(bottom: context.dp(14)),
+                    decoration: BoxDecoration(
+                      color: AppColors.dividerColor(isDark),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Text(
+                  'Forward to',
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: context.sp(17),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: context.dp(10)),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      if (otherGroups.isNotEmpty) ...[
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.dp(6),
+                          ),
+                          child: Text(
+                            'GROUPS',
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: context.sp(11),
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                        ...otherGroups.map(
+                          (g) => ListTile(
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: context.dp(4),
+                            ),
+                            leading: GroupAvatar(
+                              name: g.name,
+                              avatarColor: g.avatarColor,
+                              size: context.dp(38),
+                            ),
+                            title: Text(
+                              g.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${g.memberCount} members',
+                              style: TextStyle(
+                                color: muted,
+                                fontSize: context.sp(12),
+                              ),
+                            ),
+                            trailing: Icon(
+                              Icons.send_rounded,
+                              color: muted,
+                              size: context.dp(18),
+                            ),
+                            onTap: () async {
+                              Navigator.of(sheetCtx).pop();
+                              await _forwardToGroup(g, msg);
+                            },
+                          ),
+                        ),
+                      ],
+                      if (users.isNotEmpty) ...[
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.dp(6),
+                          ),
+                          child: Text(
+                            'PEOPLE',
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: context.sp(11),
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                        ...users.map(
+                          (u) => ListTile(
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: context.dp(4),
+                            ),
+                            leading: GroupAvatar(
+                              name: u.displayName,
+                              avatarColor:
+                                  kGroupAvatarColors[u.uid.hashCode.abs() %
+                                      kGroupAvatarColors.length],
+                              size: context.dp(38),
+                            ),
+                            title: Text(
+                              u.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: u.username.isNotEmpty
+                                ? Text(
+                                    '@${u.username}',
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: context.sp(12),
+                                    ),
+                                  )
+                                : null,
+                            trailing: Icon(
+                              Icons.send_rounded,
+                              color: muted,
+                              size: context.dp(18),
+                            ),
+                            onTap: () async {
+                              Navigator.of(sheetCtx).pop();
+                              await _forwardToUser(u, msg);
+                            },
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _forwardToGroup(GroupModel target, GroupMessageModel msg) async {
+    try {
+      final hasMedia =
+          (msg.mediaUrl?.isNotEmpty ?? false) && msg.type != 'text';
+      if (hasMedia) {
+        await _groupService.sendMediaMessage(
+          groupId: target.id,
+          type: msg.type,
+          mediaUrl: msg.mediaUrl!,
+          fileName: msg.fileName,
+          previewText: _replyPreviewText(msg),
+        );
+      } else {
+        await _groupService.sendTextMessage(groupId: target.id, text: msg.text);
+      }
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Forwarded to ${target.name}');
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Failed to forward message.', isError: true);
+    }
+  }
+
+  Future<void> _forwardToUser(GroupMember user, GroupMessageModel msg) async {
+    final currentUid = _currentUid;
+    if (currentUid == null) return;
+    try {
+      final chatId = _getChatId(currentUid, user.uid);
+      final isMedia = (msg.mediaUrl?.isNotEmpty ?? false) && msg.type != 'text';
+      await _messageService.sendMessage(
+        chatId: chatId,
+        senderId: currentUid,
+        receiverId: user.uid,
+        text: isMedia ? msg.mediaUrl! : msg.text,
+        type: isMedia ? msg.type : 'text',
+      );
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Forwarded to ${user.displayName}');
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(context, 'Failed to forward message.', isError: true);
     }
   }
 
@@ -766,62 +1588,67 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     }
   }
 
-  void _showMessageActions(GroupMessageModel msg, GroupModel? group) {
+  void _showMessageActions(
+    GroupMessageModel msg,
+    GroupModel? group, {
+    Offset? tapPosition,
+  }) {
     if (msg.isSystem) return;
+    HapticFeedback.mediumImpact();
     final uid = _currentUid;
     final canDelete =
         uid != null &&
         (msg.senderId == uid || (group != null && group.isAdmin(uid)));
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final fg = AppColors.textMain(isDark);
-    final muted = AppColors.textMuted(isDark);
     final currentReaction = uid != null ? msg.reactions[uid] : null;
+    final hasText = msg.text.trim().isNotEmpty;
 
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.modalSurface(isDark),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(context.dp(22)),
-        ),
-        side: BorderSide(color: AppColors.modalBorder(isDark)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              context.dp(12),
-              context.dp(12),
-              context.dp(12),
-              context.dp(12),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Quick emoji reaction bar
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: context.dp(8),
-                    vertical: context.dp(6),
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.elevatedSurface(isDark),
-                    borderRadius: BorderRadius.circular(context.dp(30)),
-                    border: Border.all(color: AppColors.dividerColor(isDark)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: _quickReactions.map((emoji) {
-                      final isSelected = currentReaction == emoji;
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(20),
+    // On Web with right-click position, show sleek cursor-positioned context menu.
+    if (kIsWeb && tapPosition != null) {
+      final overlay =
+          Overlay.of(context).context.findRenderObject() as RenderBox?;
+      if (overlay != null) {
+        final position = RelativeRect.fromRect(
+          Rect.fromPoints(tapPosition, tapPosition),
+          Offset.zero & overlay.size,
+        );
+        showMenu<void>(
+          context: context,
+          position: position,
+          color: AppColors.modalSurface(isDark),
+          elevation: 12,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: AppColors.modalBorder(isDark), width: 1.25),
+          ),
+          items: [
+            PopupMenuItem<void>(
+              enabled: false,
+              height: context.dp(42),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(8),
+                vertical: context.dp(4),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: _quickReactions.map((emoji) {
+                    final isSelected = currentReaction == emoji;
+                    return Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(context.dp(18)),
                         onTap: () {
-                          Navigator.of(sheetContext).pop();
+                          Navigator.pop(context);
                           _toggleReaction(msg, emoji);
                         },
                         child: Container(
-                          padding: EdgeInsets.all(context.dp(6)),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: context.dp(6),
+                            vertical: context.dp(4),
+                          ),
                           decoration: isSelected
                               ? BoxDecoration(
                                   color: fg.withValues(alpha: 0.14),
@@ -830,85 +1657,297 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                               : null,
                           child: Text(
                             emoji,
-                            style: TextStyle(fontSize: context.sp(22)),
+                            style: TextStyle(
+                              fontSize: context.sp(21),
+                              height: 1.0,
+                            ),
                           ),
                         ),
-                      );
-                    }).toList(),
-                  ),
+                      ),
+                    );
+                  }).toList(),
                 ),
-                SizedBox(height: context.dp(8)),
-                ListTile(
-                  leading: huge.HugeIcon(
-                    icon: huge.HugeIcons.strokeRoundedMessage01,
-                    color: fg,
-                    size: context.dp(20),
-                  ),
-                  title: Text(
-                    'Reply',
-                    style: TextStyle(color: fg, fontWeight: FontWeight.w600),
-                  ),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    setState(() {
-                      _replyingTo = msg;
-                      _showEmojiPicker = false;
-                    });
-                    _composerFocusNode.requestFocus();
-                  },
+              ),
+            ),
+            const PopupMenuDivider(height: 1),
+            if (hasText)
+              PopupMenuItem<void>(
+                height: 38,
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: msg.text));
+                  showCustomSnackBar(
+                    context,
+                    'Message copied',
+                    type: SnackBarType.info,
+                    duration: const Duration(seconds: 1),
+                  );
+                },
+                child: Row(
+                  children: [
+                    Icon(Icons.copy_rounded, size: 18, color: fg),
+                    const SizedBox(width: 12),
+                    Text('Copy', style: TextStyle(color: fg, fontSize: 14)),
+                  ],
                 ),
-                if (msg.text.trim().isNotEmpty)
-                  ListTile(
-                    leading: huge.HugeIcon(
-                      icon: huge.HugeIcons.strokeRoundedCopy01,
-                      color: fg,
-                      size: context.dp(20),
-                    ),
-                    title: Text(
-                      'Copy text',
-                      style: TextStyle(color: fg, fontWeight: FontWeight.w600),
-                    ),
-                    onTap: () async {
-                      Navigator.of(sheetContext).pop();
-                      await Clipboard.setData(ClipboardData(text: msg.text));
-                      if (!mounted) return;
-                      showCustomSnackBar(
-                        context,
-                        'Copied to clipboard',
-                        duration: const Duration(seconds: 2),
-                      );
-                    },
-                  ),
-                if (canDelete)
-                  ListTile(
-                    leading: huge.HugeIcon(
-                      icon: huge.HugeIcons.strokeRoundedDelete02,
+              ),
+            PopupMenuItem<void>(
+              height: 38,
+              onTap: () {
+                setState(() {
+                  _replyingTo = msg;
+                  _showEmojiPicker = false;
+                });
+                _composerFocusNode.requestFocus();
+              },
+              child: Row(
+                children: [
+                  Icon(Icons.reply_rounded, size: 18, color: fg),
+                  const SizedBox(width: 12),
+                  Text('Reply', style: TextStyle(color: fg, fontSize: 14)),
+                ],
+              ),
+            ),
+            PopupMenuItem<void>(
+              height: 38,
+              onTap: () => _showForwardSheet(msg),
+              child: Row(
+                children: [
+                  Icon(Icons.forward_rounded, size: 18, color: fg),
+                  const SizedBox(width: 12),
+                  Text('Forward', style: TextStyle(color: fg, fontSize: 14)),
+                ],
+              ),
+            ),
+            PopupMenuItem<void>(
+              height: 38,
+              onTap: () {
+                setState(() {
+                  _isSelecting = true;
+                  _selectedMessageIds.add(msg.id);
+                });
+              },
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle_outline_rounded, size: 18, color: fg),
+                  const SizedBox(width: 12),
+                  Text('Select', style: TextStyle(color: fg, fontSize: 14)),
+                ],
+              ),
+            ),
+            if (canDelete) ...[
+              const PopupMenuDivider(height: 1),
+              PopupMenuItem<void>(
+                height: 38,
+                onTap: () => _confirmDeleteMessage(msg),
+                child: const Row(
+                  children: [
+                    Icon(
+                      Icons.delete_outline_rounded,
+                      size: 18,
                       color: AppColors.errorFailed,
-                      size: context.dp(20),
                     ),
-                    title: const Text(
+                    SizedBox(width: 12),
+                    Text(
                       'Delete',
                       style: TextStyle(
                         color: AppColors.errorFailed,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
                       ),
                     ),
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      _confirmDeleteMessage(msg);
-                    },
-                  ),
-                if (msg.senderName.isNotEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(top: context.dp(4)),
-                    child: Text(
-                      msg.createdAt != null
-                          ? '${msg.senderName} · ${DateFormat('MMM d, h:mm a').format(msg.createdAt!)}'
-                          : msg.senderName,
-                      style: TextStyle(color: muted, fontSize: context.sp(11)),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+        return;
+      }
+    }
+
+    Widget buildActionItem(
+      BuildContext ctx,
+      IconData icon,
+      String label,
+      VoidCallback onTap, {
+      bool isDestructive = false,
+    }) {
+      final color = isDestructive ? AppColors.errorFailed : fg;
+      return ListTile(
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: isDestructive
+                ? color.withValues(alpha: 0.1)
+                : fg.withValues(alpha: 0.05),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: color, size: 20),
+        ),
+        title: Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        onTap: () {
+          Navigator.pop(ctx);
+          onTap();
+        },
+      );
+    }
+
+    // Mobile: 3-card floating sheet matching ChatScreen.
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
+      isScrollControlled: true,
+      useRootNavigator: true,
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 1. Floating Reaction Pill
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.dp(10),
+                        vertical: context.dp(8),
+                      ),
+                      decoration: AppColors.modalDecoration(
+                        ctx,
+                        borderRadius: context.dp(28),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: _quickReactions.map((emoji) {
+                          final isSelected = currentReaction == emoji;
+                          return Flexible(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(
+                                context.dp(20),
+                              ),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _toggleReaction(msg, emoji);
+                              },
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: context.dp(6),
+                                  vertical: context.dp(4),
+                                ),
+                                decoration: isSelected
+                                    ? BoxDecoration(
+                                        color: fg.withValues(alpha: 0.14),
+                                        shape: BoxShape.circle,
+                                      )
+                                    : null,
+                                child: Text(
+                                  emoji,
+                                  style: TextStyle(
+                                    fontSize: context.sp(23),
+                                    height: 1.0,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
                     ),
-                  ),
-              ],
+                    const SizedBox(height: 16),
+
+                    // 2. Core Action Group
+                    Container(
+                      decoration: AppColors.modalDecoration(
+                        ctx,
+                        borderRadius: 20,
+                      ),
+                      child: Column(
+                        children: [
+                          if (hasText)
+                            buildActionItem(
+                              ctx,
+                              Icons.copy_rounded,
+                              'Copy',
+                              () {
+                                Clipboard.setData(
+                                  ClipboardData(text: msg.text),
+                                );
+                                showCustomSnackBar(
+                                  context,
+                                  'Message copied',
+                                  type: SnackBarType.info,
+                                  duration: const Duration(seconds: 1),
+                                );
+                              },
+                            ),
+                          buildActionItem(
+                            ctx,
+                            Icons.reply_rounded,
+                            'Reply',
+                            () {
+                              setState(() {
+                                _replyingTo = msg;
+                                _showEmojiPicker = false;
+                              });
+                              _composerFocusNode.requestFocus();
+                            },
+                          ),
+                          buildActionItem(
+                            ctx,
+                            Icons.forward_rounded,
+                            'Forward',
+                            () => _showForwardSheet(msg),
+                          ),
+                          Divider(
+                            color: AppColors.dividerColor(isDark),
+                            height: 1,
+                            indent: 56,
+                          ),
+                          buildActionItem(
+                            ctx,
+                            Icons.check_circle_outline_rounded,
+                            'Select',
+                            () {
+                              setState(() {
+                                _isSelecting = true;
+                                _selectedMessageIds.add(msg.id);
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // 3. Isolated Destructive Action
+                    if (canDelete) ...[
+                      const SizedBox(height: 16),
+                      Container(
+                        decoration: AppColors.modalDecoration(
+                          ctx,
+                          borderRadius: 20,
+                        ),
+                        child: buildActionItem(
+                          ctx,
+                          Icons.delete_outline_rounded,
+                          'Delete',
+                          () => _confirmDeleteMessage(msg),
+                          isDestructive: true,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         );
@@ -1349,11 +2388,16 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       460.0,
     );
 
+    final isSelected = _selectedMessageIds.contains(msg.id);
+    Offset? lastLongPressPos;
+
     return AnimatedContainer(
       key: key,
-      duration: const Duration(milliseconds: 280),
-      color: isHighlighted
-          ? AppColors.textMain(isDark).withValues(alpha: 0.1)
+      duration: const Duration(milliseconds: 220),
+      color: isSelected || isHighlighted
+          ? AppColors.textMain(
+              isDark,
+            ).withValues(alpha: isSelected ? 0.14 : 0.1)
           : Colors.transparent,
       padding: EdgeInsets.fromLTRB(
         context.dp(10),
@@ -1367,6 +2411,23 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
             : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
+          if (_isSelecting) ...[
+            Padding(
+              padding: EdgeInsets.only(
+                right: context.dp(6),
+                bottom: context.dp(4),
+              ),
+              child: Icon(
+                isSelected
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: context.dp(20),
+                color: isSelected
+                    ? AppColors.textMain(isDark)
+                    : AppColors.textMuted(isDark),
+              ),
+            ),
+          ],
           if (!isMe) ...[
             if (showAvatar)
               GroupAvatar(
@@ -1385,8 +2446,33 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                   : CrossAxisAlignment.start,
               children: [
                 GestureDetector(
-                  onLongPress: () => _showMessageActions(msg, group),
-                  onSecondaryTap: () => _showMessageActions(msg, group),
+                  onTap: _isSelecting
+                      ? () {
+                          setState(() {
+                            if (isSelected) {
+                              _selectedMessageIds.remove(msg.id);
+                              if (_selectedMessageIds.isEmpty) {
+                                _isSelecting = false;
+                              }
+                            } else {
+                              _selectedMessageIds.add(msg.id);
+                            }
+                          });
+                        }
+                      : null,
+                  onLongPressStart: (details) {
+                    lastLongPressPos = details.globalPosition;
+                  },
+                  onLongPress: () => _showMessageActions(
+                    msg,
+                    group,
+                    tapPosition: lastLongPressPos,
+                  ),
+                  onSecondaryTapDown: (details) => _showMessageActions(
+                    msg,
+                    group,
+                    tapPosition: details.globalPosition,
+                  ),
                   child: Container(
                     constraints: BoxConstraints(maxWidth: maxBubbleWidth),
                     padding: EdgeInsets.fromLTRB(
@@ -1936,19 +3022,25 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
             !groupSnapshot.hasError &&
             groupSnapshot.data == null;
 
+        final isAdmin =
+            _currentUid != null && group != null && group.isAdmin(_currentUid!);
         return PopScope(
-          canPop: !_showEmojiPicker && !_isSearching,
+          canPop: !_showEmojiPicker && !_isSearching && !_isSelecting,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) {
-              if (_showEmojiPicker) {
-                setState(() => _showEmojiPicker = false);
-              } else if (_isSearching) {
-                setState(() {
-                  _isSearching = false;
-                  _searchQuery = '';
-                  _searchController.clear();
-                });
-              }
+            if (didPop) return;
+            if (_isSelecting) {
+              setState(() {
+                _isSelecting = false;
+                _selectedMessageIds.clear();
+              });
+            } else if (_showEmojiPicker) {
+              setState(() => _showEmojiPicker = false);
+            } else if (_isSearching) {
+              setState(() {
+                _isSearching = false;
+                _searchQuery = '';
+                _searchController.clear();
+              });
             }
           },
           child: Scaffold(
@@ -1998,18 +3090,42 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                       setState(() => _searchQuery = '');
                     },
                   )
-                else
+                else ...[
+                  IconButton(
+                    tooltip: 'Voice Call',
+                    icon: huge.HugeIcon(
+                      icon: huge.HugeIcons.strokeRoundedCall,
+                      color: fg,
+                      size: 22,
+                    ),
+                    onPressed: () =>
+                        _showCallMemberPicker(group, isVideo: false),
+                  ),
+                  IconButton(
+                    tooltip: 'Video Call',
+                    icon: huge.HugeIcon(
+                      icon: huge.HugeIcons.strokeRoundedVideo01,
+                      color: fg,
+                      size: 22,
+                    ),
+                    onPressed: () =>
+                        _showCallMemberPicker(group, isVideo: true),
+                  ),
                   PopupMenuButton<String>(
                     tooltip: 'More options',
-                    icon: Icon(
-                      Icons.more_vert_rounded,
+                    icon: huge.HugeIcon(
+                      icon: huge.HugeIcons.strokeRoundedMore03,
                       color: fg,
-                      size: context.dp(22),
+                      size: 22,
                     ),
                     color: AppColors.modalSurface(isDark),
+                    elevation: 12,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(color: AppColors.modalBorder(isDark)),
+                      side: BorderSide(
+                        color: AppColors.modalBorder(isDark),
+                        width: 1.25,
+                      ),
                     ),
                     onSelected: (value) {
                       switch (value) {
@@ -2019,8 +3135,17 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                         case 'search':
                           setState(() => _isSearching = true);
                           break;
-                        case 'attach':
-                          if (!_isUploading) _showAttachmentSheet();
+                        case 'wallpaper':
+                          _showWallpaperOptions();
+                          break;
+                        case 'mute':
+                          _toggleMute();
+                          break;
+                        case 'clearChat':
+                          _confirmClearChat();
+                          break;
+                        case 'leaveOrDelete':
+                          _confirmLeaveOrDeleteGroup(group);
                           break;
                       }
                     },
@@ -2033,18 +3158,15 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                               icon:
                                   huge.HugeIcons.strokeRoundedInformationCircle,
                               color: fg,
-                              size: context.dp(18),
+                              size: 20,
                             ),
-                            SizedBox(width: context.dp(10)),
-                            Flexible(
-                              child: Text(
-                                'Group Info',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: fg,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            const SizedBox(width: 12),
+                            Text(
+                              'Group Info',
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
                               ),
                             ),
                           ],
@@ -2057,42 +3179,105 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                             huge.HugeIcon(
                               icon: huge.HugeIcons.strokeRoundedSearch01,
                               color: fg,
-                              size: context.dp(18),
+                              size: 20,
                             ),
-                            SizedBox(width: context.dp(10)),
-                            Flexible(
-                              child: Text(
-                                'Search messages',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: fg,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            const SizedBox(width: 12),
+                            Text(
+                              'Search',
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
                               ),
                             ),
                           ],
                         ),
                       ),
                       PopupMenuItem<String>(
-                        value: 'attach',
+                        value: 'wallpaper',
                         child: Row(
                           children: [
                             huge.HugeIcon(
-                              icon: huge.HugeIcons.strokeRoundedAdd01,
+                              icon: huge.HugeIcons.strokeRoundedImage01,
                               color: fg,
-                              size: context.dp(18),
+                              size: 20,
                             ),
-                            SizedBox(width: context.dp(10)),
-                            Flexible(
-                              child: Text(
-                                'Share media & files',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                            const SizedBox(width: 12),
+                            Text(
+                              'Wallpaper',
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem<String>(
+                        value: 'mute',
+                        child: Row(
+                          children: [
+                            Icon(
+                              _isMuted
+                                  ? Icons.notifications_active_rounded
+                                  : Icons.notifications_off_rounded,
+                              color: _isMuted ? fg : muted,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              _isMuted
+                                  ? 'Unmute Notifications'
+                                  : 'Mute Notifications',
+                              style: TextStyle(
+                                color: fg,
+                                fontWeight: FontWeight.w500,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuDivider(),
+                      if (isAdmin)
+                        PopupMenuItem<String>(
+                          value: 'clearChat',
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.cleaning_services_rounded,
+                                color: Colors.orange,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                'Clear Chat',
                                 style: TextStyle(
                                   color: fg,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 14,
                                 ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      PopupMenuItem<String>(
+                        value: 'leaveOrDelete',
+                        child: Row(
+                          children: [
+                            const huge.HugeIcon(
+                              icon: huge.HugeIcons.strokeRoundedDelete01,
+                              color: AppColors.errorFailed,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              isAdmin ? 'Delete Group' : 'Leave Group',
+                              style: const TextStyle(
+                                color: AppColors.errorFailed,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
                               ),
                             ),
                           ],
@@ -2100,8 +3285,123 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                       ),
                     ],
                   ),
+                ],
               ],
             ),
+            bottomNavigationBar: _isSelecting
+                ? SafeArea(
+                    child: Container(
+                      color: AppColors.surfaceCard(isDark),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: Icon(Icons.close_rounded, color: fg),
+                            tooltip: 'Cancel Selection',
+                            onPressed: () => setState(() {
+                              _isSelecting = false;
+                              _selectedMessageIds.clear();
+                            }),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '${_selectedMessageIds.length} selected',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 15,
+                              color: fg,
+                            ),
+                          ),
+                          const Spacer(),
+                          IconButton(
+                            icon: Icon(Icons.copy_rounded, color: fg),
+                            tooltip: 'Copy',
+                            onPressed: _selectedMessageIds.isEmpty
+                                ? null
+                                : () async {
+                                    final selectedTexts = _lastMessages
+                                        .where(
+                                          (m) =>
+                                              _selectedMessageIds.contains(
+                                                m.id,
+                                              ) &&
+                                              m.text.trim().isNotEmpty,
+                                        )
+                                        .map((m) => m.text.trim())
+                                        .toList();
+                                    if (selectedTexts.isNotEmpty) {
+                                      await Clipboard.setData(
+                                        ClipboardData(
+                                          text: selectedTexts.join('\n'),
+                                        ),
+                                      );
+                                    }
+                                    if (!mounted) return;
+                                    showCustomSnackBar(
+                                      this.context,
+                                      'Copied selected message(s)',
+                                      type: SnackBarType.info,
+                                      duration: const Duration(seconds: 1),
+                                    );
+                                    setState(() {
+                                      _isSelecting = false;
+                                      _selectedMessageIds.clear();
+                                    });
+                                  },
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded),
+                            tooltip: 'Delete Selected',
+                            color: AppColors.errorFailed,
+                            onPressed: _selectedMessageIds.isEmpty
+                                ? null
+                                : () async {
+                                    final uid = _currentUid;
+                                    final deletableIds = _lastMessages
+                                        .where(
+                                          (m) =>
+                                              _selectedMessageIds.contains(
+                                                m.id,
+                                              ) &&
+                                              (m.senderId == uid || isAdmin),
+                                        )
+                                        .map((m) => m.id)
+                                        .toList();
+                                    setState(() {
+                                      _isSelecting = false;
+                                      _selectedMessageIds.clear();
+                                    });
+                                    if (deletableIds.isEmpty) {
+                                      showCustomSnackBar(
+                                        context,
+                                        'You can only delete your own messages.',
+                                        type: SnackBarType.info,
+                                      );
+                                      return;
+                                    }
+                                    try {
+                                      await _groupService.deleteMessages(
+                                        groupId: widget.groupId,
+                                        messageIds: deletableIds,
+                                      );
+                                    } catch (_) {
+                                      if (!mounted) return;
+                                      showCustomSnackBar(
+                                        this.context,
+                                        'Could not delete selected messages.',
+                                        isError: true,
+                                      );
+                                    }
+                                  },
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : null,
             body: groupDeleted
                 ? Center(
                     child: Padding(
@@ -2130,14 +3430,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                     children: [
                       Positioned.fill(
                         child: RepaintBoundary(
-                          child: Image.asset(
-                            isDark
-                                ? 'assets/Wallpaper/cuqter_dark.jpg'
-                                : 'assets/Wallpaper/cuqter_light.jpg',
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) =>
-                                ColoredBox(color: AppColors.primaryBg(isDark)),
-                          ),
+                          child: _buildWallpaperBackground(isDark),
                         ),
                       ),
                       Column(

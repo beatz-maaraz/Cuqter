@@ -357,6 +357,67 @@ class GroupService {
         .delete();
   }
 
+  /// Deletes multiple messages in safe Firestore write batches (max 400/batch).
+  Future<void> deleteMessages({
+    required String groupId,
+    required Iterable<String> messageIds,
+  }) async {
+    final ids = messageIds.toList();
+    const chunkSize = 400;
+    for (var i = 0; i < ids.length; i += chunkSize) {
+      final chunk = ids.skip(i).take(chunkSize);
+      final batch = _firestore.batch();
+      for (final id in chunk) {
+        batch.delete(_groupsRef.doc(groupId).collection('messages').doc(id));
+      }
+      await batch.commit();
+    }
+  }
+
+  /// Clears all messages inside `groups/{groupId}/messages` and resets the
+  /// group's `lastMessage` preview.
+  Future<void> clearAllMessages(String groupId) async {
+    final messagesRef = _groupsRef.doc(groupId).collection('messages');
+    const chunkSize = 400;
+    while (true) {
+      final snap = await messagesRef.limit(chunkSize).get();
+      if (snap.docs.isEmpty) break;
+      final batch = _firestore.batch();
+      for (final doc in snap.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+      if (snap.docs.length < chunkSize) break;
+    }
+    await _groupsRef.doc(groupId).update({
+      'lastMessage': FieldValue.delete(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Removes the current user from a group and posts a system message.
+  Future<void> leaveGroup(String groupId) async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    final senderName = await _resolveCurrentSenderName(user);
+    await _groupsRef.doc(groupId).update({
+      'memberIds': FieldValue.arrayRemove([user.uid]),
+      'roles.${user.uid}': FieldValue.delete(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    await sendSystemMessage(
+      groupId: groupId,
+      text: '$senderName left the group',
+      senderName: senderName,
+    );
+  }
+
+  /// Permanently deletes all group messages and the group document itself.
+  Future<void> deleteGroup(String groupId) async {
+    await clearAllMessages(groupId);
+    await _groupsRef.doc(groupId).delete();
+  }
+
   /// Streams messages inside a group ordered oldest → newest.
   Stream<List<GroupMessageModel>> streamMessages(String groupId) {
     return _groupsRef
