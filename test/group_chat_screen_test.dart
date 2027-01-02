@@ -122,6 +122,28 @@ class _FakeGroupService implements GroupService {
   }
 
   @override
+  Future<void> deleteMessages({
+    required String groupId,
+    required Iterable<String> messageIds,
+  }) async {
+    final ids = messageIds.toSet();
+    messages.removeWhere((m) => ids.contains(m.id));
+    emitMessages();
+  }
+
+  @override
+  Future<void> clearAllMessages(String groupId) async {
+    messages.clear();
+    emitMessages();
+  }
+
+  @override
+  Future<void> leaveGroup(String groupId) async {}
+
+  @override
+  Future<void> deleteGroup(String groupId) async {}
+
+  @override
   Future<GroupModel> createGroup({
     required String name,
     String description = '',

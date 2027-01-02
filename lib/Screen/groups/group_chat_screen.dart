@@ -60,7 +60,9 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   ];
 
   late final GroupService _groupService;
-  final MessageService _messageService = MessageService();
+  MessageService? _messageServiceInstance;
+  MessageService get _messageService =>
+      _messageServiceInstance ??= MessageService();
   late final Stream<GroupModel?> _groupStream;
   late final Stream<List<GroupMessageModel>> _messagesStream;
 
