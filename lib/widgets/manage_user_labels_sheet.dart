@@ -571,7 +571,13 @@ class _ManageUserLabelsSheetState extends State<_ManageUserLabelsSheet> {
             stream: _userStream,
             builder: (context, snapshot) {
               final data = snapshot.data?.data();
-              final availableLabels = collectAvailableLabels(data);
+              final availableLabels = collectAvailableLabels(data)
+                  .where(
+                    (l) =>
+                        l.toLowerCase() != 'groups' &&
+                        l.toLowerCase() != 'group',
+                  )
+                  .toList();
               final assignedLabels = parseUserLabels(
                 data,
                 widget.peerId,
@@ -650,7 +656,12 @@ class _ManageUserLabelsSheetState extends State<_ManageUserLabelsSheet> {
                             !defaultLower.contains(label.toLowerCase()),
                             data,
                           ),
-                          onDelete: () => _handleDeleteCustomLabel(label),
+                          onDelete:
+                              label.toLowerCase() == 'favorites' ||
+                                  label.toLowerCase() == 'groups' ||
+                                  label.toLowerCase() == 'group'
+                              ? null
+                              : () => _handleDeleteCustomLabel(label),
                         ),
                     ],
                   ),
@@ -793,10 +804,11 @@ class _LabelSelectionChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                iconForChatLabel(label, selected: isSelected),
+              huge.HugeIcon(
+                icon: hugeIconForChatLabel(label),
                 size: 15,
                 color: fgColor,
+                strokeWidth: isSelected ? 2.1 : 1.8,
               ),
               const SizedBox(width: 6),
               Text(

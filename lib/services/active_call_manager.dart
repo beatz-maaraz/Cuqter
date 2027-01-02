@@ -242,12 +242,53 @@ class ActiveCallManager extends ChangeNotifier {
       _applySpeakerRouting();
       _bumpRenderers();
 
+      final currentUid = FirebaseAuth.instance.currentUser?.uid;
       if (_roomId != null) {
         await signaling.joinRoom(_roomId!, isVideoCall);
+        if (currentUid != null && _hasActiveCall && !_isHangingUp) {
+          final activeRef = FirebaseDatabase.instance.ref(
+            'active_calls/$currentUid',
+          );
+          await activeRef.set({
+            'roomId': _roomId,
+            'timestamp': ServerValue.timestamp,
+          });
+          activeRef.onDisconnect().remove();
+        }
       } else {
+        // Busy-line check: do not ring or overwrite incoming_calls if the
+        // callee is already in another active call.
+        if (_receiverId != null && _receiverId!.isNotEmpty) {
+          try {
+            final busySnap = await FirebaseDatabase.instance
+                .ref('active_calls/$_receiverId')
+                .get();
+            if (busySnap.exists) {
+              _showGlobalMessage(
+                '$_receiverName is on another call',
+                type: SnackBarType.warning,
+              );
+              await endCall(silent: true);
+              return false;
+            }
+          } catch (e) {
+            debugPrint('Busy-line check skipped: $e');
+          }
+        }
+
         _roomId = await signaling.createRoom(isVideo: isVideoCall);
         if (!_hasActiveCall || _isHangingUp) {
           return false;
+        }
+        if (currentUid != null && _roomId != null) {
+          final activeRef = FirebaseDatabase.instance.ref(
+            'active_calls/$currentUid',
+          );
+          await activeRef.set({
+            'roomId': _roomId,
+            'timestamp': ServerValue.timestamp,
+          });
+          activeRef.onDisconnect().remove();
         }
         if (onRoomCreated != null && _roomId != null) {
           onRoomCreated(_roomId!);
@@ -488,13 +529,16 @@ class ActiveCallManager extends ChangeNotifier {
             .ref('incoming_calls/$receiverId')
             .remove();
       }
-      if (!isOutgoing) {
-        final currentUser = FirebaseAuth.instance.currentUser;
-        if (currentUser != null) {
-          await FirebaseDatabase.instance
-              .ref('incoming_calls/${currentUser.uid}')
-              .remove();
-        }
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser != null) {
+        await FirebaseDatabase.instance
+            .ref('active_calls/${currentUser.uid}')
+            .remove();
+      }
+      if (!isOutgoing && currentUser != null) {
+        await FirebaseDatabase.instance
+            .ref('incoming_calls/${currentUser.uid}')
+            .remove();
       }
     } catch (e) {
       debugPrint('Error removing incoming_calls node: $e');

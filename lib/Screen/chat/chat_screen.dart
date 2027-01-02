@@ -22,9 +22,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cuqter/Screen/media/camera_screen.dart';
-import 'package:cuqter/widgets/animated_send_button.dart';
 import 'package:cuqter/widgets/chat_message_text.dart';
-import 'package:cuqter/widgets/emoji_sticker_drawer.dart';
 import 'package:cuqter/widgets/inline_audio_player.dart';
 import 'package:cuqter/widgets/full_screen_profile_pic_page.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
@@ -41,6 +39,8 @@ import 'package:cuqter/services/web_lifecycle.dart';
 import 'package:cuqter/services/notification_service.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:cuqter/Screen/chat/dropped_files_preview_dialog.dart';
+import 'package:cuqter/widgets/chat_attachment_menu.dart';
+import 'package:cuqter/widgets/chat_composer_bar.dart';
 import 'package:cuqter/widgets/robot_boy_empty_chat_state.dart';
 import 'package:cuqter/widgets/shared_entity_cards.dart';
 
@@ -3828,48 +3828,10 @@ class _ChatScreenState extends State<ChatScreen>
                                           child: ColoredBox(
                                             color: barBg,
                                             child: _emojiPickerMounted
-                                                ? EmojiStickerDrawer(
-                                                    onBackspacePressed: () {
-                                                      final value =
-                                                          _messageController
-                                                              .value;
-                                                      if (value.text.isEmpty) {
-                                                        return;
-                                                      }
-                                                      final shortened = value
-                                                          .text
-                                                          .characters
-                                                          .skipLast(1)
-                                                          .toString();
-                                                      _messageController
-                                                          .value = TextEditingValue(
-                                                        text: shortened,
-                                                        selection:
-                                                            TextSelection.collapsed(
-                                                              offset: shortened
-                                                                  .length,
-                                                            ),
-                                                      );
-                                                    },
-                                                    emojiView: EmojiPicker(
-                                                      textEditingController:
-                                                          _messageController,
-                                                      config:
-                                                          _cachedEmojiConfig!,
-                                                    ),
-                                                    onStickerSelected: (glyph) {
-                                                      final nextText =
-                                                          '${_messageController.text}$glyph';
-                                                      _messageController
-                                                          .value = TextEditingValue(
-                                                        text: nextText,
-                                                        selection:
-                                                            TextSelection.collapsed(
-                                                              offset: nextText
-                                                                  .length,
-                                                            ),
-                                                      );
-                                                    },
+                                                ? ChatEmojiStickerPanel(
+                                                    controller:
+                                                        _messageController,
+                                                    config: _cachedEmojiConfig!,
                                                   )
                                                 : const SizedBox.shrink(),
                                           ),
@@ -4511,53 +4473,13 @@ class _ChatScreenState extends State<ChatScreen>
                         borderRadius: BorderRadius.circular(context.dp(20)),
                         child: _ConditionalBlur(
                           sigma: 12,
-                          child: Container(
-                            padding: EdgeInsets.all(context.dp(6)),
-                            decoration: AppColors.modalDecoration(
-                              context,
-                              borderRadius: context.dp(20),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _buildAttachmentItem(
-                                  icon: Icons.photo_library_rounded,
-                                  label: 'Gallery',
-                                  color: AppColors.textMain(isDark),
-                                  onTap: _openBottomMediaPicker,
-                                ),
-                                _buildAttachmentItem(
-                                  icon: Icons.audiotrack_rounded,
-                                  label: 'Audio',
-                                  color: AppColors.textMain(isDark),
-                                  onTap: _sendAudio,
-                                ),
-                                _buildAttachmentItem(
-                                  icon: Icons.description_rounded,
-                                  label: 'Document',
-                                  color: AppColors.textMain(isDark),
-                                  onTap: _sendDocument,
-                                ),
-                                _buildAttachmentItem(
-                                  icon: Icons.location_on_rounded,
-                                  label: 'Location',
-                                  color: AppColors.textMain(isDark),
-                                  onTap: _sendLocation,
-                                ),
-                                _buildAttachmentItem(
-                                  icon: Icons.contacts_rounded,
-                                  label: 'Contacts',
-                                  color: AppColors.textMain(isDark),
-                                  onTap: _openContactShareSheet,
-                                ),
-                                _buildAttachmentItem(
-                                  icon: Icons.person_outline_rounded,
-                                  label: 'User',
-                                  color: AppColors.textMain(isDark),
-                                  onTap: _openUserShareSheet,
-                                ),
-                              ],
-                            ),
+                          child: ChatAttachmentMenu(
+                            onGalleryTap: _openBottomMediaPicker,
+                            onAudioTap: _sendAudio,
+                            onDocumentTap: _sendDocument,
+                            onLocationTap: _sendLocation,
+                            onContactsTap: _openContactShareSheet,
+                            onUserTap: _openUserShareSheet,
                           ),
                         ),
                       ),
@@ -4659,605 +4581,58 @@ class _ChatScreenState extends State<ChatScreen>
                           ),
                         ),
                       )
-                    : KeyedSubtree(
+                    : ChatComposerBar(
                         key: const ValueKey('text_ui'),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            // Separated Floating '+' Circular Pill
-                            Padding(
-                              padding: EdgeInsets.only(bottom: context.dp(2)),
-                              child: Container(
-                                width: context.dp(42),
-                                height: context.dp(42),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: isDark ? 0.3 : 0.08,
-                                      ),
-                                      blurRadius: 16,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: ClipOval(
-                                  child: _ConditionalBlur(
-                                    sigma: 12,
-                                    child: AnimatedBuilder(
-                                      animation: _attachmentPopupAnim,
-                                      builder: (context, _) {
-                                        final t = _attachmentPopupAnim.value
-                                            .clamp(0.0, 1.0);
-                                        final bgColor = Color.lerp(
-                                          pillColor,
-                                          colorScheme.error.withValues(
-                                            alpha: 0.16,
-                                          ),
-                                          t,
-                                        )!;
-                                        final borderColor = Color.lerp(
-                                          pillBorderColor,
-                                          colorScheme.error.withValues(
-                                            alpha: 0.45,
-                                          ),
-                                          t,
-                                        )!;
-                                        final iconColor = Color.lerp(
-                                          isDark
-                                              ? AppColors.textSecondary
-                                              : colorScheme.primary,
-                                          colorScheme.error,
-                                          t,
-                                        )!;
-                                        return Container(
-                                          decoration: BoxDecoration(
-                                            color: bgColor,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: borderColor,
-                                              width: 1.25,
-                                            ),
-                                          ),
-                                          child: Transform.rotate(
-                                            angle: t * 0.7853981633974483,
-                                            child: IconButton(
-                                              tooltip: _isAttachmentMenuOpen
-                                                  ? 'Close attachments'
-                                                  : 'Attach media',
-                                              style: IconButton.styleFrom(
-                                                padding: EdgeInsets.zero,
-                                                minimumSize: Size(
-                                                  context.dp(42),
-                                                  context.dp(42),
-                                                ),
-                                                maximumSize: Size(
-                                                  context.dp(42),
-                                                  context.dp(42),
-                                                ),
-                                                tapTargetSize:
-                                                    MaterialTapTargetSize
-                                                        .shrinkWrap,
-                                              ),
-                                              icon: Center(
-                                                child: huge.HugeIcon(
-                                                  icon: huge
-                                                      .HugeIcons
-                                                      .strokeRoundedAdd01,
-                                                  color: iconColor,
-                                                  size: context.dp(20),
-                                                  strokeWidth: 2.4,
-                                                ),
-                                              ),
-                                              onPressed: () {
-                                                final next =
-                                                    !_isAttachmentMenuOpen;
-                                                _setAttachmentMenuOpen(next);
-                                                if (next) {
-                                                  if (_showEmojiPicker) {
-                                                    setState(() {
-                                                      _showEmojiPicker = false;
-                                                    });
-                                                  }
-                                                  _focusNode.unfocus();
-                                                }
-                                              },
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            SizedBox(width: context.dp(6)),
-                            // Floating Navigation-Style Text Field Pill
-                            Expanded(
-                              child: ListenableBuilder(
-                                listenable: _focusNode,
-                                builder: (context, child) {
-                                  final isFocused = _focusNode.hasFocus;
-                                  final double pillRadius = context.dp(24);
-                                  return Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(
-                                        pillRadius,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withValues(
-                                            alpha: isDark ? 0.3 : 0.08,
-                                          ),
-                                          blurRadius: 16,
-                                          offset: const Offset(0, 4),
-                                        ),
-                                      ],
-                                    ),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(
-                                        pillRadius,
-                                      ),
-                                      child: _ConditionalBlur(
-                                        sigma: 12,
-                                        child: AnimatedContainer(
-                                          duration: const Duration(
-                                            milliseconds: 180,
-                                          ),
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: context.dp(5),
-                                            vertical: context.dp(2.5),
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: pillColor,
-                                            borderRadius: BorderRadius.circular(
-                                              pillRadius,
-                                            ),
-                                            border: Border.all(
-                                              color: isFocused
-                                                  ? colorScheme.primary
-                                                        .withValues(alpha: 0.75)
-                                                  : pillBorderColor,
-                                              width: 1.25,
-                                            ),
-                                          ),
-                                          child: child,
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    SizedBox(
-                                      width: context.dp(36),
-                                      height: context.dp(36),
-                                      child: IconButton(
-                                        tooltip: _showEmojiPicker
-                                            ? 'Show keyboard'
-                                            : 'Show emojis',
-                                        style: IconButton.styleFrom(
-                                          padding: EdgeInsets.zero,
-                                          minimumSize: Size(
-                                            context.dp(36),
-                                            context.dp(36),
-                                          ),
-                                          maximumSize: Size(
-                                            context.dp(36),
-                                            context.dp(36),
-                                          ),
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        icon: AnimatedSwitcher(
-                                          duration: const Duration(
-                                            milliseconds: 180,
-                                          ),
-                                          switchInCurve: Curves.easeOutCubic,
-                                          switchOutCurve: Curves.easeInCubic,
-                                          transitionBuilder:
-                                              (child, animation) {
-                                                return FadeTransition(
-                                                  opacity: animation,
-                                                  child: ScaleTransition(
-                                                    scale: Tween<double>(
-                                                      begin: 0.78,
-                                                      end: 1.0,
-                                                    ).animate(animation),
-                                                    child: child,
-                                                  ),
-                                                );
-                                              },
-                                          child: _showEmojiPicker
-                                              ? huge.HugeIcon(
-                                                  key: const ValueKey(
-                                                    'keyboard_icon',
-                                                  ),
-                                                  icon: huge
-                                                      .HugeIcons
-                                                      .strokeRoundedKeyboard,
-                                                  color: isDark
-                                                      ? AppColors.textSecondary
-                                                      : colorScheme.primary,
-                                                  size: context.dp(20),
-                                                  strokeWidth: 1.8,
-                                                )
-                                              : huge.HugeIcon(
-                                                  key: const ValueKey(
-                                                    'emoji_icon',
-                                                  ),
-                                                  icon: huge
-                                                      .HugeIcons
-                                                      .strokeRoundedSmile,
-                                                  color: isDark
-                                                      ? AppColors.textSecondary
-                                                      : colorScheme.primary,
-                                                  size: context.dp(20),
-                                                  strokeWidth: 1.8,
-                                                ),
-                                        ),
-                                        onPressed: () {
-                                          HapticFeedback.selectionClick();
-                                          if (_showEmojiPicker) {
-                                            _focusNode.requestFocus();
-                                            WidgetsBinding.instance
-                                                .addPostFrameCallback((_) {
-                                                  if (!mounted) return;
-                                                  setState(() {
-                                                    _showEmojiPicker = false;
-                                                  });
-                                                });
-                                          } else {
-                                            _setAttachmentMenuOpen(false);
-                                            _focusNode.unfocus();
-                                            SystemChannels.textInput
-                                                .invokeMethod('TextInput.hide');
-                                            setState(() {
-                                              _emojiPickerMounted = true;
-                                              _showEmojiPicker = true;
-                                            });
-                                          }
-                                        },
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: ConstrainedBox(
-                                        constraints: BoxConstraints(
-                                          minHeight: context.dp(36),
-                                        ),
-                                        child: Center(
-                                          child: AnimatedSize(
-                                            duration: const Duration(
-                                              milliseconds: 160,
-                                            ),
-                                            curve: Curves.easeOutCubic,
-                                            alignment: Alignment.bottomCenter,
-                                            child: TextField(
-                                              focusNode: _focusNode,
-                                              controller: _messageController,
-                                              minLines: 1,
-                                              maxLines: 5,
-                                              textCapitalization:
-                                                  TextCapitalization.sentences,
-                                              textInputAction:
-                                                  TextInputAction.newline,
-                                              keyboardType:
-                                                  TextInputType.multiline,
-                                              textAlignVertical:
-                                                  TextAlignVertical.center,
-                                              strutStyle: StrutStyle(
-                                                fontSize: context.sp(14.5),
-                                                height: 1.25,
-                                                forceStrutHeight: true,
-                                                leading: 0.0,
-                                              ),
-                                              style: TextStyle(
-                                                color: isDark
-                                                    ? AppColors.textPrimary
-                                                    : colorScheme.onSurface,
-                                                fontSize: context.sp(14.5),
-                                                height: 1.25,
-                                                leadingDistribution:
-                                                    TextLeadingDistribution
-                                                        .even,
-                                              ),
-                                              decoration: InputDecoration(
-                                                isDense: true,
-                                                hintText: 'Text a Message...',
-                                                hintStyle: TextStyle(
-                                                  color: isDark
-                                                      ? AppColors.textSecondary
-                                                      : colorScheme.onSurface
-                                                            .withValues(
-                                                              alpha: 0.45,
-                                                            ),
-                                                  fontSize: context.sp(14.5),
-                                                  height: 1.25,
-                                                  leadingDistribution:
-                                                      TextLeadingDistribution
-                                                          .even,
-                                                ),
-                                                filled: false,
-                                                contentPadding:
-                                                    EdgeInsets.symmetric(
-                                                      horizontal: context.dp(5),
-                                                      vertical: context.dp(6),
-                                                    ),
-                                                border: InputBorder.none,
-                                                enabledBorder: InputBorder.none,
-                                                focusedBorder: InputBorder.none,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    ValueListenableBuilder<TextEditingValue>(
-                                      valueListenable: _messageController,
-                                      builder: (context, value, child) {
-                                        final isEmpty = value.text
-                                            .trim()
-                                            .isEmpty;
-                                        return AnimatedSwitcher(
-                                          duration: const Duration(
-                                            milliseconds: 220,
-                                          ),
-                                          switchInCurve: Curves.easeOutCubic,
-                                          switchOutCurve: Curves.easeInCubic,
-                                          layoutBuilder:
-                                              (
-                                                Widget? currentChild,
-                                                List<Widget> previousChildren,
-                                              ) {
-                                                return Stack(
-                                                  alignment:
-                                                      Alignment.centerRight,
-                                                  children: <Widget>[
-                                                    ...previousChildren,
-                                                    ?currentChild,
-                                                  ],
-                                                );
-                                              },
-                                          transitionBuilder:
-                                              (child, animation) {
-                                                return SizeTransition(
-                                                  axis: Axis.horizontal,
-                                                  sizeFactor: animation,
-                                                  alignment:
-                                                      Alignment.centerRight,
-                                                  child: FadeTransition(
-                                                    opacity: animation,
-                                                    child: ScaleTransition(
-                                                      scale: Tween<double>(
-                                                        begin: 0.85,
-                                                        end: 1.0,
-                                                      ).animate(animation),
-                                                      alignment:
-                                                          Alignment.center,
-                                                      child: child,
-                                                    ),
-                                                  ),
-                                                );
-                                              },
-                                          child: isEmpty
-                                              ? Row(
-                                                  key: const ValueKey(
-                                                    'media_actions',
-                                                  ),
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.center,
-                                                  children: [
-                                                    SizedBox(
-                                                      width: context.dp(36),
-                                                      height: context.dp(36),
-                                                      child: IconButton(
-                                                        tooltip: 'Take photo',
-                                                        style: IconButton.styleFrom(
-                                                          padding:
-                                                              EdgeInsets.zero,
-                                                          minimumSize: Size(
-                                                            context.dp(36),
-                                                            context.dp(36),
-                                                          ),
-                                                          maximumSize: Size(
-                                                            context.dp(36),
-                                                            context.dp(36),
-                                                          ),
-                                                          tapTargetSize:
-                                                              MaterialTapTargetSize
-                                                                  .shrinkWrap,
-                                                        ),
-                                                        icon: huge.HugeIcon(
-                                                          icon: huge
-                                                              .HugeIcons
-                                                              .strokeRoundedCamera01,
-                                                          color: isDark
-                                                              ? AppColors
-                                                                    .textSecondary
-                                                              : colorScheme
-                                                                    .primary,
-                                                          size: context.dp(20),
-                                                          strokeWidth: 1.8,
-                                                        ),
-                                                        onPressed:
-                                                            _openCameraCapture,
-                                                      ),
-                                                    ),
-                                                    Semantics(
-                                                      button: true,
-                                                      label:
-                                                          'Voice message. Hold to record.',
-                                                      child: Tooltip(
-                                                        message:
-                                                            'Hold to record voice message',
-                                                        child: GestureDetector(
-                                                          behavior:
-                                                              HitTestBehavior
-                                                                  .opaque,
-                                                          onLongPress:
-                                                              _startRecording,
-                                                          onTap: () {
-                                                            _showErrorSnackBar(
-                                                              'Hold the mic to record a voice message',
-                                                            );
-                                                          },
-                                                          child: SizedBox(
-                                                            width: context.dp(
-                                                              36,
-                                                            ),
-                                                            height: context.dp(
-                                                              36,
-                                                            ),
-                                                            child: Center(
-                                                              child: huge.HugeIcon(
-                                                                icon: huge
-                                                                    .HugeIcons
-                                                                    .strokeRoundedMic01,
-                                                                color: isDark
-                                                                    ? AppColors
-                                                                          .textSecondary
-                                                                    : colorScheme
-                                                                          .primary,
-                                                                size: 22,
-                                                                strokeWidth:
-                                                                    1.8,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                )
-                                              : const SizedBox(
-                                                  key: ValueKey(
-                                                    'media_actions_empty',
-                                                  ),
-                                                  width: 6,
-                                                ),
-                                        );
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            // Separated Floating Send Circular Pill (44x44)
-                            ValueListenableBuilder<TextEditingValue>(
-                              valueListenable: _messageController,
-                              builder: (context, value, child) {
-                                final showSend =
-                                    _alwaysShowSend ||
-                                    value.text.trim().isNotEmpty;
-                                return AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 220),
-                                  switchOutCurve: Curves.easeInCubic,
-                                  switchInCurve: Curves.easeOutCubic,
-                                  layoutBuilder:
-                                      (
-                                        Widget? currentChild,
-                                        List<Widget> previousChildren,
-                                      ) {
-                                        return Stack(
-                                          alignment: Alignment.bottomRight,
-                                          children: <Widget>[
-                                            ...previousChildren,
-                                            ?currentChild,
-                                          ],
-                                        );
-                                      },
-                                  transitionBuilder: (child, animation) {
-                                    return SizeTransition(
-                                      axis: Axis.horizontal,
-                                      sizeFactor: animation,
-                                      alignment: Alignment.bottomLeft,
-                                      child: ScaleTransition(
-                                        scale: Tween<double>(
-                                          begin: 0.85,
-                                          end: 1.0,
-                                        ).animate(animation),
-                                        alignment: Alignment.center,
-                                        child: FadeTransition(
-                                          opacity: animation,
-                                          child: child,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  child: showSend
-                                      ? Padding(
-                                          key: const ValueKey('send_btn'),
-                                          padding: const EdgeInsets.only(
-                                            bottom: 3.5,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const SizedBox(width: 8),
-                                              Semantics(
-                                                button: true,
-                                                label: 'Send message',
-                                                child: Tooltip(
-                                                  message: 'Send message',
-                                                  child: Container(
-                                                    width: 44,
-                                                    height: 44,
-                                                    decoration: BoxDecoration(
-                                                      color: isDark
-                                                          ? AppColors
-                                                                .interactiveFocus
-                                                          : colorScheme.primary,
-                                                      shape: BoxShape.circle,
-                                                      boxShadow: [
-                                                        BoxShadow(
-                                                          color: Colors.black
-                                                              .withValues(
-                                                                alpha: isDark
-                                                                    ? 0.3
-                                                                    : 0.12,
-                                                              ),
-                                                          blurRadius: 16,
-                                                          offset: const Offset(
-                                                            0,
-                                                            4,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    child: AnimatedSendButton(
-                                                      onTap: sendMessage,
-                                                      backgroundColor:
-                                                          Colors.transparent,
-                                                      pressedColor: isDark
-                                                          ? AppColors
-                                                                .interactiveContainer
-                                                          : null,
-                                                      iconColor: isDark
-                                                          ? AppColors
-                                                                .textPrimary
-                                                          : colorScheme
-                                                                .onPrimary,
-                                                      iconSize: 20.0,
-                                                      radius: 22.0,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        )
-                                      : const SizedBox.shrink(
-                                          key: ValueKey('empty'),
-                                        ),
-                                );
-                              },
-                            ),
-                          ],
+                        controller: _messageController,
+                        focusNode: _focusNode,
+                        attachmentPopupAnim: _attachmentPopupAnim,
+                        isDark: isDark,
+                        pillColor: pillColor,
+                        pillBorderColor: pillBorderColor,
+                        isAttachmentMenuOpen: _isAttachmentMenuOpen,
+                        showEmojiPicker: _showEmojiPicker,
+                        alwaysShowSend: _alwaysShowSend,
+                        onFieldTap: () {
+                          if (_showEmojiPicker) {
+                            setState(() => _showEmojiPicker = false);
+                          }
+                        },
+                        onToggleAttachments: () {
+                          final next = !_isAttachmentMenuOpen;
+                          _setAttachmentMenuOpen(next);
+                          if (next) {
+                            if (_showEmojiPicker) {
+                              setState(() => _showEmojiPicker = false);
+                            }
+                            _focusNode.unfocus();
+                          }
+                        },
+                        onToggleEmojiPicker: () {
+                          HapticFeedback.selectionClick();
+                          if (_showEmojiPicker) {
+                            _focusNode.requestFocus();
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (!mounted) return;
+                              setState(() => _showEmojiPicker = false);
+                            });
+                          } else {
+                            _setAttachmentMenuOpen(false);
+                            _focusNode.unfocus();
+                            SystemChannels.textInput.invokeMethod(
+                              'TextInput.hide',
+                            );
+                            setState(() {
+                              _emojiPickerMounted = true;
+                              _showEmojiPicker = true;
+                            });
+                          }
+                        },
+                        onOpenCamera: _openCameraCapture,
+                        onStartRecording: _startRecording,
+                        onMicTapHint: () => _showErrorSnackBar(
+                          'Hold the mic to record a voice message',
                         ),
+                        onSend: sendMessage,
                       ),
               ),
             ),
@@ -5267,56 +4642,6 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
-  Widget _buildAttachmentItem({
-    required IconData icon,
-    required String label,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(context.dp(14)),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: context.dp(8),
-            vertical: context.dp(7),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: context.dp(34),
-                height: context.dp(34),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(context.dp(10)),
-                ),
-                child: Icon(icon, color: color, size: context.dp(18)),
-              ),
-              SizedBox(width: context.dp(10)),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: context.sp(14),
-                    fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? AppColors.textPrimary
-                        : colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   String _formatFileSize(int bytes) {
     if (bytes <= 0) return '0 B';

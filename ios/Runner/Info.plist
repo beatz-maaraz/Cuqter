@@ -78,6 +78,8 @@
 		<string>This app requires microphone access to record audio when capturing videos or voice notes.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>This app requires access to your location to share it with your contacts in chat.</string>
+	<key>NSContactsUsageDescription</key>
+		<string>This app requires access to your contacts to share phone contacts in chat.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 		<string>This app requires access to your location to share it with your contacts in chat.</string>
 		<key>UIBackgroundModes</key>

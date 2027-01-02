@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/Screen/groups/group_profile_screen.dart';
@@ -8,13 +9,12 @@ import 'package:cuqter/services/group_service.dart';
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/custom_snackbar.dart';
 import 'package:cuqter/utils/responsive.dart';
-import 'package:cuqter/widgets/animated_send_button.dart';
 import 'package:cuqter/widgets/chat_attachment_menu.dart';
+import 'package:cuqter/widgets/chat_composer_bar.dart';
 import 'package:cuqter/widgets/chat_message_text.dart';
 import 'package:cuqter/widgets/group_widgets.dart';
 import 'package:cuqter/widgets/inline_audio_player.dart';
 import 'package:cuqter/widgets/shared_entity_cards.dart';
-import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +23,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:hugeicons/hugeicons.dart' as huge;
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Group conversation screen supporting real-time messaging, replies,
@@ -63,6 +65,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   final ScrollController _scrollController = ScrollController();
   final FocusNode _composerFocusNode = FocusNode();
   final ImagePicker _imagePicker = ImagePicker();
+  final AudioRecorder _audioRecorder = AudioRecorder();
 
   final Map<String, GlobalKey> _messageKeys = {};
 
@@ -79,6 +82,10 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   bool _isUploading = false;
   double _uploadProgress = 0;
   bool _showScrollToBottom = false;
+  bool _isRecording = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
+  String? _recordPath;
   int _previousMessageCount = 0;
 
   GroupMessageModel? _replyingTo;
@@ -106,6 +113,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   @override
   void dispose() {
     _highlightTimer?.cancel();
+    _recordTimer?.cancel();
+    _audioRecorder.dispose();
     _messageController.removeListener(_onComposerTextChanged);
     _messageController.dispose();
     _searchController.dispose();
@@ -455,6 +464,108 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     }
   }
 
+  Future<void> _startRecording() async {
+    if (_isRecording || _isUploading) return;
+    if (kIsWeb) {
+      showCustomSnackBar(
+        context,
+        'Hold-to-record voice notes are available on mobile.',
+        type: SnackBarType.info,
+      );
+      return;
+    }
+    try {
+      final hasPermission = await _audioRecorder.hasPermission();
+      if (!hasPermission) {
+        if (!mounted) return;
+        showCustomSnackBar(
+          context,
+          'Microphone permission denied.',
+          isError: true,
+        );
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final path =
+          '${dir.path}/group_voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _audioRecorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc),
+        path: path,
+      );
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      _recordTimer?.cancel();
+      setState(() {
+        _isRecording = true;
+        _recordSeconds = 0;
+        _recordPath = path;
+      });
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _recordSeconds++);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(
+        context,
+        'Could not start voice recording.',
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _cancelRecording() async {
+    _recordTimer?.cancel();
+    final path = _recordPath;
+    setState(() {
+      _isRecording = false;
+      _recordSeconds = 0;
+      _recordPath = null;
+    });
+    try {
+      await _audioRecorder.stop();
+      if (path != null) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _stopAndSendRecording() async {
+    if (!_isRecording) return;
+    _recordTimer?.cancel();
+    final fallbackPath = _recordPath;
+    setState(() {
+      _isRecording = false;
+      _recordSeconds = 0;
+      _recordPath = null;
+    });
+    try {
+      final stoppedPath = await _audioRecorder.stop() ?? fallbackPath;
+      if (stoppedPath == null || stoppedPath.isEmpty) return;
+      final file = File(stoppedPath);
+      if (!await file.exists()) return;
+      final bytes = await file.readAsBytes();
+      try {
+        await file.delete();
+      } catch (_) {}
+      if (bytes.isEmpty) return;
+      await _uploadAndSendMedia(
+        bytes: bytes,
+        fileName: 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a',
+        resourceType: 'video',
+        messageType: 'audio',
+        previewText: 'Voice message',
+      );
+    } catch (_) {
+      if (!mounted) return;
+      showCustomSnackBar(
+        context,
+        'Could not send voice message.',
+        isError: true,
+      );
+    }
+  }
+
   Future<void> _sendLocation() async {
     try {
       LocationPermission permission = await Geolocator.checkPermission();
@@ -510,6 +621,35 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
     }
   }
 
+  Future<void> _openContactShareSheet() async {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: AppColors.modalScrim(isDark),
+      builder: (_) => ShareContactBottomSheet(
+        onSend: (contact) async {
+          try {
+            await _groupService.sendMediaMessage(
+              groupId: widget.groupId,
+              type: 'contact',
+              mediaUrl: '',
+              previewText: contact.toJsonString(),
+            );
+          } catch (_) {
+            if (!mounted) return;
+            showCustomSnackBar(
+              context,
+              'Failed to share contact.',
+              isError: true,
+            );
+          }
+        },
+      ),
+    );
+  }
+
   Future<void> _openUserShareSheet() async {
     final uid = _currentUid;
     if (uid == null) return;
@@ -532,11 +672,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
             _scrollToBottom();
           } catch (_) {
             if (!mounted) return;
-            showCustomSnackBar(
-              context,
-              'Failed to share user.',
-              isError: true,
-            );
+            showCustomSnackBar(context, 'Failed to share user.', isError: true);
           }
         },
       ),
@@ -574,6 +710,10 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                   onLocationTap: () {
                     Navigator.of(dialogContext).pop();
                     _sendLocation();
+                  },
+                  onContactsTap: () {
+                    Navigator.of(dialogContext).pop();
+                    _openContactShareSheet();
                   },
                   onUserTap: () {
                     Navigator.of(dialogContext).pop();
@@ -1590,142 +1730,76 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
               context.dp(10),
             ),
             color: Colors.transparent,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                // Circular + attachment button (matches ChatScreen)
-                Material(
-                  color: AppColors.surfaceCard(isDark).withValues(alpha: 0.96),
-                  shape: CircleBorder(side: BorderSide(color: divider)),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: _isUploading ? null : _showAttachmentSheet,
-                    child: SizedBox(
-                      width: context.dp(44),
-                      height: context.dp(44),
-                      child: Center(
-                        child: huge.HugeIcon(
-                          icon: huge.HugeIcons.strokeRoundedAdd01,
-                          color: fg,
-                          size: context.dp(21),
-                          strokeWidth: 2.0,
-                        ),
-                      ),
+            child: _isRecording
+                ? ChatRecordingBar(
+                    elapsedSeconds: _recordSeconds,
+                    isDark: isDark,
+                    pillColor: AppColors.surfaceCard(
+                      isDark,
+                    ).withValues(alpha: 0.96),
+                    pillBorderColor: divider,
+                    onCancel: _cancelRecording,
+                    onSend: _stopAndSendRecording,
+                  )
+                : ChatComposerBar(
+                    controller: _messageController,
+                    focusNode: _composerFocusNode,
+                    isDark: isDark,
+                    pillColor: AppColors.surfaceCard(
+                      isDark,
+                    ).withValues(alpha: 0.96),
+                    pillBorderColor: divider,
+                    isAttachmentMenuOpen: false,
+                    showEmojiPicker: _showEmojiPicker,
+                    alwaysShowSend: false,
+                    isBusy: _isUploading,
+                    hintText: 'Message...',
+                    textInputAction: kIsWeb
+                        ? TextInputAction.newline
+                        : TextInputAction.send,
+                    onSubmitted: (_) {
+                      if (!kIsWeb) _sendMessage();
+                    },
+                    onFieldTap: () {
+                      if (_showEmojiPicker) {
+                        setState(() => _showEmojiPicker = false);
+                      }
+                    },
+                    onKeyEvent: (_, event) {
+                      final isEnter =
+                          event is KeyDownEvent &&
+                          event.logicalKey == LogicalKeyboardKey.enter;
+                      final isShift = HardwareKeyboard.instance.isShiftPressed;
+                      if (kIsWeb && isEnter && !isShift) {
+                        _sendMessage();
+                        return KeyEventResult.handled;
+                      }
+                      return KeyEventResult.ignored;
+                    },
+                    onToggleAttachments: _showAttachmentSheet,
+                    onToggleEmojiPicker: () {
+                      HapticFeedback.selectionClick();
+                      if (_showEmojiPicker) {
+                        _composerFocusNode.requestFocus();
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!mounted) return;
+                          setState(() => _showEmojiPicker = false);
+                        });
+                      } else {
+                        _composerFocusNode.unfocus();
+                        SystemChannels.textInput.invokeMethod('TextInput.hide');
+                        setState(() => _showEmojiPicker = true);
+                      }
+                    },
+                    onOpenCamera: _pickCameraPhoto,
+                    onStartRecording: _startRecording,
+                    onMicTapHint: () => showCustomSnackBar(
+                      context,
+                      'Hold the mic to record a voice message',
+                      type: SnackBarType.info,
                     ),
+                    onSend: _sendMessage,
                   ),
-                ),
-                SizedBox(width: context.dp(8)),
-                Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceCard(
-                        isDark,
-                      ).withValues(alpha: 0.96),
-                      borderRadius: BorderRadius.circular(context.dp(24)),
-                      border: Border.all(color: divider),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        IconButton(
-                          tooltip: 'Emoji',
-                          icon: huge.HugeIcon(
-                            icon: _showEmojiPicker
-                                ? huge.HugeIcons.strokeRoundedKeyboard
-                                : huge.HugeIcons.strokeRoundedSmile,
-                            color: muted,
-                            size: context.dp(21),
-                          ),
-                          onPressed: () {
-                            FocusScope.of(context).unfocus();
-                            setState(
-                              () => _showEmojiPicker = !_showEmojiPicker,
-                            );
-                          },
-                        ),
-                        Expanded(
-                          child: Focus(
-                            onKeyEvent: (_, event) {
-                              final isEnter =
-                                  event is KeyDownEvent &&
-                                  event.logicalKey == LogicalKeyboardKey.enter;
-                              final isShift =
-                                  HardwareKeyboard.instance.isShiftPressed;
-                              if (kIsWeb && isEnter && !isShift) {
-                                _sendMessage();
-                                return KeyEventResult.handled;
-                              }
-                              return KeyEventResult.ignored;
-                            },
-                            child: TextField(
-                              controller: _messageController,
-                              focusNode: _composerFocusNode,
-                              minLines: 1,
-                              maxLines: 5,
-                              textCapitalization: TextCapitalization.sentences,
-                              textInputAction: kIsWeb
-                                  ? TextInputAction.newline
-                                  : TextInputAction.send,
-                              onSubmitted: (_) {
-                                if (!kIsWeb) _sendMessage();
-                              },
-                              onTap: () {
-                                if (_showEmojiPicker) {
-                                  setState(() => _showEmojiPicker = false);
-                                }
-                              },
-                              style: TextStyle(
-                                color: fg,
-                                fontSize: context.sp(14.5),
-                              ),
-                              decoration: InputDecoration(
-                                border: InputBorder.none,
-                                hintText: 'Message...',
-                                hintStyle: TextStyle(
-                                  color: muted,
-                                  fontSize: context.sp(14.5),
-                                ),
-                                contentPadding: EdgeInsets.fromLTRB(
-                                  0,
-                                  context.dp(11),
-                                  context.dp(10),
-                                  context.dp(11),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (!_hasText)
-                          IconButton(
-                            tooltip: 'Camera',
-                            icon: huge.HugeIcon(
-                              icon: huge.HugeIcons.strokeRoundedCamera01,
-                              color: muted,
-                              size: context.dp(20),
-                            ),
-                            onPressed: _isUploading ? null : _pickCameraPhoto,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                SizedBox(width: context.dp(8)),
-                AnimatedSendButton(
-                  onTap: _sendMessage,
-                  backgroundColor: _hasText
-                      ? fg
-                      : AppColors.surfaceCard(isDark).withValues(alpha: 0.96),
-                  pressedColor: fg.withValues(alpha: 0.78),
-                  iconColor: _hasText
-                      ? (isDark
-                            ? AppColors.darkBackground
-                            : AppColors.lightBackground)
-                      : muted,
-                  iconSize: context.dp(20),
-                  radius: context.dp(22),
-                ),
-              ],
-            ),
           ),
         ),
         if (_showEmojiPicker)
@@ -1741,26 +1815,10 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                   top: BorderSide(color: AppColors.dividerColor(isDark)),
                 ),
               ),
-              child: EmojiPicker(
-                textEditingController: _messageController,
-                onEmojiSelected: (_, _) => _onComposerTextChanged(),
-                config: Config(
-                  height: context.dp(260),
-                  emojiViewConfig: EmojiViewConfig(
-                    backgroundColor: AppColors.primaryBg(isDark),
-                    columns: 8,
-                    emojiSizeMax: 26,
-                  ),
-                  categoryViewConfig: CategoryViewConfig(
-                    backgroundColor: cardBg,
-                    iconColor: muted,
-                    iconColorSelected: fg,
-                    indicatorColor: fg,
-                  ),
-                  bottomActionBarConfig: const BottomActionBarConfig(
-                    enabled: false,
-                  ),
-                ),
+              child: ChatEmojiStickerPanel(
+                controller: _messageController,
+                onChanged: _onComposerTextChanged,
+                config: ChatEmojiStickerPanel.defaultConfig(context, isDark),
               ),
             ),
           ),

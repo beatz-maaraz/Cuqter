@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cuqter/services/active_call_manager.dart';
 import 'package:cuqter/Screen/chat/chat_screen.dart';
 import 'package:cuqter/Screen/chat/chatai.dart';
 import 'package:cuqter/Screen/status/create_status_screen.dart';
@@ -99,6 +100,16 @@ class _DesktopNavigationScreenState extends State<DesktopNavigationScreen> {
             final isVideoCall = data['isVideo'] as bool? ?? false;
 
             if (roomId.isEmpty) return;
+
+            // Busy-line auto-decline: if already in a different active call,
+            // clear the incoming call & room so the caller stops ringing.
+            final callManager = ActiveCallManager.instance;
+            if (callManager.hasActiveCall && callManager.roomId != roomId) {
+              FirebaseDatabase.instance.ref('incoming_calls/$uid').remove();
+              FirebaseDatabase.instance.ref('calls/$roomId').remove();
+              return;
+            }
+
             _currentRingingRoomId = roomId;
 
             NotificationService.handleIncomingCall(

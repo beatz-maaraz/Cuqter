@@ -468,6 +468,8 @@ class _ProfileScreenState extends State<ProfileScreen>
           var displayPic = _selectedProfilePic;
           var displayPublicId = _currentCloudinaryPublicId;
           var isPrivate = false;
+          var displayVirtualNumber = '';
+          var showVirtualNumber = false;
           List<dynamic> contacts = [];
 
           if (snapshot.hasData && snapshot.data?.exists == true) {
@@ -482,9 +484,17 @@ class _ProfileScreenState extends State<ProfileScreen>
               isPrivate =
                   (data['isPrivate'] == true) ||
                   (data['privacy_is_private'] == true);
+              displayVirtualNumber = (data['virtualPhoneNumber'] ?? '')
+                  .toString()
+                  .trim();
+              showVirtualNumber = data['showVirtualNumber'] == true;
               contacts = data['contacts'] as List<dynamic>? ?? [];
             }
           }
+          final visibleVirtualNumber =
+              displayVirtualNumber.isNotEmpty && showVirtualNumber
+              ? displayVirtualNumber
+              : '';
 
           final friendCount = contacts
               .whereType<String>()
@@ -715,6 +725,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                       ),
                                     ),
                                     if (displayUsername.trim().isNotEmpty ||
+                                        visibleVirtualNumber.isNotEmpty ||
                                         isPrivate) ...[
                                       SizedBox(height: context.dp(6)),
                                       Wrap(
@@ -777,6 +788,65 @@ class _ProfileScreenState extends State<ProfileScreen>
                                                           .strokeRoundedCopy01,
                                                       color: textMuted,
                                                       size: context.dp(12.5),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          if (visibleVirtualNumber.isNotEmpty)
+                                            InkWell(
+                                              onTap: () => _copyToClipboard(
+                                                visibleVirtualNumber,
+                                                visibleVirtualNumber,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    context.dp(20),
+                                                  ),
+                                              child: Container(
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal: context.dp(11),
+                                                  vertical: context.dp(4),
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: elevatedBg,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        context.dp(20),
+                                                      ),
+                                                  border: Border.all(
+                                                    color: dividerColor,
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    huge.HugeIcon(
+                                                      icon: huge
+                                                          .HugeIcons
+                                                          .strokeRoundedCall02,
+                                                      size: context.dp(12.5),
+                                                      color: textMuted,
+                                                      strokeWidth: 1.9,
+                                                    ),
+                                                    SizedBox(
+                                                      width: context.dp(5),
+                                                    ),
+                                                    Flexible(
+                                                      child: Text(
+                                                        visibleVirtualNumber,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          fontSize: context.sp(
+                                                            12,
+                                                          ),
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                          color: textMuted,
+                                                        ),
+                                                      ),
                                                     ),
                                                   ],
                                                 ),

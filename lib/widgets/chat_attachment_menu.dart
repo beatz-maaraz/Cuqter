@@ -1,8 +1,10 @@
 import 'package:cuqter/utils/colors.dart';
 import 'package:cuqter/utils/responsive.dart';
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart' as huge;
 
-/// Shared attachment popup menu matching the DM chat `+` menu styling.
+/// Shared attachment popup menu matching the DM chat `+` menu styling,
+/// rendered consistently with [HugeIcons].
 class ChatAttachmentMenu extends StatelessWidget {
   final VoidCallback? onGalleryTap;
   final VoidCallback? onAudioTap;
@@ -32,42 +34,42 @@ class ChatAttachmentMenu extends StatelessWidget {
     final items = <Widget>[
       if (onGalleryTap != null)
         _ChatAttachmentMenuItem(
-          icon: Icons.photo_library_rounded,
+          icon: huge.HugeIcons.strokeRoundedImage02,
           label: 'Gallery',
           color: fg,
           onTap: onGalleryTap!,
         ),
       if (onAudioTap != null)
         _ChatAttachmentMenuItem(
-          icon: Icons.audiotrack_rounded,
+          icon: huge.HugeIcons.strokeRoundedMusicNote01,
           label: 'Audio',
           color: fg,
           onTap: onAudioTap!,
         ),
       if (onDocumentTap != null)
         _ChatAttachmentMenuItem(
-          icon: Icons.description_rounded,
+          icon: huge.HugeIcons.strokeRoundedFile01,
           label: 'Document',
           color: fg,
           onTap: onDocumentTap!,
         ),
       if (onLocationTap != null)
         _ChatAttachmentMenuItem(
-          icon: Icons.location_on_rounded,
+          icon: huge.HugeIcons.strokeRoundedLocation01,
           label: 'Location',
           color: fg,
           onTap: onLocationTap!,
         ),
       if (onContactsTap != null)
         _ChatAttachmentMenuItem(
-          icon: Icons.contacts_rounded,
+          icon: huge.HugeIcons.strokeRoundedContactBook,
           label: 'Contacts',
           color: fg,
           onTap: onContactsTap!,
         ),
       if (onUserTap != null)
         _ChatAttachmentMenuItem(
-          icon: Icons.person_outline_rounded,
+          icon: huge.HugeIcons.strokeRoundedUser,
           label: 'User',
           color: fg,
           onTap: onUserTap!,
@@ -111,10 +113,7 @@ class ChatAttachmentMenu extends StatelessWidget {
                   child: Text(
                     footerText!,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: muted,
-                      fontSize: context.sp(10.5),
-                    ),
+                    style: TextStyle(color: muted, fontSize: context.sp(10.5)),
                   ),
                 ),
               ],
@@ -127,7 +126,7 @@ class ChatAttachmentMenu extends StatelessWidget {
 }
 
 class _ChatAttachmentMenuItem extends StatelessWidget {
-  final IconData icon;
+  final List<List<dynamic>> icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
@@ -153,7 +152,12 @@ class _ChatAttachmentMenuItem extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(icon, size: context.dp(20), color: color),
+              huge.HugeIcon(
+                icon: icon,
+                size: context.dp(20),
+                color: color,
+                strokeWidth: 1.85,
+              ),
               SizedBox(width: context.dp(12)),
               Expanded(
                 child: Text(

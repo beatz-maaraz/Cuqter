@@ -1776,10 +1776,11 @@ class _UserProfilePageState extends State<UserProfilePage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            iconForChatLabel(label, selected: true),
+                          huge.HugeIcon(
+                            icon: hugeIconForChatLabel(label),
                             size: context.dp(13.5),
                             color: colorScheme.onSurface,
+                            strokeWidth: 1.9,
                           ),
                           SizedBox(width: context.dp(5)),
                           Text(

@@ -1,9 +1,11 @@
 import 'package:cuqter/utils/colors.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:cuqter/Screen/chat/chatai.dart';
 import 'package:cuqter/Screen/profile/profile_screen.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cuqter/services/update_service.dart';
+import 'package:cuqter/services/active_call_manager.dart';
 import 'package:cuqter/services/notification_service.dart';
 import 'package:cuqter/widgets/update_dialog.dart';
 import 'package:cuqter/widgets/whats_new_dialog.dart';
@@ -105,6 +107,16 @@ class _NavigationScreenState extends State<NavigationScreen> {
             final isVideoCall = data['isVideo'] as bool? ?? false;
 
             if (roomId.isEmpty) return;
+
+            // Busy-line auto-decline: if already in a different active call,
+            // clear the incoming call & room so the caller stops ringing.
+            final callManager = ActiveCallManager.instance;
+            if (callManager.hasActiveCall && callManager.roomId != roomId) {
+              FirebaseDatabase.instance.ref('incoming_calls/$uid').remove();
+              FirebaseDatabase.instance.ref('calls/$roomId').remove();
+              return;
+            }
+
             _currentRingingRoomId = roomId;
 
             NotificationService.handleIncomingCall(
@@ -770,29 +782,98 @@ class _NavigationScreenState extends State<NavigationScreen> {
           bottomNavigationBar: SafeArea(
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                context.dp(16),
+                context.dp(12),
                 context.dp(6),
                 context.dp(16),
                 context.dp(10),
               ),
-              child: Center(
-                heightFactor: 1.0,
-                child: SizedBox(
-                  width: (constraints.maxWidth * (statusInNav ? 0.88 : 0.72))
-                      .clamp(
-                        statusInNav ? 268.0 : 220.0,
-                        statusInNav ? 380.0 : 320.0,
+              child: SizedBox(
+                width: double.infinity,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // Nav pill pinned dead-center
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth:
+                            (constraints.maxWidth * (statusInNav ? 0.72 : 0.62))
+                                .clamp(
+                                  statusInNav ? 236.0 : 196.0,
+                                  statusInNav ? 340.0 : 290.0,
+                                ),
                       ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(context.dp(28)),
-                    child: _buildBottomNavPill(
-                      context,
-                      isDark,
-                      colorScheme,
-                      statusInNav,
-                      showLabels,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(context.dp(28)),
+                        child: _buildBottomNavPill(
+                          context,
+                          isDark,
+                          colorScheme,
+                          statusInNav,
+                          showLabels,
+                        ),
+                      ),
                     ),
-                  ),
+                    // Separate floating AI Chat button closer to the nav pill
+                    Positioned(
+                      left: context.dp(14),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        curve: Curves.easeOutCubic,
+                        width: context.dp(showLabels ? 48 : 44),
+                        height: context.dp(showLabels ? 48 : 44),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.darkChatListSurface.withValues(
+                                  alpha: 0.97,
+                                )
+                              : AppColors.lightChatListSurface.withValues(
+                                  alpha: 0.97,
+                                ),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isDark
+                                ? AppColors.darkDivider
+                                : AppColors.lightDivider,
+                            width: 1.25,
+                          ),
+                        ),
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                PageRouteBuilder<void>(
+                                  pageBuilder: (_, _, _) =>
+                                      const AIChatScreen(),
+                                  transitionsBuilder:
+                                      (_, animation, _, child) =>
+                                          FadeTransition(
+                                            opacity: animation,
+                                            child: child,
+                                          ),
+                                  transitionDuration: const Duration(
+                                    milliseconds: 220,
+                                  ),
+                                ),
+                              );
+                            },
+                            child: Center(
+                              child: huge.HugeIcon(
+                                icon: huge.HugeIcons.strokeRoundedSparkles,
+                                color: AppColors.textMain(isDark),
+                                size: context.dp(19),
+                                strokeWidth: 1.9,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

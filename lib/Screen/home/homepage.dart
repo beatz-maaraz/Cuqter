@@ -723,95 +723,116 @@ class _HomepageState extends State<Homepage>
     final fg = AppColors.textMain(isDark);
     final muted = AppColors.textMuted(isDark);
     final lastMsg = group.lastMessage;
+    final isLastMsgFromMe = lastMsg != null && lastMsg.senderId == currentUid;
     final subtitleText = lastMsg != null && lastMsg.text.isNotEmpty
-        ? (lastMsg.senderId == currentUid
-              ? 'You: ${lastMsg.text}'
+        ? (isLastMsgFromMe
+              ? lastMsg.text
               : (lastMsg.senderName.isNotEmpty &&
                         !lastMsg.text.startsWith(lastMsg.senderName)
                     ? '${lastMsg.senderName}: ${lastMsg.text}'
                     : lastMsg.text))
         : '${group.memberCount} members';
-    final sentAt = lastMsg?.sentAt ?? group.updatedAt;
-    final timeText = sentAt != null ? _formatGroupTimestamp(sentAt) : '';
-    return Material(
-      color: Colors.transparent,
-      child: ListTile(
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: context.dp(14),
-          vertical: context.dp(4),
+    final sentAt = lastMsg?.sentAt ?? group.updatedAt ?? group.createdAt;
+    final timeText = sentAt != null ? _formatDateTime(sentAt) : '';
+    return RepaintBoundary(
+      child: Container(
+        margin: EdgeInsets.symmetric(
+          horizontal: context.dp(6),
+          vertical: context.dp(1),
         ),
-        leading: GroupAvatar(
-          name: group.name,
-          avatarColor: group.avatarColor,
-          size: context.dp(46),
-        ),
-        title: Text(
-          group.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: fg,
-            fontSize: context.sp(15),
-            fontWeight: FontWeight.w700,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(context.dp(14)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(context.dp(14)),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      GroupChatScreen(groupId: group.id, initialGroup: group),
+                ),
+              );
+            },
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.dp(10),
+                vertical: context.dp(7),
+              ),
+              child: Row(
+                children: [
+                  GroupAvatar(
+                    name: group.name,
+                    avatarColor: group.avatarColor,
+                    size: context.dp(46),
+                  ),
+                  SizedBox(width: context.dp(12)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                group.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: context.sp(15.5),
+                                  color: fg,
+                                ),
+                              ),
+                            ),
+                            if (timeText.isNotEmpty) ...[
+                              SizedBox(width: context.dp(6)),
+                              Text(
+                                timeText,
+                                style: TextStyle(
+                                  fontSize: context.sp(11.5),
+                                  color: muted,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        SizedBox(height: context.dp(2)),
+                        Row(
+                          children: [
+                            if (isLastMsgFromMe) ...[
+                              Icon(
+                                Icons.done_all,
+                                size: context.dp(15),
+                                color: muted,
+                              ),
+                              SizedBox(width: context.dp(4)),
+                            ],
+                            Expanded(
+                              child: Text(
+                                subtitleText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: muted,
+                                  fontSize: context.sp(13.5),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-        subtitle: Text(
-          subtitleText,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: muted, fontSize: context.sp(12.5)),
-        ),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (timeText.isNotEmpty)
-              Text(
-                timeText,
-                style: TextStyle(
-                  color: muted,
-                  fontSize: context.sp(10.5),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            SizedBox(height: context.dp(3)),
-            Text(
-              '${group.memberCount} members',
-              style: TextStyle(
-                color: muted.withValues(alpha: 0.8),
-                fontSize: context.sp(10.5),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  GroupChatScreen(groupId: group.id, initialGroup: group),
-            ),
-          );
-        },
       ),
     );
-  }
-
-  String _formatGroupTimestamp(DateTime dateTime) {
-    final now = DateTime.now();
-    final sameDay =
-        now.year == dateTime.year &&
-        now.month == dateTime.month &&
-        now.day == dateTime.day;
-    if (sameDay) {
-      final hour12 = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
-      final minute = dateTime.minute.toString().padLeft(2, '0');
-      final period = dateTime.hour >= 12 ? 'PM' : 'AM';
-      return '$hour12:$minute $period';
-    }
-    return '${dateTime.day}/${dateTime.month}/${dateTime.year % 100}';
   }
 
   void _openContactList() {
@@ -1403,7 +1424,59 @@ class _HomepageState extends State<Homepage>
                                 );
                               }
 
-                              final int groupOffset = visibleGroups.length;
+                              // Interleave user chats and groups by pinned state,
+                              // then most recent message timestamp descending.
+                              final entries =
+                                  <
+                                    ({
+                                      bool isGroup,
+                                      bool isPinned,
+                                      int pinIndex,
+                                      DateTime? time,
+                                      GroupModel? group,
+                                      QueryDocumentSnapshot? userDoc,
+                                    })
+                                  >[
+                                    for (final g in visibleGroups)
+                                      (
+                                        isGroup: true,
+                                        isPinned: false,
+                                        pinIndex: -1,
+                                        time:
+                                            g.lastMessage?.sentAt ??
+                                            g.updatedAt ??
+                                            g.createdAt,
+                                        group: g,
+                                        userDoc: null,
+                                      ),
+                                    for (final doc in users)
+                                      (
+                                        isGroup: false,
+                                        isPinned: pinnedChats.contains(doc.id),
+                                        pinIndex: pinnedChats.indexOf(doc.id),
+                                        time: currentUid != null
+                                            ? _lastMessages[getChatId(
+                                                    currentUid,
+                                                    doc.id,
+                                                  )]
+                                                  ?.timestamp
+                                            : null,
+                                        group: null,
+                                        userDoc: doc,
+                                      ),
+                                  ];
+                              entries.sort((a, b) {
+                                if (a.isPinned && b.isPinned) {
+                                  return a.pinIndex.compareTo(b.pinIndex);
+                                }
+                                if (a.isPinned) return -1;
+                                if (b.isPinned) return 1;
+                                if (a.time == null && b.time == null) return 0;
+                                if (a.time == null) return 1;
+                                if (b.time == null) return -1;
+                                return b.time!.compareTo(a.time!);
+                              });
+
                               return Scrollbar(
                                 child: ListView.separated(
                                   scrollCacheExtent:
@@ -1417,7 +1490,7 @@ class _HomepageState extends State<Homepage>
                                   physics: const ClampingScrollPhysics(
                                     parent: RangeMaintainingScrollPhysics(),
                                   ),
-                                  itemCount: groupOffset + users.length,
+                                  itemCount: entries.length,
                                   separatorBuilder: (context, index) => Divider(
                                     height: 1,
                                     thickness: 1,
@@ -1426,23 +1499,23 @@ class _HomepageState extends State<Homepage>
                                     endIndent: context.dp(12),
                                   ),
                                   itemBuilder: (context, rawIndex) {
-                                    if (rawIndex < groupOffset) {
+                                    final entry = entries[rawIndex];
+                                    if (entry.isGroup) {
                                       return _buildGroupChatTile(
                                         context,
-                                        visibleGroups[rawIndex],
+                                        entry.group!,
                                         currentUid!,
                                         isDark,
                                       );
                                     }
-                                    final index = rawIndex - groupOffset;
+                                    final userDoc = entry.userDoc!;
                                     var userData =
-                                        users[index].data()
-                                            as Map<String, dynamic>;
+                                        userDoc.data() as Map<String, dynamic>;
                                     String userName =
                                         userData['name'] ?? 'Unknown User';
                                     String userBio =
                                         userData['bio'] ?? 'Stay cozy today!';
-                                    String userId = users[index].id;
+                                    String userId = userDoc.id;
                                     bool isOnline =
                                         userData['isOnline'] ?? false;
                                     String chatId = getChatId(
@@ -2035,6 +2108,7 @@ class _HomepageState extends State<Homepage>
               padding: EdgeInsets.only(bottom: context.dp(68)),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   FloatingActionButton.small(
                     heroTag: 'add_status_fab',

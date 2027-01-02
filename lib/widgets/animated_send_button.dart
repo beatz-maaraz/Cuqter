@@ -35,23 +35,23 @@ class _AnimatedSendButtonState extends State<AnimatedSendButton>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 280),
     );
 
     _scaleAnimation = TweenSequence<double>([
       TweenSequenceItem(
         tween: Tween(
           begin: 1.0,
-          end: 0.7,
+          end: 0.82,
         ).chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 20.0,
+        weight: 30.0,
       ),
       TweenSequenceItem(
         tween: Tween(
-          begin: 0.7,
+          begin: 0.82,
           end: 1.0,
-        ).chain(CurveTween(curve: Curves.elasticOut)),
-        weight: 80.0,
+        ).chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 70.0,
       ),
     ]).animate(_controller);
 
@@ -59,16 +59,16 @@ class _AnimatedSendButtonState extends State<AnimatedSendButton>
       TweenSequenceItem(
         tween: Tween(
           begin: 0.0,
-          end: -0.2,
+          end: -0.14,
         ).chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 20.0,
+        weight: 30.0,
       ),
       TweenSequenceItem(
         tween: Tween(
-          begin: -0.2,
+          begin: -0.14,
           end: 0.0,
-        ).chain(CurveTween(curve: Curves.elasticOut)),
-        weight: 80.0,
+        ).chain(CurveTween(curve: Curves.easeOutBack)),
+        weight: 70.0,
       ),
     ]).animate(_controller);
   }
@@ -92,36 +92,40 @@ class _AnimatedSendButtonState extends State<AnimatedSendButton>
       onTapUp: (_) => setState(() => _isPressed = false),
       onTapCancel: () => setState(() => _isPressed = false),
       onTap: _handleTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        width: widget.radius * 2,
-        height: widget.radius * 2,
-        decoration: BoxDecoration(
-          color: _isPressed
-              ? (widget.pressedColor ?? const Color(0xFF49769F))
-              : widget.backgroundColor,
-          shape: BoxShape.circle,
-        ),
-        alignment: Alignment.center,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            return Transform.scale(
-              scale: _scaleAnimation.value,
-              child: Transform.rotate(
-                angle: _rotationAnimation.value,
-                child: child,
+      child: AnimatedScale(
+        scale: _isPressed ? 0.90 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 130),
+          width: widget.radius * 2,
+          height: widget.radius * 2,
+          decoration: BoxDecoration(
+            color: _isPressed
+                ? (widget.pressedColor ??
+                      widget.iconColor.withValues(alpha: 0.14))
+                : widget.backgroundColor,
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              return Transform.scale(
+                scale: _scaleAnimation.value,
+                child: Transform.rotate(
+                  angle: _rotationAnimation.value,
+                  child: child,
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(left: 1.5),
+              child: huge.HugeIcon(
+                icon: huge.HugeIcons.strokeRoundedSent,
+                color: widget.iconColor,
+                size: widget.iconSize,
               ),
-            );
-          },
-          child: Padding(
-            // Add slight padding to center the icon better if needed,
-            // visually hugeicons sometimes need slight alignment
-            padding: const EdgeInsets.only(left: 2.0),
-            child: huge.HugeIcon(
-              icon: huge.HugeIcons.strokeRoundedSent,
-              color: widget.iconColor,
-              size: widget.iconSize,
             ),
           ),
         ),

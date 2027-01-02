@@ -126,7 +126,10 @@ List<String> collectAvailableLabels(Map<String, dynamic>? userData) {
     final normalized = normalizeChatLabel(value);
     if (normalized.isEmpty) return;
     final lower = normalized.toLowerCase();
-    if (hidden.contains(lower)) return;
+    // Keep 'Favorites' and 'Groups' as always-visible protected default labels.
+    if (lower != 'favorites' && lower != 'groups' && hidden.contains(lower)) {
+      return;
+    }
     if (seen.add(lower)) {
       result.add(normalized);
     }
@@ -257,43 +260,6 @@ List<List<dynamic>> hugeIconForChatLabel(
   }
 }
 
-/// Resolves an [IconData] for a saved [iconKey], falling back to a tag icon.
-IconData iconDataForLabelKey(String? iconKey) {
-  if (iconKey == null || iconKey.isEmpty) return Icons.label_rounded;
-  for (final option in kChatLabelIconOptions) {
-    if (option.key == iconKey) return option.icon;
-  }
-  return Icons.label_rounded;
-}
-
-/// Returns the best matching icon for a chat/profile label.
-IconData iconForChatLabel(
-  String label, {
-  bool selected = false,
-  Map<String, String>? customIcons,
-}) {
-  final lower = label.toLowerCase();
-  final customKey = customIcons?[lower];
-  if (customKey != null && customKey.isNotEmpty) {
-    return iconDataForLabelKey(customKey);
-  }
-  switch (lower) {
-    case 'favorites':
-      return selected ? Icons.favorite_rounded : Icons.favorite_border_rounded;
-    case 'friends':
-      return selected ? Icons.people_rounded : Icons.people_outline_rounded;
-    case 'family':
-      return selected ? Icons.home_rounded : Icons.home_outlined;
-    case 'work':
-      return selected ? Icons.work_rounded : Icons.work_outline_rounded;
-    case 'groups':
-    case 'group':
-      return selected ? Icons.group_rounded : Icons.group_outlined;
-    default:
-      return selected ? Icons.label_rounded : Icons.label_outline_rounded;
-  }
-}
-
 /// Firestore helper for mutating `chat_labels`, `custom_labels`, and
 /// `favorite_contacts` on the signed-in user's document.
 class ChatLabelRepository {
@@ -412,6 +378,8 @@ class ChatLabelRepository {
     required String label,
   }) async {
     final targetLower = normalizeChatLabel(label).toLowerCase();
+    // Never allow deleting protected built-in labels.
+    if (targetLower == 'favorites' || targetLower == 'groups') return;
     final isDefault = kDefaultChatLabels.any(
       (preset) => preset.toLowerCase() == targetLower,
     );

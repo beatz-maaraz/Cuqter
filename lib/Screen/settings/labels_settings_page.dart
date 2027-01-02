@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cuqter/utils/chat_labels.dart';
@@ -23,8 +25,35 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   List<String>? _localOrder;
   bool _savingOrder = false;
+  int _groupsCount = 0;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _groupsSub;
 
   String? get _currentUid => _auth.currentUser?.uid;
+
+  @override
+  void initState() {
+    super.initState();
+    final uid = _currentUid;
+    if (uid != null) {
+      _groupsSub = FirebaseFirestore.instance
+          .collection('groups')
+          .where('memberIds', arrayContains: uid)
+          .snapshots()
+          .listen((snap) {
+            if (!mounted) return;
+            final nextCount = snap.docs.length;
+            if (nextCount != _groupsCount) {
+              setState(() => _groupsCount = nextCount);
+            }
+          });
+    }
+  }
+
+  @override
+  void dispose() {
+    _groupsSub?.cancel();
+    super.dispose();
+  }
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
@@ -477,7 +506,7 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
       context: context,
       title: 'Delete label?',
       badgeLabel: '$label • $chatLabel',
-      badgeIcon: labelIcon ?? iconForChatLabel(label, selected: false),
+      badgeIcon: labelIcon ?? Icons.label_outline_rounded,
       message:
           'Remove "$label" from all chats? This will detach the label from your chats. Your actual chats and messages will not be deleted.',
       confirmLabel: 'Delete',
@@ -659,8 +688,15 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                               itemBuilder: (context, index) {
                                 final label = labels[index];
                                 final isDefault = _isDefaultLabel(label);
-                                final count =
-                                    chatCounts[label.toLowerCase()] ?? 0;
+                                final isGroupsLabel =
+                                    label.toLowerCase() == 'groups' ||
+                                    label.toLowerCase() == 'group';
+                                final count = isGroupsLabel
+                                    ? _groupsCount
+                                    : (chatCounts[label.toLowerCase()] ?? 0);
+                                final countText = isGroupsLabel
+                                    ? (count == 1 ? '1 group' : '$count groups')
+                                    : (count == 1 ? '1 chat' : '$count chats');
 
                                 return Padding(
                                   key: ValueKey('label_${label.toLowerCase()}'),
@@ -680,11 +716,13 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                     ),
                                     clipBehavior: Clip.antiAlias,
                                     child: ListTile(
-                                      onTap: () => _showEditLabelDialog(
-                                        label,
-                                        isDefault,
-                                        userData,
-                                      ),
+                                      onTap: isGroupsLabel
+                                          ? null
+                                          : () => _showEditLabelDialog(
+                                              label,
+                                              isDefault,
+                                              userData,
+                                            ),
                                       contentPadding: EdgeInsets.only(
                                         left: context.dp(12),
                                         right: context.dp(8),
@@ -732,10 +770,7 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                         ),
                                       ),
                                       subtitle: Text(
-                                        count == 1
-                                            ? '1 chat'
-                                            : '$count chats'
-                                                  '${isDefault ? ' • Default' : ''}',
+                                        '$countText${isDefault ? ' • Default' : ''}',
                                         style: TextStyle(
                                           fontSize: context.sp(12),
                                           color: AppColors.textMuted(isDark),
@@ -744,47 +779,45 @@ class _LabelsSettingsPageState extends State<LabelsSettingsPage> {
                                       trailing: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          IconButton(
-                                            tooltip: 'Edit $label',
-                                            icon: huge.HugeIcon(
-                                              icon: huge
-                                                  .HugeIcons
-                                                  .strokeRoundedPencilEdit01,
-                                              size: context.dp(19),
-                                              color: AppColors.textMuted(
-                                                isDark,
-                                              ),
-                                            ),
-                                            onPressed: () =>
-                                                _showEditLabelDialog(
-                                                  label,
-                                                  isDefault,
-                                                  userData,
+                                          if (!isGroupsLabel)
+                                            IconButton(
+                                              tooltip: 'Edit $label',
+                                              icon: huge.HugeIcon(
+                                                icon: huge
+                                                    .HugeIcons
+                                                    .strokeRoundedPencilEdit01,
+                                                size: context.dp(19),
+                                                color: AppColors.textMuted(
+                                                  isDark,
                                                 ),
-                                          ),
-                                          IconButton(
-                                            tooltip: 'Delete $label',
-                                            icon: huge.HugeIcon(
-                                              icon: huge
-                                                  .HugeIcons
-                                                  .strokeRoundedDelete02,
-                                              size: context.dp(20),
-                                              color: AppColors.textMuted(
-                                                isDark,
                                               ),
+                                              onPressed: () =>
+                                                  _showEditLabelDialog(
+                                                    label,
+                                                    isDefault,
+                                                    userData,
+                                                  ),
                                             ),
-                                            onPressed: () => _deleteLabel(
-                                              label,
-                                              chatCount: count,
-                                              labelIcon: iconForChatLabel(
+                                          if (label.toLowerCase() !=
+                                                  'favorites' &&
+                                              label.toLowerCase() != 'groups' &&
+                                              label.toLowerCase() != 'group')
+                                            IconButton(
+                                              tooltip: 'Delete $label',
+                                              icon: huge.HugeIcon(
+                                                icon: huge
+                                                    .HugeIcons
+                                                    .strokeRoundedDelete02,
+                                                size: context.dp(20),
+                                                color: AppColors.textMuted(
+                                                  isDark,
+                                                ),
+                                              ),
+                                              onPressed: () => _deleteLabel(
                                                 label,
-                                                selected: false,
-                                                customIcons: parseLabelIcons(
-                                                  userData,
-                                                ),
+                                                chatCount: count,
                                               ),
                                             ),
-                                          ),
                                           ReorderableDragStartListener(
                                             index: index,
                                             child: Padding(
